@@ -17,7 +17,7 @@ cluster_embeddings(
   umap_metric = "cosine",
   dbscan_eps = 0,
   dbscan_min_samples = NULL,
-  reduce_outliers = TRUE,
+  reduce_outliers = FALSE,
   outlier_strategy = "centroid",
   outlier_threshold = 0,
   seed = 123,
@@ -60,8 +60,8 @@ cluster_embeddings(
 
 - dbscan_eps:
 
-  The eps parameter for DBSCAN. If 0, optimal value is determined
-  automatically.
+  The eps parameter for DBSCAN. If 0, HDBSCAN runs instead, which needs
+  no eps, with a minimum cluster size of `max(dbscan_min_samples, 10)`.
 
 - dbscan_min_samples:
 
@@ -71,7 +71,9 @@ cluster_embeddings(
 - reduce_outliers:
 
   Logical, if TRUE, reassigns noise points (cluster 0) to nearest
-  cluster (default: TRUE). Set FALSE to keep density-based noise labels.
+  cluster (default: FALSE). Noise is part of the HDBSCAN/DBSCAN result;
+  reassigning it forces weak members into clusters. Set FALSE to keep
+  density-based noise labels.
 
 - outlier_strategy:
 
@@ -98,8 +100,10 @@ cluster_embeddings(
 ## Value
 
 A list containing cluster assignments, method used, and quality metrics.
-For `method = "umap_dbscan"` with `reduce_outliers = TRUE`, the list
-also reports how noise points were reassigned: `outlier_strategy`
+All-zero rows (empty documents) are not clustered: they get label 0 and
+their row indices are returned in `empty_documents`. For
+`method = "umap_dbscan"` with `reduce_outliers = TRUE`, the list also
+reports how noise points were reassigned: `outlier_strategy`
 ("embeddings" or "centroid"), `outlier_metric` ("cosine" or
 "euclidean"), `outlier_space` ("original embedding space" or "UMAP
 space"), and `outliers_reassigned` (count).

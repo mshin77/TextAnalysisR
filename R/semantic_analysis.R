@@ -1165,6 +1165,7 @@ generate_cluster_labels_auto <- function(feature_matrix,
                                          clusters,
                                          method = "tfidf",
                                          n_terms = 3) {
+  rlang::check_installed("Matrix")
 
   unique_clusters <- sort(unique(clusters[clusters > 0]))
   labels <- list()
@@ -1174,8 +1175,8 @@ generate_cluster_labels_auto <- function(feature_matrix,
     cluster_features <- feature_matrix[cluster_docs, , drop = FALSE]
 
     if (method == "tfidf") {
-      tf <- colSums(cluster_features)
-      idf <- log(nrow(feature_matrix) / colSums(feature_matrix > 0))
+      tf <- Matrix::colSums(cluster_features)
+      idf <- log(nrow(feature_matrix) / Matrix::colSums(feature_matrix > 0))
       tfidf <- tf * idf
       top_terms <- names(head(sort(tfidf, decreasing = TRUE), n_terms))
     } else if (method == "representative") {
@@ -1184,7 +1185,7 @@ generate_cluster_labels_auto <- function(feature_matrix,
       diff <- cluster_mean - overall_mean
       top_terms <- names(head(sort(diff, decreasing = TRUE), n_terms))
     } else {
-      term_freq <- colSums(cluster_features)
+      term_freq <- Matrix::colSums(cluster_features)
       top_terms <- names(head(sort(term_freq, decreasing = TRUE), n_terms))
     }
 
@@ -1830,7 +1831,7 @@ calculate_cross_similarity <- function(embeddings1,
     col_idx = seq_len(nrow(embeddings2))
   ) %>%
     dplyr::mutate(
-      similarity = as.vector(similarity_matrix)
+      similarity = similarity_matrix[cbind(row_idx, col_idx)]
     )
 
   if (!is.null(labels1)) {
@@ -3371,7 +3372,6 @@ plot_sentiment_violin <- function(sentiment_data,
 #' @importFrom dplyr count filter mutate select group_by summarise ungroup
 #' @importFrom tibble as_tibble
 #' @importFrom tidytext tidy
-#' @importFrom widyr pairwise_count pairwise_cor
 #' @importFrom stats quantile
 #' @importFrom shiny showNotification
 #' @importFrom rlang sym %||%
@@ -4295,6 +4295,7 @@ run_rag_search <- function(
 }
 
 .node_palette <- function(n, colors = NULL) {
+  rlang::check_installed("RColorBrewer")
   if (n <= 0) return(character(0))
   base <- if (length(colors) > 0) colors else RColorBrewer::brewer.pal(8, "Set2")
   if (length(base) >= n) base[seq_len(n)] else grDevices::colorRampPalette(base)(n)
@@ -4376,7 +4377,6 @@ run_rag_search <- function(
 #' @importFrom dplyr count filter mutate select group_by summarise ungroup left_join arrange desc group_map pull
 #' @importFrom tibble as_tibble
 #' @importFrom tidytext tidy
-#' @importFrom widyr pairwise_count
 #' @importFrom scales rescale
 #' @importFrom stats quantile setNames
 #' @importFrom DT datatable formatStyle
@@ -4384,7 +4384,6 @@ run_rag_search <- function(
 #' @importFrom utils head
 #' @importFrom grDevices colorRampPalette
 #' @importFrom htmltools tagList tags browsable
-#' @importFrom RColorBrewer brewer.pal
 #'
 #' @family semantic
 #' @export
@@ -4429,6 +4428,7 @@ word_co_occurrence_network <- function(dfm_object,
                                        seed = 123,
                                        category_params = NULL,
                                        normalized = FALSE) {
+  rlang::check_installed("widyr")
 
   edge_metric <- match.arg(edge_metric)
 
@@ -4826,7 +4826,6 @@ word_co_occurrence_network <- function(dfm_object,
 #' @importFrom dplyr count filter mutate select group_by summarise ungroup left_join arrange desc group_map pull
 #' @importFrom tibble as_tibble
 #' @importFrom tidytext tidy
-#' @importFrom widyr pairwise_cor
 #' @importFrom scales rescale
 #' @importFrom stats quantile setNames
 #' @importFrom DT datatable formatStyle
@@ -4834,7 +4833,6 @@ word_co_occurrence_network <- function(dfm_object,
 #' @importFrom utils head
 #' @importFrom grDevices colorRampPalette
 #' @importFrom htmltools tagList tags browsable
-#' @importFrom RColorBrewer brewer.pal
 #'
 #' @family semantic
 #' @export
@@ -4880,6 +4878,7 @@ word_correlation_network <- function(dfm_object,
                                      seed = 123,
                                      normalized = FALSE,
                                      category_params = NULL) {
+  rlang::check_installed("widyr")
 
   if (!requireNamespace("htmltools", quietly = TRUE) ||
       !requireNamespace("RColorBrewer", quietly = TRUE)) {

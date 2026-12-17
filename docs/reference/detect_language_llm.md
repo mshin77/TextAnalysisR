@@ -13,7 +13,7 @@ snowball stopword coverage, at the cost of an API call.
 detect_language_llm(
   texts,
   languages,
-  provider = c("auto", "openai", "gemini"),
+  provider = c("auto", "openai", "gemini", "ollama"),
   model = NULL,
   api_key = NULL,
   sample_n = 200,
@@ -35,9 +35,9 @@ detect_language_llm(
 
 - provider:
 
-  One of `"auto"`, `"openai"`, `"gemini"`. `"auto"` picks whichever of
-  `OPENAI_API_KEY` / `GEMINI_API_KEY` is set, or the key implied by
-  `api_key`'s prefix.
+  One of `"auto"`, `"openai"`, `"gemini"`, `"ollama"` (local). `"auto"`
+  picks whichever of `OPENAI_API_KEY` / `GEMINI_API_KEY` is set, or the
+  key implied by `api_key`'s prefix.
 
 - model:
 

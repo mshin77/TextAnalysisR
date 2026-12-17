@@ -14,12 +14,14 @@ apply_codes(
   codebook,
   unit = c("paragraph", "sentence", "document"),
   max_codes = 3,
-  provider = c("auto", "openai", "gemini"),
+  provider = c("auto", "openai", "gemini", "ollama"),
   model = NULL,
   temperature = 0,
   api_key = NULL,
+  max_tokens = NULL,
   delay = 1,
-  verbose = TRUE
+  verbose = TRUE,
+  seed = NULL
 )
 ```
 
@@ -46,7 +48,8 @@ apply_codes(
 
 - provider:
 
-  AI provider: "auto" (default), "openai", or "gemini".
+  AI provider: "auto" (default), "openai", "gemini", or "ollama"
+  (local).
 
 - model:
 
@@ -60,6 +63,10 @@ apply_codes(
 
   Optional API key; falls back to the provider env var.
 
+- max_tokens:
+
+  Response token cap; `NULL` (default) scales with `max_codes`.
+
 - delay:
 
   Seconds to wait between provider calls (default 1).
@@ -68,12 +75,18 @@ apply_codes(
 
   Logical; print per-unit progress (default TRUE).
 
+- seed:
+
+  Optional integer sent to OpenAI as the request seed; recorded by
+  [`code_provenance()`](https://mshin77.github.io/TextAnalysisR/reference/code_provenance.md).
+
 ## Value
 
 A tibble with one row per unit-code pair: `doc_id`, `unit_id`, `start`,
 `end` (character offsets of the unit within its document), `code`,
-`confidence`, `rationale`. Returns `invisible(NULL)` when no provider
-key is available.
+`confidence` (0 to 1, `NA` when none was returned or the value was off
+scale), `rationale`, `status` ("ok", "none", or "error"), and `error`.
+Returns `invisible(NULL)` when no provider key is available.
 
 ## See also
 

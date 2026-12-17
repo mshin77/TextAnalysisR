@@ -1,20 +1,21 @@
 # Call LLM API
 
-Calls different LLM providers (OpenAI, Gemini) through a single
-interface. Automatically routes to the appropriate provider-specific
-function.
+Calls different LLM providers (OpenAI, Gemini, or a local Ollama server)
+through a single interface. Automatically routes to the appropriate
+provider-specific function.
 
 ## Usage
 
 ``` r
 call_llm_api(
-  provider = c("openai", "gemini"),
+  provider = c("openai", "gemini", "ollama"),
   system_prompt,
   user_prompt,
   model = NULL,
   temperature = 0,
   max_tokens = 150,
-  api_key = NULL
+  api_key = NULL,
+  seed = NULL
 )
 ```
 
@@ -22,7 +23,7 @@ call_llm_api(
 
 - provider:
 
-  Character string: "openai" or "gemini"
+  Character string: "openai", "gemini", or "ollama" (local, no key)
 
 - system_prompt:
 
@@ -49,9 +50,15 @@ call_llm_api(
 
   Character string with API key (required for openai/gemini)
 
+- seed:
+
+  Optional integer request seed, sent to OpenAI only (best-effort
+  determinism)
+
 ## Value
 
-Character string with the model's response
+Character string with the model's response. OpenAI responses carry
+`served_model` and `system_fingerprint` attributes.
 
 ## See also
 

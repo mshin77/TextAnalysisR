@@ -9,7 +9,13 @@ independent of text length.
 ## Usage
 
 ``` r
-lexical_diversity_analysis(x, measures = "all", texts = NULL, cache_key = NULL)
+lexical_diversity_analysis(
+  x,
+  measures = "all",
+  texts = NULL,
+  cache_key = NULL,
+  window = 50
+)
 ```
 
 ## Arguments
@@ -36,12 +42,18 @@ lexical_diversity_analysis(x, measures = "all", texts = NULL, cache_key = NULL)
   Optional cache key (e.g., from digest::digest) for caching expensive
   calculations. Use the same cache_key to retrieve cached results.
 
+- window:
+
+  Integer. MATTR moving-window size and MSTTR segment length in tokens.
+  Fixed for every document so scores do not depend on the rest of the
+  corpus; documents shorter than the window return NA. Default 50.
+
 ## Value
 
 A list containing:
 
 - `lexical_diversity`: Data frame with per-document lexical diversity
-  scores
+  scores and `n_tokens`, the number of tokens per document
 
 - `summary_stats`: List of summary statistics (mean, median, sd) for
   each measure
@@ -52,7 +64,11 @@ MTLD (Measure of Textual Lexical Diversity) is calculated using the
 algorithm from McCarthy & Jarvis (2010). It counts the number of
 "factors" needed to reduce TTR below 0.72, then divides the number of
 tokens by the number of factors. This provides a length-independent
-measure of lexical diversity.
+measure of lexical diversity. A factor closes only once it spans at
+least 10 tokens, so early TTR dips in the first few tokens do not count;
+this floor is a package choice, not part of the original McCarthy and
+Jarvis (2010) algorithm. Documents under 10 tokens, or where no factor
+completes in either direction, return `NA`.
 
 Important notes:
 
@@ -60,11 +76,12 @@ Important notes:
 
 - If using DFM, provide the 'texts' parameter for MTLD calculation
 
-- MATTR and MSTTR window sizes are automatically adjusted for short
-  documents
+- MATTR and MSTTR use one fixed window; documents shorter than it return
+  NA
 
-- Raw TTR falls mechanically as documents lengthen; compare TTR only
-  across documents of similar length
+- TTR, C, R, CTTR, Maas, K, and D depend on text length (TTR falls
+  mechanically as documents lengthen); compare them only across
+  documents of similar `n_tokens`
 
 - MTLD and MATTR are most reliable at 100+ tokens per document
 
@@ -75,6 +92,10 @@ Important notes:
 McCarthy, P. M., & Jarvis, S. (2010). MTLD, vocd-D, and HD-D: A
 validation study of sophisticated approaches to lexical diversity
 assessment. Behavior Research Methods, 42(2), 381-392.
+
+Covington, M. A., & McFall, J. D. (2010). Cutting the Gordian knot: The
+moving-average type-token ratio (MATTR). Journal of Quantitative
+Linguistics, 17(2), 94-100.
 
 ## See also
 
@@ -95,12 +116,20 @@ corp <- quanteda::corpus(texts)
 toks <- quanteda::tokens(corp)
 # Preferred: pass tokens object for accurate MTLD
 lex_div <- lexical_diversity_analysis(toks, texts = texts)
+#> 3 document(s) shorter than window = 50 tokens get NA MATTR.
+#> 3 document(s) shorter than window = 50 tokens get NA MSTTR.
 # With caching for repeated analysis
-cache_key <- digest::digest(texts)
-lex_div <- lexical_diversity_analysis(toks, texts = texts, cache_key = cache_key)
+if (requireNamespace("digest", quietly = TRUE)) {
+  cache_key <- digest::digest(texts)
+  lex_div <- lexical_diversity_analysis(toks, texts = texts, cache_key = cache_key)
+}
+#> 3 document(s) shorter than window = 50 tokens get NA MATTR.
+#> 3 document(s) shorter than window = 50 tokens get NA MSTTR.
 # Alternative: pass DFM with texts for MTLD accuracy
 dfm_obj <- quanteda::dfm(toks)
 lex_div <- lexical_diversity_analysis(dfm_obj, texts = texts)
+#> 4 document(s) shorter than window = 50 tokens get NA MATTR.
+#> 4 document(s) shorter than window = 50 tokens get NA MSTTR.
 print(lex_div)
 #> $lexical_diversity
 #>    document       TTR         C        R     CTTR        U         S         K
@@ -118,24 +147,24 @@ print(lex_div)
 #> 1   51.524390 0.009403468 0.07716055 0.1697843 5.527252 12.726967 107.16222
 #> 2   80.666667 0.007246377 0.05618332 0.1408428 5.776437 13.300738  80.64000
 #> 3   27.173913 0.016129032 0.08291562 0.2175393 3.771555  8.684327  40.96000
-#> 4  126.750000 0.004429679 0.04406190 0.1260642 7.028498 16.183714 172.57333
-#> 5   16.747423 0.015666873 0.08980964 0.2453621 3.694732  8.507436  57.53291
-#> 6   10.842130 0.016394848 0.11246497 0.2351436 4.268454  9.828479  71.37616
+#> 4  126.750000 0.004429679 0.04406190 0.1260642 7.028498 16.183714 129.43000
+#> 5   16.747423 0.015666873 0.08980964 0.2453621 3.694732  8.507436  51.62182
+#> 6   10.842130 0.016394848 0.11246497 0.2351436 4.268454  9.828479  57.44455
 #> 7  101.250000 0.005490196 0.05261336 0.1365375 6.604754 15.208008 121.38000
-#> 8    9.083273 0.019113787 0.11845602 0.2483916 3.908323  8.999247  64.44045
-#> 9   19.277108 0.015032680 0.09886904 0.2250022 4.209816  9.693460  73.67553
-#> 10  59.259259 0.009250694 0.07301004 0.1582722 5.594022 12.880713 123.70400
-#>        MATTR     MSTTR       HDD Avg Sentence Length
-#> 1  0.9319444 0.9166667 0.8622512            27.66667
-#> 2  0.9166667 0.9166667        NA            24.00000
-#> 3  0.7962963 0.7500000        NA            16.00000
-#> 4  0.9520833 0.9583333 0.9318937            21.50000
-#> 5  0.9144737 0.8854167 0.7757072            24.75000
-#> 6  0.8797582 0.8541667 0.8173608            21.68750
-#> 7  0.9553571 0.9583333 0.9005762            17.00000
-#> 8  0.8915975 0.8977273 0.7917416            24.00000
-#> 9  0.8727876 0.8750000 0.7919821            22.66667
-#> 10 0.9392361 1.0000000 0.9007746            23.50000
+#> 8    9.083273 0.019113787 0.11845602 0.2483916 3.908323  8.999247  53.93402
+#> 9   19.277108 0.015032680 0.09886904 0.2250022 4.209816  9.693460  70.41530
+#> 10  59.259259 0.009250694 0.07301004 0.1582722 5.594022 12.880713  88.36000
+#>        MATTR MSTTR       HDD n_tokens Avg Sentence Length
+#> 1  0.8582353  0.90 0.8622512       83            27.66667
+#> 2         NA    NA        NA       24            24.00000
+#> 3         NA    NA        NA       32            16.00000
+#> 4         NA    NA 0.9091916       43            21.50000
+#> 5  0.7452000  0.72 0.7575025       99            24.75000
+#> 6  0.7614765  0.74 0.7988635      347            21.68750
+#> 7  0.8900000  0.90 0.9005762       51            17.00000
+#> 8  0.7444651  0.74 0.7697000      264            24.00000
+#> 9  0.7811494  0.76 0.7836617      136            22.66667
+#> 10        NA    NA 0.8628468       47            23.50000
 #> 
 #> $summary_stats
 #> $summary_stats$n_documents
@@ -148,6 +177,9 @@ print(lex_div)
 #> [10] "Vm"                  "Maas"                "lgV0"               
 #> [13] "lgeV0"               "MTLD"                "MATTR"              
 #> [16] "MSTTR"               "HDD"                 "Avg Sentence Length"
+#> 
+#> $summary_stats$window
+#> [1] 50
 #> 
 #> $summary_stats$TTR_mean
 #> [1] 0.7166172
@@ -267,40 +299,40 @@ print(lex_div)
 #> [1] 2.817271
 #> 
 #> $summary_stats$MTLD_mean
-#> [1] 91.34446
+#> [1] 80.13479
 #> 
 #> $summary_stats$MTLD_median
-#> [1] 77.15776
+#> [1] 75.52765
 #> 
 #> $summary_stats$MTLD_sd
-#> [1] 39.48101
+#> [1] 30.86355
 #> 
 #> $summary_stats$MATTR_mean
-#> [1] 0.9050201
+#> [1] 0.7967544
 #> 
 #> $summary_stats$MATTR_median
-#> [1] 0.9155702
+#> [1] 0.771313
 #> 
 #> $summary_stats$MATTR_sd
-#> [1] 0.0477814
+#> [1] 0.0622169
 #> 
 #> $summary_stats$MSTTR_mean
-#> [1] 0.9012311
+#> [1] 0.7933333
 #> 
 #> $summary_stats$MSTTR_median
-#> [1] 0.907197
+#> [1] 0.75
 #> 
 #> $summary_stats$MSTTR_sd
-#> [1] 0.06895207
+#> [1] 0.08358628
 #> 
 #> $summary_stats$HDD_mean
-#> [1] 0.8465359
+#> [1] 0.8305742
 #> 
 #> $summary_stats$HDD_median
-#> [1] 0.839806
+#> [1] 0.8305573
 #> 
 #> $summary_stats$HDD_sd
-#> [1] 0.06004944
+#> [1] 0.06021084
 #> 
 #> $summary_stats$`Avg Sentence Length_mean`
 #> [1] 22.27708

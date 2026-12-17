@@ -11,7 +11,8 @@ call_openai_chat(
   model = "gpt-4.1-mini",
   temperature = 0,
   max_tokens = 150,
-  api_key
+  api_key,
+  seed = NULL
 )
 ```
 
@@ -41,6 +42,11 @@ call_openai_chat(
 
   Character string with OpenAI API key
 
+- seed:
+
+  Optional integer sent as the request seed (best-effort determinism)
+
 ## Value
 
-Character string with the model's response
+Character string with the model's response; attributes `served_model`
+and `system_fingerprint` record what the provider reported.

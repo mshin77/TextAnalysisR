@@ -35,6 +35,8 @@ A plotly boxplot
 abstracts <- TextAnalysisR::SpecialEduTech$abstract[1:10]
 tokens <- quanteda::tokens(quanteda::corpus(abstracts))
 diversity_result <- lexical_diversity_analysis(tokens, texts = abstracts)
+#> 3 document(s) shorter than window = 50 tokens get NA MATTR.
+#> 3 document(s) shorter than window = 50 tokens get NA MSTTR.
 diversity_plot <- plot_lexical_diversity_distribution(
   diversity_result$lexical_diversity, "MTLD"
 )

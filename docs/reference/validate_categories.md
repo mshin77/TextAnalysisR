@@ -42,7 +42,7 @@ validate_categories(
 
 - k:
 
-  Neighbours for `method = "knn"` (default 5).
+  Neighbors for `method = "knn"` (default 5).
 
 - balance:
 

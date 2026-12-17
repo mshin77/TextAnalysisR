@@ -11,7 +11,7 @@ default prompts, or fully custom prompts."><meta property="og:image" content="ht
 
     <a class="navbar-brand me-2" href="../index.html">TextAnalysisR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,8 +72,8 @@ default prompts, or fully custom prompts.</p>
 <span>  topic_var <span class="op">=</span> <span class="st">"topic"</span>,</span>
 <span>  term_var <span class="op">=</span> <span class="st">"term"</span>,</span>
 <span>  weight_var <span class="op">=</span> <span class="st">"beta"</span>,</span>
-<span>  provider <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"openai"</span>, <span class="st">"gemini"</span><span class="op">)</span>,</span>
-<span>  model <span class="op">=</span> <span class="st">"gpt-4.1-mini"</span>,</span>
+<span>  provider <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"openai"</span>, <span class="st">"gemini"</span>, <span class="st">"ollama"</span><span class="op">)</span>,</span>
+<span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  temperature <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  system_prompt <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  user_prompt_template <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -129,12 +129,12 @@ topic identifier, term, and optionally term weight (beta).</p></dd>
 
 
 <dt id="arg-provider">provider<a class="anchor" aria-label="anchor" href="#arg-provider"></a></dt>
-<dd><p>LLM provider: "openai" or "gemini" (default: "openai").</p></dd>
+<dd><p>LLM provider: "openai" (default), "gemini", or "ollama" (local).</p></dd>
 
 
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
-<dd><p>Model name. For OpenAI: "gpt-4.1-mini", "gpt-4", etc.
-For Gemini: "gemini-2.5-flash-lite", "gemini-2.5-flash", etc.</p></dd>
+<dd><p>Model name. For OpenAI: "gpt-4.1-mini", "gpt-4.1", etc.
+For Gemini: "gemini-3.5-flash-lite", "gemini-3.8-flash", etc.</p></dd>
 
 
 <dt id="arg-temperature">temperature<a class="anchor" aria-label="anchor" href="#arg-temperature"></a></dt>
@@ -199,7 +199,7 @@ environment variable (OPENAI_API_KEY or GEMINI_API_KEY).</p>
 <span class="r-in"><span>  topic_terms_df <span class="op">=</span> <span class="va">top_terms</span>,</span></span>
 <span class="r-in"><span>  content_type <span class="op">=</span> <span class="st">"research_question"</span>,</span></span>
 <span class="r-in"><span>  provider <span class="op">=</span> <span class="st">"gemini"</span>,</span></span>
-<span class="r-in"><span>  model <span class="op">=</span> <span class="st">"gemini-2.5-flash-lite"</span></span></span>
+<span class="r-in"><span>  model <span class="op">=</span> <span class="st">"gemini-3.5-flash-lite"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Generate with custom prompt</span></span></span>
@@ -221,7 +221,7 @@ environment variable (OPENAI_API_KEY or GEMINI_API_KEY).</p>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer></div>

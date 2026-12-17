@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TextAnalysisR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -100,10 +100,59 @@
 
       <dl><dt>
 
+          <code><a href="import_news_export.html">import_news_export()</a></code>
+
+        </dt>
+        <dd>Import a News-Database Export</dd>
+
+        <dt>
+
+          <code><a href="import_images.html">import_images()</a></code>
+
+        </dt>
+        <dd>Import Image Files as Text</dd>
+
+        <dt>
+
+          <code><a href="remove_metadata_lines.html">remove_metadata_lines()</a></code>
+
+        </dt>
+        <dd>Remove Database Metadata Lines</dd>
+
+        <dt>
+
+          <code><a href="drop_duplicate_articles.html">drop_duplicate_articles()</a></code>
+
+        </dt>
+        <dd>Drop Duplicate Articles</dd>
+
+        <dt>
+
+          <code><a href="sniff_encoding.html">sniff_encoding()</a></code>
+
+        </dt>
+        <dd>Detect a File's Text Encoding</dd>
+
+        <dt>
+
+          <code><a href="to_utf8.html">to_utf8()</a></code>
+
+        </dt>
+        <dd>Repair Text to UTF-8</dd>
+
+        <dt>
+
           <code><a href="unite_cols.html">unite_cols()</a></code>
 
         </dt>
         <dd>Unite Text Columns</dd>
+
+        <dt>
+
+          <code><a href="mask_personal_info.html">mask_personal_info()</a></code>
+
+        </dt>
+        <dd>Mask Names and Contact Details</dd>
 
         <dt>
 
@@ -428,6 +477,20 @@
 
         <dt>
 
+          <code><a href="sentiment_valence_analysis.html">sentiment_valence_analysis()</a></code>
+
+        </dt>
+        <dd>Valence-Shifter Sentiment Analysis</dd>
+
+        <dt>
+
+          <code><a href="domain_neutral_terms.html">domain_neutral_terms()</a></code>
+
+        </dt>
+        <dd>Topic Words Treated as Neutral in Sentiment Scoring</dd>
+
+        <dt>
+
           <code><a href="sentiment_embedding_analysis.html">sentiment_embedding_analysis()</a></code>
 
         </dt>
@@ -446,6 +509,13 @@
 
         </dt>
         <dd>Plot Sentiment by Category</dd>
+
+        <dt>
+
+          <code><a href="plot_sentiment_contribution.html">plot_sentiment_contribution()</a></code>
+
+        </dt>
+        <dd>Plot Word Contributions to Sentiment</dd>
 
         <dt>
 
@@ -691,6 +761,27 @@
 
         <dt>
 
+          <code><a href="save_topic_model.html">save_topic_model()</a></code>
+
+        </dt>
+        <dd>Save a Fitted Topic Model</dd>
+
+        <dt>
+
+          <code><a href="load_topic_model.html">load_topic_model()</a></code>
+
+        </dt>
+        <dd>Load a Fitted Topic Model</dd>
+
+        <dt>
+
+          <code><a href="transform_topic_model.html">transform_topic_model()</a></code>
+
+        </dt>
+        <dd>Assign New Documents to a Fitted Topic Model</dd>
+
+        <dt>
+
           <code><a href="get_topic_terms.html">get_topic_terms()</a></code>
 
         </dt>
@@ -737,6 +828,34 @@
 
         </dt>
         <dd>Identify Topic Trends</dd>
+
+        <dt>
+
+          <code><a href="calculate_topic_words_by_period.html">calculate_topic_words_by_period()</a></code>
+
+        </dt>
+        <dd>Calculate Topic Words by Period</dd>
+
+        <dt>
+
+          <code><a href="link_period_topics.html">link_period_topics()</a></code>
+
+        </dt>
+        <dd>Link Topics Across Periods</dd>
+
+        <dt>
+
+          <code><a href="plot_topic_evolution.html">plot_topic_evolution()</a></code>
+
+        </dt>
+        <dd>Plot Topic Evolution</dd>
+
+        <dt>
+
+          <code><a href="plot_topic_trend_curves.html">plot_topic_trend_curves()</a></code>
+
+        </dt>
+        <dd>Plot Topic Trend Curves</dd>
 
         <dt>
 
@@ -824,6 +943,20 @@
 
         <dt>
 
+          <code><a href="calculate_coherence.html">calculate_coherence()</a></code>
+
+        </dt>
+        <dd>Topic Coherence in Embedding Space</dd>
+
+        <dt>
+
+          <code><a href="generate_semantic_topic_keywords.html">generate_semantic_topic_keywords()</a></code>
+
+        </dt>
+        <dd>Generate Semantic Topic Keywords (c-TF-IDF)</dd>
+
+        <dt>
+
           <code><a href="calculate_clustering_metrics.html">calculate_clustering_metrics()</a></code>
 
         </dt>
@@ -875,6 +1008,13 @@
 
         <dt>
 
+          <code><a href="code_provenance.html">code_provenance()</a></code>
+
+        </dt>
+        <dd>Coding Run Provenance</dd>
+
+        <dt>
+
           <code><a href="code_agreement.html">code_agreement()</a></code>
 
         </dt>
@@ -921,6 +1061,97 @@
 
         </dt>
         <dd>Coverage Trend Across Refinement Rounds</dd>
+
+        <dt>
+
+          <code><a href="code_saturation.html">code_saturation()</a></code>
+
+        </dt>
+        <dd>Code Saturation Curve</dd>
+
+        <dt>
+
+          <code><a href="code_themes.html">code_themes()</a></code>
+
+        </dt>
+        <dd>Themes From Coded Units</dd>
+
+        <dt>
+
+          <code><a href="group_evidence.html">group_evidence()</a></code>
+
+        </dt>
+        <dd>Evidence for Ruling on Each Group</dd>
+
+        <dt>
+
+          <code><a href="suggest_group_labels.html">suggest_group_labels()</a></code>
+
+        </dt>
+        <dd>Suggest a Label and Definition for Each Group</dd>
+
+        <dt>
+
+          <code><a href="check_ruling.html">check_ruling()</a></code>
+
+        </dt>
+        <dd>Check One Round of Verdicts</dd>
+
+        <dt>
+
+          <code><a href="apply_ruling.html">apply_ruling()</a></code>
+
+        </dt>
+        <dd>Apply Keep, Split, Merge, and Drop Verdicts to a Grouping</dd>
+
+        <dt>
+
+          <code><a href="replay_rulings.html">replay_rulings()</a></code>
+
+        </dt>
+        <dd>Replay Every Recorded Round</dd>
+
+        <dt>
+
+          <code><a href="ruling_settled.html">ruling_settled()</a></code>
+
+        </dt>
+        <dd>Has the Refinement Settled?</dd>
+
+        <dt>
+
+          <code><a href="log_units_read.html">log_units_read()</a></code>
+
+        </dt>
+        <dd>Record Units Read During Refinement</dd>
+
+        <dt>
+
+          <code><a href="draw_holdout.html">draw_holdout()</a></code>
+
+        </dt>
+        <dd>Draw a Blind Holdout From Units Never Read</dd>
+
+        <dt>
+
+          <code><a href="new_coding_project.html">new_coding_project()</a></code>
+
+        </dt>
+        <dd>Start a Qualitative Coding Project</dd>
+
+        <dt>
+
+          <code><a href="save_coding_project.html">save_coding_project()</a></code>
+
+        </dt>
+        <dd>Save a Qualitative Coding Project</dd>
+
+        <dt>
+
+          <code><a href="read_coding_project.html">read_coding_project()</a></code>
+
+        </dt>
+        <dd>Read a Qualitative Coding Project</dd>
 
         <dt>
 
@@ -1082,7 +1313,7 @@
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer></div>

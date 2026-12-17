@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TextAnalysisR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,9 +71,12 @@
 <span>  node_label_size <span class="op">=</span> <span class="fl">22</span>,</span>
 <span>  community_method <span class="op">=</span> <span class="st">"leiden"</span>,</span>
 <span>  node_size_by <span class="op">=</span> <span class="st">"degree"</span>,</span>
+<span>  node_palette <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  edge_color <span class="op">=</span> <span class="st">"#5C5CFF"</span>,</span>
 <span>  node_color_by <span class="op">=</span> <span class="st">"community"</span>,</span>
 <span>  seed <span class="op">=</span> <span class="fl">123</span>,</span>
-<span>  category_params <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  category_params <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  normalized <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -96,8 +99,12 @@ default; vary it to check edge-count sensitivity.</p></dd>
 
 <dt id="arg-edge-metric">edge_metric<a class="anchor" aria-label="anchor" href="#arg-edge-metric"></a></dt>
 <dd><p>Edge weight: "count" (default, raw co-occurrence) or
-"pmi" (pointwise mutual information, correcting the bias toward generic
-high-frequency words; only positive-PMI pairs are kept).</p></dd>
+"pmi" (document-level pointwise mutual information,
+\(\log_2(n_{xy} N / (df_x df_y))\), where \(n_{xy}\) is the number of
+documents containing both terms, \(N\) the number of documents, and
+\(df\) each term's document frequency; zero means independence and only
+positive-PMI pairs are kept). Only the 1000 most frequent terms enter the
+pairwise computation.</p></dd>
 
 
 <dt id="arg-top-node-n">top_node_n<a class="anchor" aria-label="anchor" href="#arg-top-node-n"></a></dt>
@@ -128,8 +135,16 @@ high-frequency words; only positive-PMI pairs are kept).</p></dd>
 <dd><p>Node sizing method: "degree", "betweenness", "closeness", "eigenvector", or "fixed" (default: "degree").</p></dd>
 
 
+<dt id="arg-node-palette">node_palette<a class="anchor" aria-label="anchor" href="#arg-node-palette"></a></dt>
+<dd><p>Character vector of hex colors for nodes; the default palette is used when NULL.</p></dd>
+
+
+<dt id="arg-edge-color">edge_color<a class="anchor" aria-label="anchor" href="#arg-edge-color"></a></dt>
+<dd><p>Hex color for network edges.</p></dd>
+
+
 <dt id="arg-node-color-by">node_color_by<a class="anchor" aria-label="anchor" href="#arg-node-color-by"></a></dt>
-<dd><p>Node coloring method: "community" or "centrality" (default: "community").</p></dd>
+<dd><p>Node coloring method: "community" or "frequency" (default: "community").</p></dd>
 
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
@@ -138,6 +153,10 @@ high-frequency words; only positive-PMI pairs are kept).</p></dd>
 
 <dt id="arg-category-params">category_params<a class="anchor" aria-label="anchor" href="#arg-category-params"></a></dt>
 <dd><p>Optional named list of category-specific parameters. Each element should be a list with <code>co_occur_n</code> and <code>top_node_n</code> values for that category (default: NULL).</p></dd>
+
+
+<dt id="arg-normalized">normalized<a class="anchor" aria-label="anchor" href="#arg-normalized"></a></dt>
+<dd><p>Logical; if TRUE, degree and harmonic closeness are divided by n - 1 (default: FALSE).</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -185,7 +204,7 @@ high-frequency words; only positive-PMI pairs are kept).</p></dd>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer></div>

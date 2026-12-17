@@ -236,19 +236,19 @@ labels
 ```
 
     ## $`1`
-    ## [1] "tutor, reward, arousal"
+    ## [1] "practice, children, disabled"
     ## 
     ## $`2`
-    ## [1] "educable, mentally, handicapped"
+    ## [1] "problem, solving, word"
     ## 
     ## $`3`
-    ## [1] "problem, learning, solving"
+    ## [1] "software, blind, paced"
     ## 
     ## $`4`
-    ## [1] "gender, receive, multimedia"
+    ## [1] "assisted, computer, feedback"
     ## 
     ## $`5`
-    ## [1] "educable, basal, classified"
+    ## [1] "technology, calculators, blending"
 
 A 2-D map of the groups uses
 [`reduce_dimensions()`](https://mshin77.github.io/TextAnalysisR/reference/reduce_dimensions.md)

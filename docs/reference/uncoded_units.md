@@ -2,11 +2,8 @@
 
 Returns the units
 [`apply_codes()`](https://mshin77.github.io/TextAnalysisR/reference/apply_codes.md)
-left uncoded, paired with their text. These units are the ones a
-codebook does not reach. Reviewing them shows whether content recurs in
-the corpus that the coding frame omits, and is the step that keeps a
-codebook-constrained analysis from reporting only what the codebook was
-built to find.
+left uncoded, paired with their text. Reading them is what shows whether
+the corpus carries content the coding frame omits.
 
 ## Usage
 
@@ -20,7 +17,8 @@ uncoded_units(assignments, texts)
 
   Tibble from
   [`apply_codes()`](https://mshin77.github.io/TextAnalysisR/reference/apply_codes.md),
-  with `doc_id`, `unit_id`, `start`, `end`, and `code`.
+  with `doc_id`, `unit_id`, `start`, `end`, and `code`. Units with
+  `status` "error" are excluded.
 
 - texts:
 

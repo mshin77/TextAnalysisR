@@ -14,7 +14,14 @@ reference:
 - title: "Preprocessing"
   desc: "Text preparation and feature extraction"
   contents:
+  - import_news_export
+  - import_images
+  - remove_metadata_lines
+  - drop_duplicate_articles
+  - sniff_encoding
+  - to_utf8
   - unite_cols
+  - mask_personal_info
   - prep_texts
   - split_texts
   - detect_language
@@ -117,6 +124,10 @@ reference:
   - calculate_topic_probability
   - calculate_topic_stability
   - identify_topic_trends
+  - calculate_topic_words_by_period
+  - link_period_topics
+  - plot_topic_evolution
+  - plot_topic_trend_curves
   - generate_topic_labels
   - generate_topic_content
   - plot_topic_probability
@@ -151,6 +162,17 @@ reference:
   - round_summary
   - code_saturation
   - code_themes
+  - group_evidence
+  - suggest_group_labels
+  - check_ruling
+  - apply_ruling
+  - replay_rulings
+  - ruling_settled
+  - log_units_read
+  - draw_holdout
+  - new_coding_project
+  - save_coding_project
+  - read_coding_project
   - validate_categories
   - assign_noise
   - align_categories

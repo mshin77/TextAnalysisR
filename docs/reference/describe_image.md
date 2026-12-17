@@ -13,7 +13,8 @@ describe_image(
   api_key = NULL,
   prompt =
     "Describe this image: charts, diagrams, tables, and text. Extract visible text.",
-  timeout = 120
+  timeout = 120,
+  mime_type = "image/png"
 )
 ```
 
@@ -33,7 +34,7 @@ describe_image(
 
 - api_key:
 
-  Character: API key (required for openai/gemini)
+  Character: API key; falls back to OPENAI_API_KEY or GEMINI_API_KEY
 
 - prompt:
 
@@ -42,6 +43,10 @@ describe_image(
 - timeout:
 
   Numeric: Request timeout in seconds (default: 120)
+
+- mime_type:
+
+  Character: Image media type, such as "image/png" or "image/jpeg"
 
 ## Value
 

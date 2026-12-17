@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TextAnalysisR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -89,6 +89,8 @@
 <span class="r-in"><span><span class="va">abstracts</span> <span class="op">&lt;-</span> <span class="fu">TextAnalysisR</span><span class="fu">::</span><span class="va"><a href="SpecialEduTech.html">SpecialEduTech</a></span><span class="op">$</span><span class="va">abstract</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">10</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">tokens</span> <span class="op">&lt;-</span> <span class="fu">quanteda</span><span class="fu">::</span><span class="fu"><a href="https://quanteda.io/reference/tokens.html" class="external-link">tokens</a></span><span class="op">(</span><span class="fu">quanteda</span><span class="fu">::</span><span class="fu"><a href="https://quanteda.io/reference/corpus.html" class="external-link">corpus</a></span><span class="op">(</span><span class="va">abstracts</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">diversity_result</span> <span class="op">&lt;-</span> <span class="fu"><a href="lexical_diversity_analysis.html">lexical_diversity_analysis</a></span><span class="op">(</span><span class="va">tokens</span>, texts <span class="op">=</span> <span class="va">abstracts</span><span class="op">)</span></span></span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 3 document(s) shorter than window = 50 tokens get NA MATTR.</span>
+<span class="r-msg co"><span class="r-pr">#&gt;</span> 3 document(s) shorter than window = 50 tokens get NA MSTTR.</span>
 <span class="r-in"><span><span class="va">diversity_plot</span> <span class="op">&lt;-</span> <span class="fu">plot_lexical_diversity_distribution</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">diversity_result</span><span class="op">$</span><span class="va">lexical_diversity</span>, <span class="st">"MTLD"</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
@@ -106,7 +108,7 @@
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer></div>

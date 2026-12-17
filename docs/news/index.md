@@ -1,7 +1,17 @@
 # Changelog
 
-## TextAnalysisR 0.1.4.9000 (development)
+## TextAnalysisR 0.1.5.9000
 
+- A codebook can be built from the texts instead of supplied.
+- Sentiment analysis reports which words moved the score.
+- Topics can be followed over time.
+
+## TextAnalysisR 0.1.5
+
+CRAN release: 2026-09-13
+
+- Coded output tells a declined unit from a failed call.
+- Confidence outside 0 to 1 is dropped, not clamped.
 - Inter-coder agreement reports the unit count each statistic used.
 - Coded assignments export as CSV or Excel.
 - Added

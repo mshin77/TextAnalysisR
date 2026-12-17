@@ -9,7 +9,7 @@ to handle large document collections without timeout issues."><meta property="og
 
     <a class="navbar-brand me-2" href="../index.html">TextAnalysisR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -92,13 +92,15 @@ to handle large document collections without timeout issues.</p>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A quanteda tokens object containing lemmatized tokens.</p>
+    <p>A quanteda tokens object containing lemmatized tokens, in the
+original document order and with the original document variables.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Uses spaCy for linguistic lemmatization producing proper dictionary forms
 (e.g., "studies" -&gt; "study", "better" -&gt; "good").
-Batch processing prevents timeout errors with large document collections.</p>
+Batch processing prevents timeout errors with large document collections.
+If any batch fails, the function stops rather than returning a shorter corpus.</p>
     </div>
 
     <div class="section level2">
@@ -118,7 +120,7 @@ Batch processing prevents timeout errors with large document collections.</p>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer></div>

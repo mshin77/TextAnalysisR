@@ -10,7 +10,7 @@ instead.
 fit_embedding_topics(
   texts,
   method = "umap_hdbscan",
-  n_topics = 10,
+  n_topics = NULL,
   embedding_model = "all-MiniLM-L6-v2",
   clustering_method = "kmeans",
   similarity_threshold = 0.7,
@@ -21,7 +21,7 @@ fit_embedding_topics(
   umap_n_components = 5,
   representation_method = "c-tfidf",
   diversity = 0.5,
-  reduce_outliers = TRUE,
+  reduce_outliers = FALSE,
   outlier_strategy = "probabilities",
   outlier_threshold = 0,
   seed = 123,
@@ -49,8 +49,11 @@ fit_embedding_topics(
 
 - n_topics:
 
-  The number of topics to identify. For UMAP+HDBSCAN, use NULL or "auto"
-  for automatic determination, or specify an integer.
+  The number of topics to identify (default: NULL). For UMAP+HDBSCAN,
+  NULL keeps the HDBSCAN topics without merging, "auto" requests
+  BERTopic's automatic merging, and an integer merges down to that
+  count. The k-means and hierarchical methods use 10 when NULL (at most
+  the number of documents minus one).
 
 - embedding_model:
 
@@ -67,7 +70,7 @@ fit_embedding_topics(
 
 - min_topic_size:
 
-  The minimum number of documents per topic (default: 3).
+  The minimum number of documents per topic (default: 10).
 
 - cluster_selection_method:
 
@@ -105,8 +108,9 @@ fit_embedding_topics(
 
 - reduce_outliers:
 
-  Logical, if TRUE, reduces outliers in HDBSCAN clustering (default:
-  TRUE).
+  Logical, if TRUE, reassigns HDBSCAN noise documents to topics
+  (default: FALSE). With `outlier_threshold = 0` every noise document is
+  reassigned, so raise the threshold when enabling it.
 
 - outlier_strategy:
 

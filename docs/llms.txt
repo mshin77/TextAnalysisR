@@ -77,7 +77,7 @@ for tutorials.
 ## Citation
 
 - Shin, M. (2026). *TextAnalysisR: A text mining workflow tool* (R
-  package version 0.1.4) \[Computer software\].
+  package version 0.1.5) \[Computer software\].
   <https://mshin77.github.io/TextAnalysisR/>
 
 - Shin, M. (2026). *TextAnalysisR: A text mining workflow tool* \[Web
@@ -102,8 +102,22 @@ Launch the app, import data, and configure Python
 
 Text preparation and feature extraction
 
+- [`import_news_export()`](https://mshin77.github.io/TextAnalysisR/reference/import_news_export.md)
+  : Import a News-Database Export
+- [`import_images()`](https://mshin77.github.io/TextAnalysisR/reference/import_images.md)
+  : Import Image Files as Text
+- [`remove_metadata_lines()`](https://mshin77.github.io/TextAnalysisR/reference/remove_metadata_lines.md)
+  : Remove Database Metadata Lines
+- [`drop_duplicate_articles()`](https://mshin77.github.io/TextAnalysisR/reference/drop_duplicate_articles.md)
+  : Drop Duplicate Articles
+- [`sniff_encoding()`](https://mshin77.github.io/TextAnalysisR/reference/sniff_encoding.md)
+  : Detect a File's Text Encoding
+- [`to_utf8()`](https://mshin77.github.io/TextAnalysisR/reference/to_utf8.md)
+  : Repair Text to UTF-8
 - [`unite_cols()`](https://mshin77.github.io/TextAnalysisR/reference/unite_cols.md)
   : Unite Text Columns
+- [`mask_personal_info()`](https://mshin77.github.io/TextAnalysisR/reference/mask_personal_info.md)
+  : Mask Names and Contact Details
 - [`prep_texts()`](https://mshin77.github.io/TextAnalysisR/reference/prep_texts.md)
   : Preprocess Text Data
 - [`split_texts()`](https://mshin77.github.io/TextAnalysisR/reference/split_texts.md)
@@ -203,12 +217,18 @@ Lexicon and embedding-based sentiment
   : Analyze Text Sentiment
 - [`sentiment_lexicon_analysis()`](https://mshin77.github.io/TextAnalysisR/reference/sentiment_lexicon_analysis.md)
   : Analyze Sentiment Using Tidytext Lexicons
+- [`sentiment_valence_analysis()`](https://mshin77.github.io/TextAnalysisR/reference/sentiment_valence_analysis.md)
+  : Valence-Shifter Sentiment Analysis
+- [`domain_neutral_terms()`](https://mshin77.github.io/TextAnalysisR/reference/domain_neutral_terms.md)
+  : Topic Words Treated as Neutral in Sentiment Scoring
 - [`sentiment_embedding_analysis()`](https://mshin77.github.io/TextAnalysisR/reference/sentiment_embedding_analysis.md)
   : Embedding-Based Sentiment Analysis
 - [`plot_sentiment_boxplot()`](https://mshin77.github.io/TextAnalysisR/reference/plot_sentiment_boxplot.md)
   : Plot Sentiment Box Plot by Category
 - [`plot_sentiment_by_category()`](https://mshin77.github.io/TextAnalysisR/reference/plot_sentiment_by_category.md)
   : Plot Sentiment by Category
+- [`plot_sentiment_contribution()`](https://mshin77.github.io/TextAnalysisR/reference/plot_sentiment_contribution.md)
+  : Plot Word Contributions to Sentiment
 - [`plot_sentiment_distribution()`](https://mshin77.github.io/TextAnalysisR/reference/plot_sentiment_distribution.md)
   : Plot Sentiment Distribution
 - [`plot_sentiment_violin()`](https://mshin77.github.io/TextAnalysisR/reference/plot_sentiment_violin.md)
@@ -283,6 +303,12 @@ STM and embedding-based models, validation, and quality metrics
   : Auto-tune BERTopic Hyperparameters
 - [`assess_embedding_stability()`](https://mshin77.github.io/TextAnalysisR/reference/assess_embedding_stability.md)
   : Assess Embedding Topic Model Stability
+- [`save_topic_model()`](https://mshin77.github.io/TextAnalysisR/reference/save_topic_model.md)
+  : Save a Fitted Topic Model
+- [`load_topic_model()`](https://mshin77.github.io/TextAnalysisR/reference/load_topic_model.md)
+  : Load a Fitted Topic Model
+- [`transform_topic_model()`](https://mshin77.github.io/TextAnalysisR/reference/transform_topic_model.md)
+  : Assign New Documents to a Fitted Topic Model
 - [`get_topic_terms()`](https://mshin77.github.io/TextAnalysisR/reference/get_topic_terms.md)
   : Select Top Terms for Each Topic
 - [`get_topic_prevalence()`](https://mshin77.github.io/TextAnalysisR/reference/get_topic_prevalence.md)
@@ -297,6 +323,14 @@ STM and embedding-based models, validation, and quality metrics
   : Calculate Topic Stability
 - [`identify_topic_trends()`](https://mshin77.github.io/TextAnalysisR/reference/identify_topic_trends.md)
   : Identify Topic Trends
+- [`calculate_topic_words_by_period()`](https://mshin77.github.io/TextAnalysisR/reference/calculate_topic_words_by_period.md)
+  : Calculate Topic Words by Period
+- [`link_period_topics()`](https://mshin77.github.io/TextAnalysisR/reference/link_period_topics.md)
+  : Link Topics Across Periods
+- [`plot_topic_evolution()`](https://mshin77.github.io/TextAnalysisR/reference/plot_topic_evolution.md)
+  : Plot Topic Evolution
+- [`plot_topic_trend_curves()`](https://mshin77.github.io/TextAnalysisR/reference/plot_topic_trend_curves.md)
+  : Plot Topic Trend Curves
 - [`generate_topic_labels()`](https://mshin77.github.io/TextAnalysisR/reference/generate_topic_labels.md)
   : Generate Topic Labels Using AI
 - [`generate_topic_content()`](https://mshin77.github.io/TextAnalysisR/reference/generate_topic_content.md)
@@ -321,6 +355,10 @@ STM and embedding-based models, validation, and quality metrics
   : Cross-Analysis Validation
 - [`validate_semantic_coherence()`](https://mshin77.github.io/TextAnalysisR/reference/validate_semantic_coherence.md)
   : Validate Semantic Coherence
+- [`calculate_coherence()`](https://mshin77.github.io/TextAnalysisR/reference/calculate_coherence.md)
+  : Topic Coherence in Embedding Space
+- [`generate_semantic_topic_keywords()`](https://mshin77.github.io/TextAnalysisR/reference/generate_semantic_topic_keywords.md)
+  : Generate Semantic Topic Keywords (c-TF-IDF)
 - [`calculate_clustering_metrics()`](https://mshin77.github.io/TextAnalysisR/reference/calculate_clustering_metrics.md)
   : Calculate Clustering Quality Metrics
 - [`calculate_cross_similarity()`](https://mshin77.github.io/TextAnalysisR/reference/calculate_cross_similarity.md)
@@ -339,6 +377,8 @@ confirmation
   : Apply a Codebook to Texts
 - [`code_retest()`](https://mshin77.github.io/TextAnalysisR/reference/code_retest.md)
   : AI Coding Retest Stability
+- [`code_provenance()`](https://mshin77.github.io/TextAnalysisR/reference/code_provenance.md)
+  : Coding Run Provenance
 - [`code_agreement()`](https://mshin77.github.io/TextAnalysisR/reference/code_agreement.md)
   : Inter-Coder Agreement From Code Assignments
 - [`uncoded_units()`](https://mshin77.github.io/TextAnalysisR/reference/uncoded_units.md)
@@ -353,6 +393,32 @@ confirmation
   : Record a Refinement Round
 - [`round_summary()`](https://mshin77.github.io/TextAnalysisR/reference/round_summary.md)
   : Coverage Trend Across Refinement Rounds
+- [`code_saturation()`](https://mshin77.github.io/TextAnalysisR/reference/code_saturation.md)
+  : Code Saturation Curve
+- [`code_themes()`](https://mshin77.github.io/TextAnalysisR/reference/code_themes.md)
+  : Themes From Coded Units
+- [`group_evidence()`](https://mshin77.github.io/TextAnalysisR/reference/group_evidence.md)
+  : Evidence for Ruling on Each Group
+- [`suggest_group_labels()`](https://mshin77.github.io/TextAnalysisR/reference/suggest_group_labels.md)
+  : Suggest a Label and Definition for Each Group
+- [`check_ruling()`](https://mshin77.github.io/TextAnalysisR/reference/check_ruling.md)
+  : Check One Round of Verdicts
+- [`apply_ruling()`](https://mshin77.github.io/TextAnalysisR/reference/apply_ruling.md)
+  : Apply Keep, Split, Merge, and Drop Verdicts to a Grouping
+- [`replay_rulings()`](https://mshin77.github.io/TextAnalysisR/reference/replay_rulings.md)
+  : Replay Every Recorded Round
+- [`ruling_settled()`](https://mshin77.github.io/TextAnalysisR/reference/ruling_settled.md)
+  : Has the Refinement Settled?
+- [`log_units_read()`](https://mshin77.github.io/TextAnalysisR/reference/log_units_read.md)
+  : Record Units Read During Refinement
+- [`draw_holdout()`](https://mshin77.github.io/TextAnalysisR/reference/draw_holdout.md)
+  : Draw a Blind Holdout From Units Never Read
+- [`new_coding_project()`](https://mshin77.github.io/TextAnalysisR/reference/new_coding_project.md)
+  : Start a Qualitative Coding Project
+- [`save_coding_project()`](https://mshin77.github.io/TextAnalysisR/reference/save_coding_project.md)
+  : Save a Qualitative Coding Project
+- [`read_coding_project()`](https://mshin77.github.io/TextAnalysisR/reference/read_coding_project.md)
+  : Read a Qualitative Coding Project
 - [`validate_categories()`](https://mshin77.github.io/TextAnalysisR/reference/validate_categories.md)
   : Confirm Categories With Supervised Learning
 - [`assign_noise()`](https://mshin77.github.io/TextAnalysisR/reference/assign_noise.md)

@@ -6,6 +6,11 @@ method weights log odds by variance (z-score) to identify words that
 reliably distinguish between groups, accounting for sampling
 variability.
 
+tidylo estimates the informative Dirichlet prior from the pooled corpus
+counts and compares each group with the pooled corpus, so the z-scores
+are not directly comparable with a background-corpus prior as in Monroe
+et al.
+
 ## Usage
 
 ``` r
@@ -33,8 +38,9 @@ calculate_weighted_log_odds(dfm_object, group_var, top_n = 10, min_count = 5)
 ## Value
 
 A data frame with the grouping variable, feature, n, log_odds_weighted
-(from tidylo::bind_log_odds), and significant (TRUE when
-\|log_odds_weighted\| \>= 1.96)
+(from tidylo::bind_log_odds), and significant (TRUE when the
+Benjamini-Hochberg adjusted two-sided p-value of the z-score is below
+0.05)
 
 ## References
 

@@ -11,7 +11,7 @@ generation.
 run_rag_search(
   query,
   documents,
-  provider = c("openai", "gemini"),
+  provider = c("openai", "gemini", "ollama"),
   api_key = NULL,
   embedding_model = NULL,
   chat_model = NULL,
@@ -31,21 +31,24 @@ run_rag_search(
 
 - provider:
 
-  Character string, provider: "openai" or "gemini"
+  Character string, provider: "openai", "gemini", or "ollama" (local
+  answer and local retrieval; needs Python with sentence-transformers)
 
 - api_key:
 
-  Character string, API key (or from OPENAI_API_KEY/GEMINI_API_KEY env).
+  Character string, API key (or from OPENAI_API_KEY/GEMINI_API_KEY env);
+  not used for ollama.
 
 - embedding_model:
 
   Character string, embedding model. Defaults: "text-embedding-3-small"
-  (openai), "gemini-embedding-001" (gemini)
+  (openai), "gemini-embedding-001" (gemini), "all-MiniLM-L6-v2" (ollama,
+  local sentence-transformers)
 
 - chat_model:
 
   Character string, chat model. Defaults: "gpt-4.1-mini" (openai),
-  "gemini-2.5-flash-lite" (gemini)
+  "gemini-3.5-flash-lite" (gemini), "llama3.2" (ollama)
 
 - top_k:
 
@@ -59,7 +62,8 @@ List with:
 
 - answer: Generated answer
 
-- confidence: Confidence score (0-1)
+- confidence: Mean cosine similarity of the retrieved documents to the
+  query (0-1); a retrieval score, not a check of the answer
 
 - sources: Vector of source document indices
 

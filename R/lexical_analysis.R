@@ -75,7 +75,6 @@ NULL
 #'
 #' @return Invisible NULL
 #' @concept lexical
-#' @importFrom Matrix colSums
 #' @export
 clear_lexdiv_cache <- function() {
   rm(list = ls(.lexdiv_cache), envir = .lexdiv_cache)
@@ -114,6 +113,7 @@ clear_lexdiv_cache <- function() {
 #'   print(collocations)
 #' }
 detect_multi_words <- function(tokens, size = 2:5, min_count = 2) {
+  rlang::check_installed("quanteda.textstats")
   tstat <- quanteda.textstats::textstat_collocations(tokens, size = size, min_count = min_count)
   tstat_collocation <- tstat$collocation
   return(tstat_collocation)
@@ -558,13 +558,13 @@ extract_named_entities <- function(tokens,
 #' print(lex_div)
 #' }
 #'
-#' @importFrom quanteda.textstats textstat_lexdiv
 #' @importFrom quanteda docnames
 lexical_diversity_analysis <- function(x,
                                       measures = "all",
                                       texts = NULL,
                                       cache_key = NULL,
                                       window = 50) {
+  rlang::check_installed("quanteda.textstats")
 
   stopifnot(is.numeric(window), length(window) == 1, window >= 2)
   window <- as.integer(window)
@@ -912,6 +912,7 @@ plot_word_frequency <- function(dfm_object,
                                 height = NULL,
                                 width = NULL,
                                 ...) {
+  rlang::check_installed("quanteda.textstats")
 
   if (!inherits(dfm_object, "dfm")) {
     stop("Input must be a quanteda dfm object")
@@ -1233,6 +1234,7 @@ extract_keywords_keyness <- function(dfm,
                                      min_count = 0,
                                      rank_by = c("score", "log_ratio"),
                                      significant_only = FALSE) {
+  rlang::check_installed("quanteda.textstats")
 
   measure <- match.arg(measure, c("lr", "chi2", "exact", "pmi"))
   rank_by <- match.arg(rank_by)
@@ -1713,12 +1715,12 @@ plot_top_readability_documents <- function(readability_data,
 #' }
 #'
 #' @importFrom quanteda corpus tokens dfm docnames
-#' @importFrom quanteda.textstats textstat_readability textstat_lexdiv
 calculate_text_readability <- function(texts,
                                       metrics = c("flesch", "flesch_kincaid", "gunning_fog"),
                                       include_lexical_diversity = TRUE,
                                       include_sentence_stats = TRUE,
                                       doc_names = NULL) {
+  rlang::check_installed("quanteda.textstats")
 
   if (!requireNamespace("quanteda.textstats", quietly = TRUE)) {
     stop("Package 'quanteda.textstats' is required. Please install it.")
@@ -2767,6 +2769,7 @@ calculate_log_odds_ratio <- function(dfm_object,
                                       reference_level = NULL,
                                       top_n = 10,
                                       min_count = 5) {
+  rlang::check_installed("Matrix")
 
   comparison_mode <- match.arg(comparison_mode)
 

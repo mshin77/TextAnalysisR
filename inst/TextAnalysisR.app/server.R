@@ -1363,6 +1363,15 @@ server <- shinyServer(function(input, output, session) {
         )
 
         TextAnalysisR:::show_completion_notification(paste("Combined", length(input$show_vars), "columns into 'Combined Text' while keeping original columns"))
+        if (isTRUE(input$mask_personal)) {
+          masked <- TextAnalysisR::mask_personal_info(united_data$united_texts)
+          counts <- attr(masked, "masked")
+          united_data$united_texts <- as.vector(masked)
+          showNotification(
+            paste0("Masked in Combined Text: ", paste(counts, names(counts), collapse = ", "),
+                   ". Original columns are kept. Names written on their own are not caught; please check the text."),
+            type = "message", duration = 12)
+        }
         if (!isTRUE(input$math_mode) && !any(grepl("[[:alpha:]]", united_data$united_texts))) {
           showNotification("The ticked column(s) contain no words. Tick the column that holds the text (such as 'text') and Apply again.",
                            type = "warning", duration = 12)

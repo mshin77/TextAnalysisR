@@ -9,9 +9,11 @@ describe_image_gemini(
   image_base64,
   prompt =
     "Describe this image: charts, diagrams, tables, and text. Extract visible text.",
-  model = "gemini-2.5-flash",
+  model = "gemini-3.8-flash",
   max_tokens = 500,
-  api_key
+  api_key,
+  mime_type = "image/png",
+  timeout = 120
 )
 ```
 
@@ -27,7 +29,7 @@ describe_image_gemini(
 
 - model:
 
-  Character string, Gemini model name (default: "gemini-2.5-flash")
+  Character string, Gemini model name (default: "gemini-3.8-flash")
 
 - max_tokens:
 
@@ -36,6 +38,14 @@ describe_image_gemini(
 - api_key:
 
   Character string, Gemini API key
+
+- mime_type:
+
+  Image media type (default: "image/png")
+
+- timeout:
+
+  Request timeout in seconds (default: 120)
 
 ## Value
 

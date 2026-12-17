@@ -65,7 +65,7 @@ test_that("apply_ruling keeps a group it cannot split into large enough parts", 
 
 test_that("apply_ruling rejects unknown verdicts and merges without a target", {
   f <- .ruling_fixture()
-  expect_error(apply_ruling(f$groups, tibble::tibble(group = "g1", verdict = "drop")), "Unknown verdict")
+  expect_error(apply_ruling(f$groups, tibble::tibble(group = "g1", verdict = "maybe")), "Unknown verdict")
   expect_error(apply_ruling(f$groups, tibble::tibble(group = "g1", verdict = "merge", merge_with = NA)),
                "merge_with")
   expect_error(apply_ruling(f$groups, tibble::tibble(group = "g1", verdict = "split")), "embeddings")
@@ -171,4 +171,144 @@ test_that("apply_ruling passes NA groups through merges and splits", {
   expect_false(anyNA(out[-c(1, 31, 61)]))
   expect_true(all(out[62:90] == "g2"))
   expect_true(all(startsWith(out[c(2:30, 91:120)], "g1")))
+})
+
+test_that("apply_ruling leaves the units of a dropped group in no group", {
+  f <- .ruling_fixture()
+  out <- apply_ruling(f$groups, tibble::tibble(group = "g3", verdict = "drop"))
+  expect_true(all(is.na(out[61:90])))
+  expect_equal(out[-(61:90)], f$groups[-(61:90)])
+})
+
+test_that("apply_ruling refuses a merge into a dropped group", {
+  f <- .ruling_fixture()
+  ruling <- tibble::tibble(group = c("g2", "g3"), verdict = c("merge", "drop"), merge_with = c("g3", NA))
+  expect_error(apply_ruling(f$groups, ruling), "dropped")
+})
+
+test_that("draw_holdout with clusters holds out whole clusters only", {
+  ids <- sprintf("u%03d", 1:100)
+  person <- rep(sprintf("p%02d", 1:25), each = 4)
+  h <- draw_holdout(ids, NULL, n = 20, clusters = person, seed = 1)
+  expect_length(h, 20)
+  held <- unique(person[ids %in% h])
+  expect_true(all(ids[person %in% held] %in% h))
+  expect_identical(h, draw_holdout(ids, NULL, n = 20, clusters = person, seed = 1))
+})
+
+test_that("draw_holdout with clusters skips a cluster with any unit read", {
+  ids <- sprintf("u%03d", 1:100)
+  person <- rep(sprintf("p%02d", 1:25), each = 4)
+  h <- draw_holdout(ids, ids[c(1, 5)], n = 40, clusters = person, seed = 2)
+  expect_false(any(person[ids %in% h] %in% c("p01", "p02")))
+})
+
+test_that("draw_holdout with clusters lands as close to n as whole clusters allow", {
+  ids <- sprintf("u%03d", 1:30)
+  person <- rep(c("a", "b", "c"), times = c(5, 10, 15))
+  h <- draw_holdout(ids, NULL, n = 9, clusters = person, seed = 4)
+  expect_true(length(h) %in% c(5, 10, 15, 20, 25, 30))
+  expect_lte(abs(length(h) - 9), 6)
+})
+
+test_that("draw_holdout refuses strata with clusters and missing clusters", {
+  ids <- sprintf("u%02d", 1:10)
+  expect_error(draw_holdout(ids, n = 4, strata = rep("a", 10), clusters = rep("p", 10)), "not both")
+  expect_error(draw_holdout(ids, n = 4, clusters = c(rep("p", 9), NA)), "non-missing")
+})
+
+test_that("replay_rulings applies each round in order and places new-group units", {
+  f <- .ruling_fixture()
+  detected <- stats::setNames(f$groups, rownames(f$emb))
+  rulings <- tibble::tibble(round = c(1L, 1L, 1L, 1L, 2L, 2L, 2L),
+                            group = c("g1", "g2", "g3", "n1_1", "g1", "g2", "n1_1"),
+                            verdict = c("keep", "keep", "drop", "new", "keep", "merge", "keep"),
+                            merge_with = c(NA, NA, NA, NA, NA, "g1", NA))
+  new_units <- tibble::tibble(round = 1L, group = "n1_1", unit_id = c("u061", "u062"))
+  out <- replay_rulings(detected, rulings, f$emb, new_units)
+  expect_equal(names(out), rownames(f$emb))
+  expect_equal(unname(out[c("u061", "u062")]), c("n1_1", "n1_1"))
+  expect_true(all(is.na(out[63:90])))
+  expect_true(all(out[31:60] == "g1"))
+})
+
+test_that("replay_rulings returns the detected groups when nothing is recorded", {
+  groups <- c(u1 = "g1", u2 = NA, u3 = "g2")
+  empty <- tibble::tibble(round = integer(0), group = character(0), verdict = character(0))
+  expect_equal(replay_rulings(groups, empty), groups)
+  expect_error(replay_rulings(unname(groups), empty), "named")
+})
+
+test_that("check_ruling returns nothing for a complete round", {
+  groups <- c(u1 = "g1", u2 = "g2", u3 = "g3", u4 = NA)
+  ruling <- tibble::tibble(group = c("g1", "g2", "g3"), verdict = c("keep", "merge", "split"),
+                           merge_with = c(NA, "g1", NA), label = c("a", "b", "c"))
+  expect_length(check_ruling(ruling, groups), 0)
+})
+
+test_that("check_ruling names a missing verdict, a bad merge, and a merge into a drop", {
+  groups <- c(u1 = "g1", u2 = "g2", u3 = "g3")
+  ruling <- tibble::tibble(group = c("g1", "g2", "g3"), verdict = c("", "merge", "drop"),
+                           merge_with = c(NA, "g3", NA))
+  problems <- check_ruling(ruling, groups)
+  expect_true(any(grepl("needs a verdict", problems)))
+  expect_true(any(grepl("dropped group", problems)))
+  ruling$merge_with[2] <- "g2"
+  expect_true(any(grepl("another group", check_ruling(ruling, groups))))
+  expect_true(any(grepl("current groups", check_ruling(ruling[1:2, ], groups))))
+})
+
+test_that("check_ruling asks for distinct labels only when the round would settle", {
+  groups <- c(u1 = "g1", u2 = "g2")
+  ruling <- tibble::tibble(group = c("g1", "g2"), verdict = "keep", label = c("same", "Same"))
+  expect_true(any(grepl("own label", check_ruling(ruling, groups))))
+  ruling$verdict[2] <- "split"
+  expect_length(check_ruling(ruling, groups), 0)
+})
+
+test_that("check_ruling checks new groups for labels, units, and the holdout", {
+  groups <- c(u1 = "g1", u2 = NA, u3 = NA)
+  ruling <- tibble::tibble(group = "g1", verdict = "keep", label = "a")
+  new <- tibble::tibble(label = c("b", ""), definition = c("def", "def"), unit_id = c("u2", "u9"))
+  problems <- check_ruling(ruling, groups, new = new, hide = "u3")
+  expect_true(any(grepl("label and a definition", problems)))
+  expect_true(any(grepl("does not exist", problems)))
+  held <- tibble::tibble(label = "b", definition = "def", unit_id = c("u2", "u3", "u2"))
+  problems <- check_ruling(ruling, groups, new = held, hide = "u3")
+  expect_true(any(grepl("holdout", problems)))
+  expect_true(any(grepl("more than once", problems)))
+})
+
+test_that("suggest_group_labels asks once per new group and never sends hidden units", {
+  f <- .ruling_fixture()
+  groups <- stats::setNames(f$groups, rownames(f$emb))
+  texts <- stats::setNames(paste("text", rownames(f$emb)), rownames(f$emb))
+  hidden <- rownames(f$emb)[c(1:10, 31:40)]
+  ev <- group_evidence(f$emb, groups, hide = hidden)
+  sent <- character(0)
+  fake <- function(provider, system_prompt, user_prompt, ...) {
+    sent <<- c(sent, user_prompt)
+    '{"label": "weighing options", "definition": "A sentence weighs options."}'
+  }
+  testthat::local_mocked_bindings(call_llm_api = fake, .package = "TextAnalysisR")
+  known <- tibble::tibble(group = "g3", label = "kept label", definition = "kept definition")
+  out <- suggest_group_labels(ev, groups, texts, hide = hidden, known = known,
+                              provider = "openai", api_key = "test")
+  expect_equal(out$group, ev$group)
+  expect_equal(out$source[out$group == "g3"], "known")
+  expect_equal(out$label[out$group == "g1"], "weighing options")
+  expect_length(sent, 2)
+  expect_false(any(vapply(paste("text", hidden), function(h) any(grepl(h, sent, fixed = TRUE)), logical(1))))
+})
+
+test_that("suggest_group_labels returns blank labels when no provider key is available", {
+  f <- .ruling_fixture()
+  groups <- stats::setNames(f$groups, rownames(f$emb))
+  texts <- stats::setNames(rownames(f$emb), rownames(f$emb))
+  ev <- group_evidence(f$emb, groups)
+  withr::with_envvar(c(OPENAI_API_KEY = "", GEMINI_API_KEY = ""), {
+    out <- suppressMessages(suggest_group_labels(ev, groups, texts, provider = "openai"))
+  })
+  expect_true(all(out$source == "none"))
+  expect_true(all(is.na(out$label)))
 })

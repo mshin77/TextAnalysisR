@@ -13,7 +13,8 @@ add_memo(
   target_type = c("unit", "category"),
   target_id,
   text,
-  round = 1
+  round = 1,
+  stage = NA_character_
 )
 ```
 
@@ -38,6 +39,11 @@ add_memo(
 - round:
 
   Refinement round the memo belongs to (default 1).
+
+- stage:
+
+  Stage the memo was written in: "detect", "refine", "annotate", or
+  "confirm"; `NA` (default) leaves it unrecorded.
 
 ## Value
 

@@ -6,16 +6,6 @@ percent agreement, Gwet's AC1, and PABAK computed inline. AC1 and PABAK
 stay stable under skewed code prevalence, where kappa collapses (the
 kappa paradox).
 
-With `align = "grid"` (default), coders are assumed to share units: rows
-pivot on `unit_id` when present, else `doc_id`. When a coder assigned
-more than one code to a unit, the highest-confidence code is kept (first
-row when no `confidence` column exists); per-code multi-label agreement
-is in `by_code`. With `align = "coverage"`, coders may have different
-span boundaries: for each ordered coder pair, the proportion of one
-coder's spans that overlap a same-code span from the other is reported
-instead (chance-corrected metrics do not apply across unaligned units,
-so `metrics` and `units` are ignored).
-
 ## Usage
 
 ``` r
@@ -24,8 +14,9 @@ code_agreement(
   metrics = c("alpha", "kappa", "ac1", "pabak", "percent"),
   units = c("intersection", "union"),
   by_code = TRUE,
-  align = c("grid", "coverage"),
-  codebook_authors = NULL
+  align = c("grid", "presence", "coverage"),
+  codebook_authors = NULL,
+  codebook = NULL
 )
 ```
 
@@ -54,7 +45,19 @@ code_agreement(
 
 - align:
 
-  "grid" (default) or "coverage".
+  "grid" (default) when coders give one code per unit, "presence" when a
+  unit may carry several codes, "coverage" when each marked its own
+  spans. Grid keeps the highest-confidence code where a coder gave
+  several and warns that agreement on the remaining codes is lost.
+  Presence scores every code as present or absent on each unit a coder
+  reviewed, reports per-code statistics in `by_code`, their mean in
+  `overall`, and `set_match`, the share of shared units on which coders
+  gave the identical set of codes. Coverage reports span overlap and
+  ignores `metrics`/`units`. Under grid and presence, a row with `code`
+  `NA` records a unit the coder reviewed and left uncoded, which counts
+  as a rating ("(none)" under grid, absent under presence). Rows with
+  `status` "error" (a failed AI call) are dropped: they record no
+  judgment.
 
 - codebook_authors:
 
@@ -62,19 +65,32 @@ code_agreement(
   When supplied, metrics are also computed among the remaining coders
   alone. Agreement with a coder who shaped the coding frame reflects
   that shared calibration, so the two figures answer different
-  questions. Ignored when `align = "coverage"`.
+  questions. Applies to grid and presence; ignored when
+  `align = "coverage"`.
+
+- codebook:
+
+  Optional codebook: a data frame with a `code` column, or a character
+  vector of codes. Under grid alignment, PABAK and AC1 then take the
+  number of categories q from the codebook codes together with any other
+  observed category such as "(none)". Without it, q is the number of
+  categories observed in the ratings. Presence and per-code statistics
+  are binary (q = 2) either way.
 
 ## Value
 
 A list with `overall`, `by_code` (NULL when `by_code` is FALSE),
 `disagree`, and `independent` (NULL unless `codebook_authors` is
-supplied and at least two other coders remain). For grid alignment these
-are the metric, per-code, and disagreement tables; for coverage they
-hold per-coder-pair span coverage and the uncovered spans. In the metric
-tables `n` counts the units each statistic was computed on: units
-carrying a code from every coder for `percent`, `pabak`, and `kappa`;
-units carrying a code from at least two for `ac1` and `alpha`. `n` is
-`NA` wherever the estimate is.
+supplied and at least two other coders remain). Presence alignment adds
+`codes_left_out`, the number of codes never applied on a shared unit;
+these are excluded from `by_code` and the `overall` means, since a code
+absent from every shared unit would otherwise score perfect agreement.
+For grid alignment these are the metric, per-code, and disagreement
+tables; for coverage they hold per-coder-pair span coverage and the
+uncovered spans. In the metric tables `n` counts the units each
+statistic was computed on: units carrying a code from every coder for
+`percent`, `pabak`, and `kappa`; units carrying a code from at least two
+for `ac1` and `alpha`. `n` is `NA` wherever the estimate is.
 
 ## See also
 

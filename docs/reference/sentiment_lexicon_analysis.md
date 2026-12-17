@@ -10,6 +10,12 @@ lexicon covered. AFINN classification uses a +/- 0.5 band on the
 per-sentiment-word average (`avg_sentiment`); its `n_sentiment_words`
 column counts matched sentiment tokens, not document length.
 
+Words are scored in isolation from a bag of words, so negation ("not
+happy"), intensifiers, and irony are not handled. For valence shifters,
+see
+[`sentiment_valence_analysis()`](https://mshin77.github.io/TextAnalysisR/reference/sentiment_valence_analysis.md)
+(sentimentr).
+
 ## Usage
 
 ``` r
@@ -19,7 +25,8 @@ sentiment_lexicon_analysis(
   texts_df = NULL,
   feature_type = "words",
   ngram_range = 2,
-  texts = NULL
+  texts = NULL,
+  neutral_terms = character(0)
 )
 ```
 
@@ -52,6 +59,15 @@ sentiment_lexicon_analysis(
   Optional character vector of texts used to rebuild a unigram DFM
   (default: NULL)
 
+- neutral_terms:
+
+  Words removed from the lexicon before scoring because they describe
+  the topic rather than an evaluation, such as "disability",
+  "intervention", or "significant". Default `character(0)` scores every
+  lexicon word;
+  [`domain_neutral_terms()`](https://mshin77.github.io/TextAnalysisR/reference/domain_neutral_terms.md)
+  returns a special-education and statistics list (the app's default).
+
 ## Value
 
 A list containing:
@@ -63,6 +79,11 @@ A list containing:
 - emotion_scores:
 
   Data frame with emotion scores (NRC only)
+
+- document_tokens:
+
+  Data frame of every document and its token count, including documents
+  with no lexicon matches, for per-token rates
 
 - summary_stats:
 

@@ -34,13 +34,16 @@ lemmatize_tokens(
 
 ## Value
 
-A quanteda tokens object containing lemmatized tokens.
+A quanteda tokens object containing lemmatized tokens, in the original
+document order and with the original document variables.
 
 ## Details
 
 Uses spaCy for linguistic lemmatization producing proper dictionary
 forms (e.g., "studies" -\> "study", "better" -\> "good"). Batch
-processing prevents timeout errors with large document collections.
+processing prevents timeout errors with large document collections. If
+any batch fails, the function stops rather than returning a shorter
+corpus.
 
 ## Examples
 

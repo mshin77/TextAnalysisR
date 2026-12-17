@@ -2734,6 +2734,7 @@ get_sentiment_color <- function(score) {
 create_message_table <- function(message,
                                  font_size = "16px",
                                  color = "#6c757d") {
+  rlang::check_installed("htmlwidgets")
 
   if (!requireNamespace("DT", quietly = TRUE)) {
     stop("Package 'DT' is required. Please install it.")

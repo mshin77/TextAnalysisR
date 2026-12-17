@@ -15,6 +15,7 @@ assess_embedding_stability(
   select_best = TRUE,
   base_seed = 123,
   verbose = TRUE,
+  precomputed_embeddings = NULL,
   ...
 )
 ```
@@ -46,6 +47,11 @@ assess_embedding_stability(
 
   Logical, if TRUE, prints progress messages.
 
+- precomputed_embeddings:
+
+  Optional embedding matrix, one row per element of `texts`; reused so
+  embeddings are not generated again (default: NULL).
+
 - ...:
 
   Additional arguments passed to fit_embedding_model().
@@ -64,6 +70,9 @@ A list containing:
 - is_stable: Logical, TRUE if mean ARI \>= 0.6 (considered stable)
 
 - recommendation: Text recommendation based on stability
+
+- kept_index: Positions of the non-blank input texts the models were
+  fitted on
 
 ## Details
 

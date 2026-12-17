@@ -12,7 +12,8 @@ cluster_embedding_topics(
   embedding_model = "all-MiniLM-L6-v2",
   clustering_method = c("kmeans", "hierarchical"),
   min_topic_size = 3,
-  seed = 123
+  seed = 123,
+  precomputed_embeddings = NULL
 )
 ```
 
@@ -33,7 +34,7 @@ cluster_embedding_topics(
 - clustering_method:
 
   Algorithm applied to the embedding similarity matrix: "kmeans"
-  (default) or "hierarchical". Both honour `n_topics` and assign every
+  (default) or "hierarchical". Both honor `n_topics` and assign every
   document.
 
 - min_topic_size:
@@ -43,6 +44,11 @@ cluster_embedding_topics(
 - seed:
 
   Random seed for reproducibility
+
+- precomputed_embeddings:
+
+  Optional matrix of document embeddings (one row per text) to use
+  instead of embedding `texts` with `embedding_model`.
 
 ## Value
 

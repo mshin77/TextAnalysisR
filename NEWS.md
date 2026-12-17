@@ -2,6 +2,8 @@
 
 - A codebook can be built from the texts instead of supplied.
 - Sentiment analysis reports which words moved the score.
+- Topics can be followed over time.
+- Fewer packages are installed with TextAnalysisR.
 
 # TextAnalysisR 0.1.5
 

@@ -43,7 +43,8 @@ run_app <- function(launch.browser = interactive()) {
     stop("Error: TextAnalysisR.app directory not found.")
   }
 
-  app_pkgs <- c("shinyjs", "shinybusy", "shinyBS", "stringr", "plotly", "markdown", "later", "digest")
+  app_pkgs <- c("shinyjs", "shinybusy", "shinyBS", "stringr", "plotly", "markdown", "later", "digest",
+                "quanteda.textstats", "RColorBrewer", "readr", "htmlwidgets")
   missing_pkgs <- app_pkgs[!vapply(app_pkgs, requireNamespace, logical(1), quietly = TRUE)]
   if (length(missing_pkgs) > 0) {
     stop(sprintf(

@@ -30,7 +30,7 @@ assign_noise(
 
 - k:
 
-  Neighbours to consult (default 5).
+  Neighbors to consult (default 5).
 
 - max_distance:
 

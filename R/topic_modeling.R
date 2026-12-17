@@ -1957,6 +1957,7 @@ find_topic_matches <- function(topic_model,
 #' @concept topic-modeling
 #' @keywords internal
 calculate_npmi <- function(top_terms_list, dfm, top_k = 10, epsilon = 1e-12) {
+  rlang::check_installed("Matrix")
   if (is.null(top_terms_list) || length(top_terms_list) == 0 || is.null(dfm)) {
     return(list(mean_npmi = NA_real_, per_topic_npmi = numeric(0)))
   }
@@ -2592,6 +2593,7 @@ generate_semantic_topic_keywords <- function(texts,
 #'
 #' @keywords internal
 generate_topic_keywords <- function(texts, topic_assignments, n_keywords = 10) {
+  rlang::check_installed("quanteda.textstats")
   tryCatch({
     topic_keywords <- list()
     unique_topics <- unique(topic_assignments)
@@ -3076,46 +3078,36 @@ calculate_semantic_drift <- function(temporal_results, ...) {
 }
 
 #' @title Identify Topic Trends
-#' @description Identifies trending topics in temporal results
-#' @param temporal_results Temporal analysis results
-#' @param ... Additional parameters
-#' @return List containing identified trends
+#' @description
+#' Compares the share of documents of linked topics in consecutive periods.
+#' Topics fitted separately in each period have arbitrary numbers, so topics
+#' are first linked by the cosine similarity of their embedding centroids
+#' ([link_period_topics()]); each link then shows whether the later topic holds
+#' a larger or smaller share of its period's documents than the earlier one.
+#' @param temporal_results The temporal_results element of
+#'   [fit_temporal_model()].
+#' @param min_similarity Smallest cosine similarity that links two topics
+#'   (default: 0.8).
+#' @param ... Additional parameters (currently unused).
+#' @return A tibble with one row per link: periods, topics, keywords,
+#'   similarity, the share of each period's documents in each topic, and
+#'   share_change (later share minus earlier share).
 #' @concept topic-modeling
 #' @export
-identify_topic_trends <- function(temporal_results, ...) {
-  if (is.null(temporal_results) || length(temporal_results) < 2) {
-    return(list(trends = NULL, message = "Insufficient temporal data"))
-  }
+identify_topic_trends <- function(temporal_results, min_similarity = 0.8, ...) {
+  topic_links <- link_period_topics(temporal_results, min_similarity = min_similarity)
+  topic_shares <- topic_links$nodes %>%
+    dplyr::mutate(share = .data$documents / sum(.data$documents), .by = "period") %>%
+    dplyr::select("node", "name", "share")
 
-  all_topics <- unique(unlist(lapply(temporal_results, function(r) {
-    unique(r$topic_assignments)
-  })))
-
-  prevalence_matrix <- sapply(temporal_results, function(r) {
-    counts <- table(factor(r$topic_assignments, levels = all_topics))
-    counts / sum(counts)
-  })
-
-  increasing <- character()
-  decreasing <- character()
-  stable <- character()
-
-  for (i in seq_len(nrow(prevalence_matrix))) {
-    trend <- prevalence_matrix[i, ]
-    if (length(trend) < 2) next
-    slope <- coef(lm(trend ~ seq_along(trend)))[2]
-    topic_label <- rownames(prevalence_matrix)[i]
-    if (slope > 0.01) increasing <- c(increasing, topic_label)
-    else if (slope < -0.01) decreasing <- c(decreasing, topic_label)
-    else stable <- c(stable, topic_label)
-  }
-
-  list(
-    increasing = increasing,
-    decreasing = decreasing,
-    stable = stable,
-    prevalence_matrix = prevalence_matrix
-  )
+  topic_links$links %>%
+    dplyr::left_join(dplyr::rename(topic_shares, from_name = "name", from_share = "share"),
+                     by = c("from" = "node")) %>%
+    dplyr::left_join(dplyr::rename(topic_shares, to_name = "name", to_share = "share"),
+                     by = c("to" = "node")) %>%
+    dplyr::mutate(share_change = .data$to_share - .data$from_share) %>%
+    dplyr::select("from_period", "from_topic", "from_name", "to_period", "to_topic", "to_name",
+                  "similarity", "from_share", "to_share", "share_change")
 }
 
 
@@ -3172,9 +3164,11 @@ plot_quality_metrics <- function(search_results) {
     )
     plot_df$hover_text <- paste("K:", plot_df$K, "<br>", info$name, ":", round(plot_df$value, 4))
 
-    plots[[metric]] <- ggplot2::ggplot(plot_df, ggplot2::aes(x = K, y = value, text = .data$hover_text)) +
+    plots[[metric]] <- ggplot2::ggplot(plot_df, ggplot2::aes(x = K, y = value, text = .data$hover_text,
+                                                             group = 1)) +
       ggplot2::geom_line(color = info$color, linewidth = 0.8) +
       ggplot2::geom_point(color = info$color, size = 1.5) +
+      ggplot2::scale_x_continuous(breaks = sort(unique(plot_df$K))) +
       ggplot2::labs(x = "Number of Topics (K)", y = info$name, title = info$name) +
       ggplot2::theme_minimal(base_size = 11) +
       ggplot2::theme(

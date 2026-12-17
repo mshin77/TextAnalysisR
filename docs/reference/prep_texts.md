@@ -137,11 +137,11 @@ prep_texts(
   forcing `remove_punct`, `remove_symbols`, and `remove_numbers` all to
   `FALSE` and `min_char` to `1`, then strip only sentence-end
   punctuation such as periods, commas, question marks, exclamation
-  marks, colons, semicolons, parentheses, brackets, braces, quotation
-  marks, em dashes, and en dashes. Any explicitly supplied `min_char` is
-  overridden. Use for math or STEM corpora where operators, numerals,
-  one-letter labels ("angle A"), and one-letter units ("5 m") carry
-  meaning (default: FALSE).
+  marks, colons, semicolons, quotation marks, em dashes, and en dashes;
+  parentheses, brackets, and braces are kept. Any explicitly supplied
+  `min_char` is overridden. Use for math or STEM corpora where
+  operators, numerals, one-letter labels ("angle A"), and one-letter
+  units ("5 m") carry meaning (default: FALSE).
 
 - verbose:
 
@@ -192,7 +192,7 @@ tokens <- TextAnalysisR::prep_texts(united_tbl,
                                          padding = FALSE,
                                          verbose = FALSE)
 print(tokens)
-#> Tokens consisting of 490 documents and 6 docvars.
+#> tokens of 490 documents (94,039 tokens, 5,078 types) and 6 docvars.
 #> text1 :
 #>  [1] "dyscalculia"    "and"            "the"            "minicalculator"
 #>  [5] "the"            "alp"            "program"        "arithmetic"    

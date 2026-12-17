@@ -24,10 +24,10 @@ AI. R-native pipeline – no Python required.
 ## How It Works
 
 1.  Extracts text from each page using
-    [`pdftools::pdf_text()`](https://docs.ropensci.org/pdftools//reference/pdftools.html)
+    [`pdftools::pdf_text()`](https://docs.ropensci.org/pdftools/reference/pdftools.html)
     (R-native)
 2.  Renders each page as a PNG image via
-    [`pdftools::pdf_render_page()`](https://docs.ropensci.org/pdftools//reference/pdf_render_page.html)
+    [`pdftools::pdf_render_page()`](https://docs.ropensci.org/pdftools/reference/pdf_render_page.html)
 3.  Identifies sparse-text pages (\< 500 characters) that likely contain
     figures
 4.  Sends only those pages to a vision LLM for description

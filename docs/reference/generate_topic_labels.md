@@ -27,13 +27,13 @@ generate_topic_labels(
 
 - provider:
 
-  AI provider to use: "auto" (default), "openai", or "gemini". "auto"
-  picks the first provider with an available API key.
+  AI provider to use: "auto" (default), "openai", "gemini", or "ollama"
+  (local). "auto" picks the first provider with an available API key.
 
 - model:
 
   A character string specifying which model to use. If NULL, uses
-  provider defaults: "gpt-4.1-mini" (OpenAI), "gemini-2.5-flash-lite"
+  provider defaults: "gpt-4.1-mini" (OpenAI), "gemini-3.5-flash-lite"
   (Gemini).
 
 - system:
@@ -44,7 +44,8 @@ generate_topic_labels(
 - user:
 
   A character string containing the user prompt for the API. If NULL,
-  the function uses the default user prompt.
+  the function uses the default user prompt. Write `{terms}` where the
+  topic keywords go; without it, the keywords are appended.
 
 - temperature:
 
@@ -66,7 +67,8 @@ generate_topic_labels(
 ## Value
 
 A data frame containing the top terms for each topic along with their
-generated labels.
+generated labels. The `"llm"` attribute records the provider, model, and
+temperature.
 
 ## See also
 

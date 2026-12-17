@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TextAnalysisR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -59,7 +59,12 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">plot_keyness_keywords</span><span class="op">(</span><span class="va">keyness_data</span>, title <span class="op">=</span> <span class="cn">NULL</span>, group_label <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">plot_keyness_keywords</span><span class="op">(</span></span>
+<span>  <span class="va">keyness_data</span>,</span>
+<span>  title <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  group_label <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  measure <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -71,11 +76,18 @@
 
 
 <dt id="arg-title">title<a class="anchor" aria-label="anchor" href="#arg-title"></a></dt>
-<dd><p>Plot title (default: "Top Keywords by Keyness (G-squared)")</p></dd>
+<dd><p>Plot title (default: "Top Keywords by Keyness" followed by the
+measure, e.g. "(G-squared)")</p></dd>
 
 
 <dt id="arg-group-label">group_label<a class="anchor" aria-label="anchor" href="#arg-group-label"></a></dt>
 <dd><p>Optional label for the target group (default: NULL)</p></dd>
+
+
+<dt id="arg-measure">measure<a class="anchor" aria-label="anchor" href="#arg-measure"></a></dt>
+<dd><p>Keyness measure behind <code>Keyness_Score</code>: "lr", "chi2",
+"exact", or "pmi". <code>NULL</code> (default) reads <code>attr(keyness_data, "measure")</code>
+and falls back to "lr". Sets the axis, hover, and title labels.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -92,7 +104,7 @@
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer></div>

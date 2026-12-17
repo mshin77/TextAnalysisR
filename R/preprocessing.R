@@ -134,6 +134,7 @@ sniff_encoding <- function(path) {
 
 #' @keywords internal
 .read_encoded <- function(path) {
+  rlang::check_installed("readr")
   to_utf8(readr::read_lines(path, locale = readr::locale(encoding = sniff_encoding(path)),
                              progress = FALSE))
 }
@@ -208,6 +209,7 @@ to_utf8 <- function(x) {
 
 #' @keywords internal
 .pdf_page_lines <- function(pages) {
+  rlang::check_installed("stringi")
   # NFKC splits ligatures such as U+FB01; a line-end hyphen drops only when the joined word occurs elsewhere
   pages <- stringi::stri_trans_nfkc(vapply(pages, .split_pdf_columns, character(1), USE.NAMES = FALSE))
   hyphen_pattern <- "(\\p{L}*\\p{Ll})-\\n\\s*(\\p{Ll}+)"
@@ -430,6 +432,15 @@ remove_metadata_lines <- function(df, text_col = "text") {
 }
 
 
+# Real HTML tags only, with attributes written as name="value"; text such as
+# "a<b and c>d" is left alone.
+.html_tag_pattern <- paste0(
+  "</?(a|abbr|article|b|blockquote|body|br|caption|cite|code|del|div|em|figcaption",
+  "|figure|font|footer|h[1-6]|head|header|hr|html|i|img|ins|li|link|mark|meta|nav",
+  "|ol|p|pre|q|s|section|small|span|strong|style|sub|sup|table|tbody|td|th|thead",
+  "|title|tr|u|ul)(\\s+[A-Za-z_:][-A-Za-z0-9_:.]*\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s\"'<>]+))*\\s*/?>"
+)
+
 # Curly punctuation destroyed at export time: U+FFFD re-encoded, leaving the
 # literal sequence on disk. Nothing can decode it back, so normalize instead --
 # apostrophe between letters, dropped elsewhere since quote direction is lost.
@@ -438,7 +449,7 @@ remove_metadata_lines <- function(df, text_col = "text") {
   x <- .fix_broken_chars(x)
   x <- gsub("<(br|/p|/li|/ul|/ol|/div|/tr|/td|/h[1-6])\\b[^<>]*>", " ", x,
             ignore.case = TRUE, perl = TRUE)
-  x <- gsub("</?[[:alpha:]][[:alnum:]]*([[:space:]][^<>]*)?/?>", "", x, perl = TRUE)
+  x <- gsub(.html_tag_pattern, "", x, ignore.case = TRUE, perl = TRUE)
   x <- gsub("&nbsp;|&#160;", " ", x, ignore.case = TRUE, perl = TRUE)
   x <- gsub("&#39;|&apos;|&rsquo;|&lsquo;", "'", x, perl = TRUE)
   x <- gsub("&quot;|&#34;|&ldquo;|&rdquo;", '"', x, perl = TRUE)
@@ -877,6 +888,46 @@ unite_cols <- function(df, listed_vars) {
   united_tbl <- dplyr::bind_cols(united_texts_tbl, docvar_tbl)
 
   return(united_tbl)
+}
+
+
+#' Mask Names and Contact Details
+#'
+#' @description
+#' Replaces email addresses, phone numbers, ID numbers, and names written after
+#' "named" or "name is" with placeholders. Optional; the original text is not
+#' changed elsewhere, so keep the unmasked column if it is needed. Automatic
+#' masking misses names written on their own, so check the text as well.
+#'
+#' @param x A character vector.
+#'
+#' @return The masked character vector, with an attribute `"masked"`: a named
+#'   integer vector counting the replacements of each kind.
+#'
+#' @concept preprocessing
+#' @seealso [unite_cols()]
+#' @export
+#'
+#' @examples
+#' masked <- mask_personal_info(c("Email jo@school.org", "A student named Maria Lopez"))
+#' masked
+#' attr(masked, "masked")
+mask_personal_info <- function(x) {
+  rules <- list(
+    email = c("[[:alnum:]._%+-]+@[[:alnum:].-]+\\.[[:alpha:]]{2,}", "[EMAIL]"),
+    id = c("\\b[0-9]{3}-[0-9]{2}-[0-9]{4}\\b", "[ID]"),
+    phone = c("(\\+?1[ .-]?)?\\(?\\b[0-9]{3}\\)?[ .-][0-9]{3}[ .-][0-9]{4}\\b", "[PHONE]"),
+    name = c("\\b([Nn]amed|[Nn]ame is|[Nn]ame:)\\s+[A-Z][a-z]+(\\s+[A-Z][a-z]+)?", "\\1 [NAME]")
+  )
+  out <- as.character(x)
+  counts <- integer(0)
+  for (kind in names(rules)) {
+    hits <- gregexpr(rules[[kind]][1], out, perl = TRUE)
+    counts[kind] <- sum(vapply(hits, function(h) sum(h > 0), integer(1)), na.rm = TRUE)
+    out <- gsub(rules[[kind]][1], rules[[kind]][2], out, perl = TRUE)
+  }
+  attr(out, "masked") <- counts
+  out
 }
 
 

@@ -88,6 +88,9 @@ print(metrics)
 #> $silhouette
 #> [1] 0.4675644
 #> 
+#> $noise_ratio
+#> [1] 0
+#> 
 #> $davies_bouldin
 #> [1] 1.024449
 #> 

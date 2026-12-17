@@ -31,7 +31,8 @@ get_best_embeddings(
 - provider:
 
   Character string: "auto" (default), "sentence-transformers", "openai",
-  or "gemini". Use "auto" for automatic detection.
+  "gemini", or "ollama". Use "auto" for automatic detection. "ollama"
+  embeds locally through sentence-transformers.
 
 - model:
 

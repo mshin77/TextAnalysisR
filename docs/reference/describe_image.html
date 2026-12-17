@@ -9,7 +9,7 @@ Routes to the appropriate provider (OpenAI or Gemini)."><meta property="og:image
 
     <a class="navbar-brand me-2" href="../index.html">TextAnalysisR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -69,7 +69,8 @@ Routes to the appropriate provider (OpenAI or Gemini).</p>
 <span>  api_key <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  prompt <span class="op">=</span></span>
 <span>    <span class="st">"Describe this image: charts, diagrams, tables, and text. Extract visible text."</span>,</span>
-<span>  timeout <span class="op">=</span> <span class="fl">120</span></span>
+<span>  timeout <span class="op">=</span> <span class="fl">120</span>,</span>
+<span>  mime_type <span class="op">=</span> <span class="st">"image/png"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -90,7 +91,7 @@ Routes to the appropriate provider (OpenAI or Gemini).</p>
 
 
 <dt id="arg-api-key">api_key<a class="anchor" aria-label="anchor" href="#arg-api-key"></a></dt>
-<dd><p>Character: API key (required for openai/gemini)</p></dd>
+<dd><p>Character: API key; falls back to OPENAI_API_KEY or GEMINI_API_KEY</p></dd>
 
 
 <dt id="arg-prompt">prompt<a class="anchor" aria-label="anchor" href="#arg-prompt"></a></dt>
@@ -99,6 +100,10 @@ Routes to the appropriate provider (OpenAI or Gemini).</p>
 
 <dt id="arg-timeout">timeout<a class="anchor" aria-label="anchor" href="#arg-timeout"></a></dt>
 <dd><p>Numeric: Request timeout in seconds (default: 120)</p></dd>
+
+
+<dt id="arg-mime-type">mime_type<a class="anchor" aria-label="anchor" href="#arg-mime-type"></a></dt>
+<dd><p>Character: Image media type, such as "image/png" or "image/jpeg"</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -115,7 +120,7 @@ Routes to the appropriate provider (OpenAI or Gemini).</p>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer></div>

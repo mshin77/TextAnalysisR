@@ -13,7 +13,7 @@ Output is a set of suggestions for human confirmation, not final codes."><meta p
 
     <a class="navbar-brand me-2" href="../index.html">TextAnalysisR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -73,12 +73,14 @@ Output is a set of suggestions for human confirmation, not final codes.</p>
 <span>  <span class="va">codebook</span>,</span>
 <span>  unit <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"paragraph"</span>, <span class="st">"sentence"</span>, <span class="st">"document"</span><span class="op">)</span>,</span>
 <span>  max_codes <span class="op">=</span> <span class="fl">3</span>,</span>
-<span>  provider <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"openai"</span>, <span class="st">"gemini"</span><span class="op">)</span>,</span>
+<span>  provider <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"openai"</span>, <span class="st">"gemini"</span>, <span class="st">"ollama"</span><span class="op">)</span>,</span>
 <span>  model <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  temperature <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  api_key <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  max_tokens <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  delay <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  verbose <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  seed <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -106,7 +108,7 @@ fits return one row with <code>code = NA</code>.</p></dd>
 
 
 <dt id="arg-provider">provider<a class="anchor" aria-label="anchor" href="#arg-provider"></a></dt>
-<dd><p>AI provider: "auto" (default), "openai", or "gemini".</p></dd>
+<dd><p>AI provider: "auto" (default), "openai", "gemini", or "ollama" (local).</p></dd>
 
 
 <dt id="arg-model">model<a class="anchor" aria-label="anchor" href="#arg-model"></a></dt>
@@ -121,6 +123,10 @@ fits return one row with <code>code = NA</code>.</p></dd>
 <dd><p>Optional API key; falls back to the provider env var.</p></dd>
 
 
+<dt id="arg-max-tokens">max_tokens<a class="anchor" aria-label="anchor" href="#arg-max-tokens"></a></dt>
+<dd><p>Response token cap; <code>NULL</code> (default) scales with <code>max_codes</code>.</p></dd>
+
+
 <dt id="arg-delay">delay<a class="anchor" aria-label="anchor" href="#arg-delay"></a></dt>
 <dd><p>Seconds to wait between provider calls (default 1).</p></dd>
 
@@ -128,13 +134,19 @@ fits return one row with <code>code = NA</code>.</p></dd>
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
 <dd><p>Logical; print per-unit progress (default TRUE).</p></dd>
 
+
+<dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
+<dd><p>Optional integer sent to OpenAI as the request seed; recorded
+by <code><a href="code_provenance.html">code_provenance()</a></code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A tibble with one row per unit-code pair: <code>doc_id</code>, <code>unit_id</code>,
 <code>start</code>, <code>end</code> (character offsets of the unit within its document),
-<code>code</code>, <code>confidence</code>, <code>rationale</code>. Returns <code>invisible(NULL)</code> when no
-provider key is available.</p>
+<code>code</code>, <code>confidence</code> (0 to 1, <code>NA</code> when none was returned or the value was
+off scale), <code>rationale</code>, <code>status</code> ("ok", "none", or "error"), and <code>error</code>.
+Returns <code>invisible(NULL)</code> when no provider key is available.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -151,7 +163,7 @@ inter-coder reliability; <code><a href="call_llm_api.html">call_llm_api()</a></c
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer></div>

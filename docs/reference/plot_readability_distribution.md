@@ -34,6 +34,7 @@ A plotly boxplot
 data(SpecialEduTech, package = "TextAnalysisR")
 texts <- SpecialEduTech$abstract[1:20]
 readability <- calculate_text_readability(texts)
+#> Warning: 1 of 20 document(s) average over 40 words per sentence; readability scores for these (sentence_flag = TRUE) may reflect missing sentence boundaries.
 plot <- plot_readability_distribution(readability, "flesch")
 print(plot)
 

@@ -22,6 +22,6 @@ if extraction fails or PDF is empty
 ## Details
 
 Uses
-[`pdftools::pdf_text()`](https://docs.ropensci.org/pdftools//reference/pdftools.html)
+[`pdftools::pdf_text()`](https://docs.ropensci.org/pdftools/reference/pdftools.html)
 to extract text from each page. Preserves page structure and cleans
 whitespace. Works best with text-based PDFs (not scanned images).

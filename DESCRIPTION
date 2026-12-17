@@ -27,26 +27,19 @@ Imports:
     ggplot2,
     grDevices,
     htmltools,
-    htmlwidgets,
     igraph (>= 1.3.0),
     magrittr,
-    Matrix,
     methods,
     quanteda,
-    quanteda.textstats,
-    RColorBrewer,
-    readr,
     rlang (>= 1.0.0),
     scales,
     shiny,
     stats,
-    stringi,
     tibble,
     tidyr,
     tidytext,
     tools,
     utils,
-    widyr,
     withr
 Suggests:
     aricode,
@@ -102,7 +95,14 @@ Suggests:
     textdata,
     umap,
     webshot2,
-    plotly
+    plotly,
+    htmlwidgets,
+    Matrix,
+    quanteda.textstats,
+    RColorBrewer,
+    readr,
+    stringi,
+    widyr
 Depends: R (>= 4.0)
 SystemRequirements: Python (>= 3.8; >= 3.10 for BERTopic 0.17+),
     optional. Lightweight tier: spaCy (>= 3.5), pandas (>= 1.5),
@@ -115,4 +115,4 @@ URL: https://mshin77.github.io/TextAnalysisR/,
 BugReports: https://github.com/mshin77/TextAnalysisR/issues
 VignetteBuilder: knitr
 Config/testthat/edition: 3
-Config/roxygen2/version: 8.1.0
+Config/roxygen2/version: 8.1.1

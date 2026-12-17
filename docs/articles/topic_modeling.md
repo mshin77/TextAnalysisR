@@ -50,40 +50,44 @@ k_search <- find_optimal_k(dfm_object, topic_range = 5:6)
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 1 (approx. per word bound = -6.406) 
+    ## Completing Iteration 1 (approx. per word bound = -6.372) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 2 (approx. per word bound = -6.091, relative change = 4.914e-02) 
+    ## Completing Iteration 2 (approx. per word bound = -6.024, relative change = 5.455e-02) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 3 (approx. per word bound = -6.049, relative change = 6.977e-03) 
+    ## Completing Iteration 3 (approx. per word bound = -5.998, relative change = 4.253e-03) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 4 (approx. per word bound = -6.041, relative change = 1.231e-03) 
+    ## Completing Iteration 4 (approx. per word bound = -5.994, relative change = 6.512e-04) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 5 (approx. per word bound = -6.038, relative change = 5.302e-04) 
-    ## Topic 1: learning, students, instruction, computer, assisted 
-    ##  Topic 2: technology, education, disabilities, mathematics, computer 
-    ##  Topic 3: students, mathematics, disabilities, education, computer 
-    ##  Topic 4: students, learning, computer, instruction, mathematics 
-    ##  Topic 5: students, education, learning, mathematics, computer 
+    ## Completing Iteration 5 (approx. per word bound = -5.993, relative change = 1.828e-04) 
+    ## Topic 1: students, learning, instruction, disabilities, mathematics 
+    ##  Topic 2: computer, instruction, assisted, learning, students 
+    ##  Topic 3: technology, mathematics, students, disabilities, education 
+    ##  Topic 4: education, students, mathematics, learning, disabilities 
+    ##  Topic 5: computer, software, students, learning, assisted 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 6 (approx. per word bound = -6.036, relative change = 3.099e-04) 
+    ## Completing Iteration 6 (approx. per word bound = -5.993, relative change = 1.149e-04) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 7 (approx. per word bound = -6.035, relative change = 1.666e-04) 
+    ## Completing Iteration 7 (approx. per word bound = -5.992, relative change = 1.455e-04) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 8 (approx. per word bound = -6.035, relative change = 1.020e-04) 
+    ## Completing Iteration 8 (approx. per word bound = -5.991, relative change = 1.561e-04) 
+    ## ......................................................................................................................................................
+    ## Completed E-Step (0 seconds). 
+    ## Completed M-Step. 
+    ## Completing Iteration 9 (approx. per word bound = -5.990, relative change = 1.007e-04) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
@@ -98,37 +102,19 @@ k_search <- find_optimal_k(dfm_object, topic_range = 5:6)
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 1 (approx. per word bound = -6.376) 
+    ## Completing Iteration 1 (approx. per word bound = -6.346) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 2 (approx. per word bound = -5.997, relative change = 5.939e-02) 
+    ## Completing Iteration 2 (approx. per word bound = -5.943, relative change = 6.364e-02) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 3 (approx. per word bound = -5.964, relative change = 5.427e-03) 
+    ## Completing Iteration 3 (approx. per word bound = -5.919, relative change = 3.877e-03) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
-    ## Completing Iteration 4 (approx. per word bound = -5.957, relative change = 1.257e-03) 
-    ## ......................................................................................................................................................
-    ## Completed E-Step (0 seconds). 
-    ## Completed M-Step. 
-    ## Completing Iteration 5 (approx. per word bound = -5.955, relative change = 3.371e-04) 
-    ## Topic 1: learning, students, instruction, disabilities, computer 
-    ##  Topic 2: technology, education, disabilities, mathematics, students 
-    ##  Topic 3: students, mathematics, disabilities, education, learning 
-    ##  Topic 4: computer, instruction, learning, assisted, students 
-    ##  Topic 5: students, learning, mathematics, education, computer 
-    ##  Topic 6: computer, software, learning, education, students 
-    ## ......................................................................................................................................................
-    ## Completed E-Step (0 seconds). 
-    ## Completed M-Step. 
-    ## Completing Iteration 6 (approx. per word bound = -5.954, relative change = 1.616e-04) 
-    ## ......................................................................................................................................................
-    ## Completed E-Step (0 seconds). 
-    ## Completed M-Step. 
-    ## Completing Iteration 7 (approx. per word bound = -5.953, relative change = 1.310e-04) 
+    ## Completing Iteration 4 (approx. per word bound = -5.917, relative change = 3.664e-04) 
     ## ......................................................................................................................................................
     ## Completed E-Step (0 seconds). 
     ## Completed M-Step. 
@@ -270,18 +256,18 @@ head(tidytext::tidy(prep), 10)
 ```
 
     ## # A tibble: 10 × 6
-    ##    topic term                   estimate std.error statistic p.value
-    ##    <int> <chr>                     <dbl>     <dbl>     <dbl>   <dbl>
-    ##  1     1 (Intercept)            0.673      8.08       0.0833 0.934  
-    ##  2     1 reference_typethesis   0.140      0.0953     1.46   0.145  
-    ##  3     1 year                  -0.000221   0.00405   -0.0546 0.957  
-    ##  4     2 (Intercept)           21.5        7.51       2.86   0.00485
-    ##  5     2 reference_typethesis   0.276      0.0874     3.16   0.00190
-    ##  6     2 year                  -0.0107     0.00376   -2.84   0.00521
-    ##  7     3 (Intercept)          -20.2        7.51      -2.69   0.00800
-    ##  8     3 reference_typethesis  -0.186      0.0826    -2.25   0.0259 
-    ##  9     3 year                   0.0102     0.00377    2.72   0.00728
-    ## 10     4 (Intercept)          -11.7        6.81      -1.72   0.0867
+    ##    topic term                    estimate std.error statistic p.value
+    ##    <int> <chr>                      <dbl>     <dbl>     <dbl>   <dbl>
+    ##  1     1 (Intercept)            0.318       8.06       0.0395 0.969  
+    ##  2     1 reference_typethesis   0.144       0.0938     1.54   0.126  
+    ##  3     1 year                  -0.0000438   0.00403   -0.0109 0.991  
+    ##  4     2 (Intercept)           21.6         7.40       2.92   0.00401
+    ##  5     2 reference_typethesis   0.283       0.0892     3.17   0.00187
+    ##  6     2 year                  -0.0107      0.00371   -2.90   0.00429
+    ##  7     3 (Intercept)          -20.0         7.79      -2.56   0.0114 
+    ##  8     3 reference_typethesis  -0.180       0.0851    -2.11   0.0362 
+    ##  9     3 year                   0.0101      0.00390    2.59   0.0105 
+    ## 10     4 (Intercept)          -12.0         7.03      -1.71   0.0888
 
 ## Categorical Covariates
 

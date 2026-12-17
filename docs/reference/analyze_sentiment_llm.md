@@ -15,7 +15,7 @@ returned `model_used` field when reporting results.
 analyze_sentiment_llm(
   texts,
   doc_names = NULL,
-  provider = c("openai", "gemini"),
+  provider = c("openai", "gemini", "ollama"),
   model = NULL,
   api_key = NULL,
   batch_size = 5,
@@ -37,12 +37,12 @@ analyze_sentiment_llm(
 
 - provider:
 
-  AI provider to use: "openai" (default) or "gemini".
+  AI provider to use: "openai" (default), "gemini", or "ollama" (local).
 
 - model:
 
   Model name. If NULL, uses provider defaults: "gpt-4.1-mini" (OpenAI),
-  "gemini-2.5-flash-lite" (Gemini).
+  "gemini-3.5-flash-lite" (Gemini).
 
 - api_key:
 

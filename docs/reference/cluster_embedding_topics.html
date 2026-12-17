@@ -9,7 +9,7 @@ per-topic cohesion diagnostics."><meta property="og:image" content="https://mshi
 
     <a class="navbar-brand me-2" href="../index.html">TextAnalysisR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,7 +68,8 @@ per-topic cohesion diagnostics.</p>
 <span>  embedding_model <span class="op">=</span> <span class="st">"all-MiniLM-L6-v2"</span>,</span>
 <span>  clustering_method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kmeans"</span>, <span class="st">"hierarchical"</span><span class="op">)</span>,</span>
 <span>  min_topic_size <span class="op">=</span> <span class="fl">3</span>,</span>
-<span>  seed <span class="op">=</span> <span class="fl">123</span></span>
+<span>  seed <span class="op">=</span> <span class="fl">123</span>,</span>
+<span>  precomputed_embeddings <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -90,7 +91,7 @@ per-topic cohesion diagnostics.</p>
 
 <dt id="arg-clustering-method">clustering_method<a class="anchor" aria-label="anchor" href="#arg-clustering-method"></a></dt>
 <dd><p>Algorithm applied to the embedding similarity
-matrix: "kmeans" (default) or "hierarchical". Both honour <code>n_topics</code> and
+matrix: "kmeans" (default) or "hierarchical". Both honor <code>n_topics</code> and
 assign every document.</p></dd>
 
 
@@ -100,6 +101,11 @@ assign every document.</p></dd>
 
 <dt id="arg-seed">seed<a class="anchor" aria-label="anchor" href="#arg-seed"></a></dt>
 <dd><p>Random seed for reproducibility</p></dd>
+
+
+<dt id="arg-precomputed-embeddings">precomputed_embeddings<a class="anchor" aria-label="anchor" href="#arg-precomputed-embeddings"></a></dt>
+<dd><p>Optional matrix of document embeddings (one row per
+text) to use instead of embedding <code>texts</code> with <code>embedding_model</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -125,7 +131,7 @@ pipeline that derives the topic count from density instead.</p></div>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer></div>

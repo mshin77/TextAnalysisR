@@ -26,13 +26,13 @@ generate_cluster_labels(
 
 - provider:
 
-  AI provider to use: "auto" (default), "openai", or "gemini". "auto"
-  picks the first provider with an available API key.
+  AI provider to use: "auto" (default), "openai", "gemini", or "ollama"
+  (local). "auto" picks the first provider with an available API key.
 
 - model:
 
   Model name. If NULL, uses provider defaults: "gpt-4.1-mini" (OpenAI),
-  "gemini-2.5-flash-lite" (Gemini).
+  "gemini-3.5-flash-lite" (Gemini).
 
 - temperature:
 

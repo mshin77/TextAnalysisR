@@ -30,9 +30,9 @@ For table extraction from PDFs, use
 
 ``` r
 # \donttest{
-pdf_path <- "path/to/document.pdf"
-content_type <- detect_pdf_content_type(pdf_path)
-print(content_type)
-#> [1] "unknown"
+if (interactive()) {
+  content_type <- detect_pdf_content_type(file.choose())
+  print(content_type)
+}
 # }
 ```

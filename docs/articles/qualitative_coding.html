@@ -26,7 +26,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">TextAnalysisR</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.4.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.5.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -176,8 +176,8 @@ offsets of the unit inside its document.</p>
 </h2>
 <p>Only accepted and edited rows reach the export.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">accepted</span> <span class="op">&lt;-</span> <span class="va">suggestions</span><span class="op">[</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">suggestions</span><span class="op">$</span><span class="va">code</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">suggestions</span><span class="op">$</span><span class="va">confidence</span> <span class="op">&gt;</span> <span class="fl">0.7</span>, <span class="op">]</span></span>
-<span><span class="va">accepted</span><span class="op">$</span><span class="va">coder</span> <span class="op">&lt;-</span> <span class="st">"coder1"</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">review</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">suggestions</span>, <span class="va">status</span> <span class="op">==</span> <span class="st">"ok"</span><span class="op">)</span></span>
+<span><span class="va">review</span><span class="op">$</span><span class="va">coder</span> <span class="op">&lt;-</span> <span class="st">"coder1"</span></span></code></pre></div>
 <p><code><a href="../reference/code_retest.html">code_retest()</a></code> codes the same sample more than once and
 reports how often the runs agree, next to a baseline from shuffled
 labels.</p>
@@ -232,7 +232,7 @@ coders.</p>
 <span><span class="co">##   metric  estimate     n</span></span>
 <span><span class="co">##   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;int&gt;</span></span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">1</span> percent    0.8      10</span></span>
-<span><span class="co">## <span style="color: #BCBCBC;">2</span> pabak      0.6      10</span></span>
+<span><span class="co">## <span style="color: #BCBCBC;">2</span> pabak      0.7      10</span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">3</span> ac1        0.705    10</span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">4</span> kappa      0.692    10</span></span>
 <span><span class="co">## <span style="color: #BCBCBC;">5</span> alpha      0.705    10</span></span></code></pre>
@@ -376,7 +376,7 @@ only span was matched, so 1.00. Both directions are reported.</p>
 </div>
 
 <div class="pkgdown-footer-right">
-  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.0.</p>
+  <p>Site built with <a href="https://pkgdown.r-lib.org/" class="external-link">pkgdown</a> 2.2.1.</p>
 </div>
 
     </footer>

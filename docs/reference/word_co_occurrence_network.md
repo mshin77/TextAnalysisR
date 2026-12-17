@@ -18,9 +18,12 @@ word_co_occurrence_network(
   node_label_size = 22,
   community_method = "leiden",
   node_size_by = "degree",
+  node_palette = NULL,
+  edge_color = "#5C5CFF",
   node_color_by = "community",
   seed = 123,
-  category_params = NULL
+  category_params = NULL,
+  normalized = FALSE
 )
 ```
 
@@ -41,9 +44,13 @@ word_co_occurrence_network(
 
 - edge_metric:
 
-  Edge weight: "count" (default, raw co-occurrence) or "pmi" (pointwise
-  mutual information, correcting the bias toward generic high-frequency
-  words; only positive-PMI pairs are kept).
+  Edge weight: "count" (default, raw co-occurrence) or "pmi"
+  (document-level pointwise mutual information, \\\log_2(n\_{xy} N /
+  (df_x df_y))\\, where \\n\_{xy}\\ is the number of documents
+  containing both terms, \\N\\ the number of documents, and \\df\\ each
+  term's document frequency; zero means independence and only
+  positive-PMI pairs are kept). Only the 1000 most frequent terms enter
+  the pairwise computation.
 
 - top_node_n:
 
@@ -74,9 +81,18 @@ word_co_occurrence_network(
   Node sizing method: "degree", "betweenness", "closeness",
   "eigenvector", or "fixed" (default: "degree").
 
+- node_palette:
+
+  Character vector of hex colors for nodes; the default palette is used
+  when NULL.
+
+- edge_color:
+
+  Hex color for network edges.
+
 - node_color_by:
 
-  Node coloring method: "community" or "centrality" (default:
+  Node coloring method: "community" or "frequency" (default:
   "community").
 
 - seed:
@@ -89,6 +105,11 @@ word_co_occurrence_network(
   Optional named list of category-specific parameters. Each element
   should be a list with `co_occur_n` and `top_node_n` values for that
   category (default: NULL).
+
+- normalized:
+
+  Logical; if TRUE, degree and harmonic closeness are divided by n - 1
+  (default: FALSE).
 
 ## Value
 

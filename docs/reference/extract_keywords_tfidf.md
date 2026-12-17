@@ -35,10 +35,10 @@ Data frame with columns: Keyword, TF_IDF_Score, Frequency
 ``` r
 # \donttest{
   library(quanteda)
-#> Package version: 4.4
+#> Package version: 4.5.1
 #> Unicode version: 15.1
 #> ICU version: 74.1
-#> Parallel computing: 8 of 8 threads used.
+#> Parallel computing: 16 of 16 threads used.
 #> See https://quanteda.io for tutorials and examples.
   corp <- corpus(c("text analysis", "data mining", "text mining"))
   dfm_obj <- dfm(tokens(corp))

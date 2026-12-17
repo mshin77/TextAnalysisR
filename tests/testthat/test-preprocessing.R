@@ -55,6 +55,28 @@ test_that(".clean_text drops markup but keeps comparison operators", {
   expect_equal(trimws(cleaned), c("Hello World", "one", "if a < b and c > d"))
 })
 
+test_that("mask_personal_info masks contact details and labelled names and counts them", {
+  masked <- mask_personal_info(c(
+    "Email jo@school.org or call 309-555-1234; ID 123-45-6789.",
+    "A student named Maria Lopez likes fractions."))
+  expect_equal(as.vector(masked), c(
+    "Email [EMAIL] or call [PHONE]; ID [ID].",
+    "A student named [NAME] likes fractions."))
+  expect_equal(attr(masked, "masked"), c(email = 1L, id = 1L, phone = 1L, name = 1L))
+})
+
+test_that("mask_personal_info leaves ordinary text and missing values alone", {
+  masked <- mask_personal_info(c("Compare 3/4 and 2/3, then 125 x 12.", NA))
+  expect_equal(as.vector(masked), c("Compare 3/4 and 2/3, then 125 x 12.", NA))
+  expect_equal(sum(attr(masked, "masked")), 0L)
+})
+
+test_that(".clean_text removes only real HTML tags and keeps tag-like text", {
+  expect_equal(TextAnalysisR:::.clean_text("a<b and c>d"), "a<b and c>d")
+  expect_equal(TextAnalysisR:::.clean_text("<custom>keep</custom>"), "<custom>keep</custom>")
+  expect_equal(trimws(TextAnalysisR:::.clean_text('<span class="x">Hi</span> <img src="a.png"/>')), "Hi")
+})
+
 test_that(".clean_text decodes entities and repairs replacement characters", {
   damaged <- paste0("Korea", intToUtf8(0xef), intToUtf8(0xbf), intToUtf8(0xbd), "s policy")
   expect_equal(TextAnalysisR:::.clean_text("a &lt; b &amp; c"), "a < b & c")

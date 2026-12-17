@@ -3,6 +3,7 @@
 security.log
 .Rproj.user
 .Rhistory
+.Rprofile
 .claude
 local
 inst/doc

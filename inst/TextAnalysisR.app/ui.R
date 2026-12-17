@@ -470,10 +470,12 @@ ui <- fluidPage(
             ),
             tags$p("Set before uploading. Every row keeps its PDF page range (page, page_end).",
                    style = "font-size: var(--font-size-sm); color: #475569; margin-top: -8px;"),
+            tags$p("Please check that imported files have no participant names or other private information.",
+                   style = "font-size: var(--font-size-sm); color: #475569;"),
             checkboxInput(
               "remove_metadata",
               "Remove database metadata lines",
-              value = TRUE
+              value = FALSE
             ),
             conditionalPanel(
               condition = "input.remove_metadata == true",
@@ -546,6 +548,7 @@ Supports:
               label = tags$span(class = "sr-only", "Text columns to unite"),
               choices = NULL
             )),
+            checkboxInput("mask_personal", "Mask names and contact details", value = FALSE),
             actionButton("apply", "Apply", class = "btn-primary btn-block"),
             tags$hr(style = "margin: 16px 0 12px;"),
             tags$h5(

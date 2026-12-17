@@ -105,14 +105,14 @@ A list containing processed data, tokens, DFM, and metadata.
 #>  ...preserving elisions
 #>  ...removing separators, punctuation, symbols, numbers, URLs 
 #>  ...6,736 unique types
-#>  ...complete, elapsed time: 0.27 seconds.
-#> Finished constructing tokens from 490 documents
+#>  ...complete, elapsed time: 0.1 seconds.
+#> Finished constructing tokens of 490 documents.
 #> Converting to lowercase...
 #> Applying minimum character filter...
-#> Text preprocessing completed in 0.37 seconds
+#> Text preprocessing completed in 0.14 seconds
 #> Processed 490 documents with 94039 total tokens
 #> Step 5: Creating document-feature matrix...
-#> Complete text mining workflow finished in 0.93 seconds
+#> Complete text mining workflow finished in 0.24 seconds
 #> Documents processed: 490
 #> Features identified: 5078
 # }

@@ -6,7 +6,7 @@ library(TextAnalysisR)
 packageVersion("TextAnalysisR")
 ```
 
-    ## [1] '0.1.4.9000'
+    ## [1] '0.1.5.9000'
 
 ``` r
 
@@ -61,7 +61,7 @@ usage.
 | Provider | Chat Model       | Embedding Model        |
 |----------|------------------|------------------------|
 | OpenAI   | gpt-4.1-mini     | text-embedding-3-small |
-| Gemini   | gemini-2.5-flash | gemini-embedding-001   |
+| Gemini   | gemini-3.8-flash | gemini-embedding-001   |
 | Local    | \-               | all-MiniLM-L6-v2       |
 
 ## Responsible AI Design

@@ -17,7 +17,7 @@ embeddings and specialized clustering techniques. Supports two backends:
 fit_embedding_model(
   texts,
   method = "umap_hdbscan",
-  n_topics = 10,
+  n_topics = NULL,
   embedding_model = "all-MiniLM-L6-v2",
   backend = "auto",
   clustering_method = "kmeans",
@@ -35,12 +35,13 @@ fit_embedding_model(
   dbscan_minpts = 5,
   representation_method = "c-tfidf",
   diversity = 0.5,
-  reduce_outliers = TRUE,
+  reduce_outliers = FALSE,
   outlier_strategy = "probabilities",
   outlier_threshold = 0,
   seed = 123,
   verbose = TRUE,
-  precomputed_embeddings = NULL
+  precomputed_embeddings = NULL,
+  stop_words = NULL
 )
 ```
 
@@ -63,8 +64,11 @@ fit_embedding_model(
 
 - n_topics:
 
-  The number of topics to identify. For UMAP+HDBSCAN, use NULL or "auto"
-  for automatic determination, or specify an integer.
+  The number of topics to identify (default: NULL). For UMAP+HDBSCAN,
+  NULL keeps the HDBSCAN topics without merging, "auto" requests
+  BERTopic's automatic merging, and an integer merges down to that
+  count. The k-means and hierarchical methods use 10 when NULL (at most
+  the number of documents minus one).
 
 - embedding_model:
 
@@ -86,7 +90,7 @@ fit_embedding_model(
 
 - min_topic_size:
 
-  The minimum number of documents per topic (default: 3).
+  The minimum number of documents per topic (default: 10).
 
 - min_cluster_size:
 
@@ -154,8 +158,9 @@ fit_embedding_model(
 
 - reduce_outliers:
 
-  Logical, if TRUE, reduces outliers in HDBSCAN clustering (default:
-  TRUE).
+  Logical, if TRUE, reassigns HDBSCAN noise documents to topics
+  (default: FALSE). With `outlier_threshold = 0` every noise document is
+  reassigned, so raise the threshold when enabling it.
 
 - outlier_strategy:
 
@@ -183,6 +188,12 @@ fit_embedding_model(
   Optional matrix of pre-computed document embeddings. If provided,
   skips embedding generation to avoid recomputation. Must have the same
   number of rows as the length of texts.
+
+- stop_words:
+
+  Optional stop words for the BERTopic keywords: "english" or a
+  character vector. Applies to the "umap_hdbscan" method with the Python
+  backend.
 
 ## Value
 

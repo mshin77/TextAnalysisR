@@ -6,7 +6,7 @@ strings. Uses pdftools (R-native, no Python required).
 ## Usage
 
 ``` r
-render_pdf_pages_to_base64(file_path, dpi = 150)
+render_pdf_pages_to_base64(file_path, dpi = 150, pages = NULL)
 ```
 
 ## Arguments
@@ -19,6 +19,10 @@ render_pdf_pages_to_base64(file_path, dpi = 150)
 
   Numeric, rendering resolution (default: 150)
 
+- pages:
+
+  Integer page numbers to render; all pages when NULL
+
 ## Value
 
-List of base64-encoded PNG strings, one per page
+List of base64-encoded PNG strings named by page number

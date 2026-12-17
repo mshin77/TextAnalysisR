@@ -29,10 +29,12 @@ export(calculate_similarity_robust)
 export(calculate_text_readability)
 export(calculate_topic_probability)
 export(calculate_topic_stability)
+export(calculate_topic_words_by_period)
 export(calculate_weighted_log_odds)
 export(calculate_word_frequency)
 export(call_llm_api)
 export(check_python_env)
+export(check_ruling)
 export(check_vision_models)
 export(clear_lexdiv_cache)
 export(cluster_embedding_topics)
@@ -72,7 +74,6 @@ export(fit_semantic_model)
 export(fit_temporal_model)
 export(generate_cluster_labels)
 export(generate_cluster_labels_auto)
-export(generate_codes)
 export(generate_embeddings)
 export(generate_semantic_topic_keywords)
 export(generate_topic_content)
@@ -100,9 +101,11 @@ export(init_spacy_nlp)
 export(lemmatize_tokens)
 export(lexical_diversity_analysis)
 export(lexical_frequency_analysis)
+export(link_period_topics)
 export(load_topic_model)
 export(log_round)
 export(log_units_read)
+export(mask_personal_info)
 export(merge_codes)
 export(new_coding_project)
 export(plot_cluster_terms)
@@ -136,7 +139,9 @@ export(plot_tfidf_keywords)
 export(plot_top_readability_documents)
 export(plot_topic_effects_categorical)
 export(plot_topic_effects_continuous)
+export(plot_topic_evolution)
 export(plot_topic_probability)
+export(plot_topic_trend_curves)
 export(plot_weighted_log_odds)
 export(plot_word_frequency)
 export(plot_word_probability)
@@ -147,6 +152,7 @@ export(reduce_dimensions)
 export(remove_metadata_lines)
 export(render_displacy_dep)
 export(render_displacy_ent)
+export(replay_rulings)
 export(round_summary)
 export(ruling_settled)
 export(run_app)
@@ -169,6 +175,7 @@ export(spacy_initialized)
 export(spacy_lemmatize)
 export(spacy_parse_full)
 export(split_texts)
+export(suggest_group_labels)
 export(summarize_morphology)
 export(to_utf8)
 export(transform_topic_model)
@@ -188,8 +195,6 @@ importFrom(DT,
   datatable,
   formatStyle
 )
-importFrom(Matrix,colSums)
-importFrom(RColorBrewer,brewer.pal)
 importFrom(dplyr,
   arrange,
   case_when,
@@ -250,10 +255,6 @@ importFrom(quanteda,
   docnames,
   tokens
 )
-importFrom(quanteda.textstats,
-  textstat_lexdiv,
-  textstat_readability
-)
 importFrom(rlang,
   "%||%",
   sym
@@ -300,8 +301,4 @@ importFrom(utils,
   modifyList,
   read.csv,
   str
-)
-importFrom(widyr,
-  pairwise_cor,
-  pairwise_count
 )

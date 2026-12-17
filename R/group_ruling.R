@@ -48,6 +48,23 @@
 }
 
 #' @keywords internal
+.draw_clusters <- function(ids, open, clusters, n, seed) {
+  if (length(clusters) != length(ids) || anyNA(clusters)) {
+    stop("clusters must have one non-missing value per unit_ids.", call. = FALSE)
+  }
+  key <- as.character(clusters)
+  unread <- tapply(open, key, all)
+  pool <- withr::with_seed(seed, sample(names(unread)[unread]))
+  sizes <- cumsum(as.vector(table(key)[pool]))
+  if (length(pool) == 0 || max(sizes) < n) {
+    warning(sum(key %in% pool), " units in unread clusters; the holdout takes all of them.", call. = FALSE)
+    return(ids[key %in% pool])
+  }
+  take <- pool[seq_len(which.min(abs(sizes - n)))]
+  return(ids[key %in% take])
+}
+
+#' @keywords internal
 .cosine_silhouette <- function(x, parts) {
   d <- 1 - tcrossprod(x)
   s <- vapply(seq_len(nrow(x)), function(i) {
@@ -129,14 +146,14 @@ group_evidence <- function(embeddings, groups, unit_ids = NULL,
   return(dplyr::arrange(dplyr::bind_rows(rows), dplyr::desc(.data$n)))
 }
 
-#' @title Apply Keep, Split, and Merge Verdicts to a Grouping
+#' @title Apply Keep, Split, Merge, and Drop Verdicts to a Grouping
 #'
 #' @description
-#' Rebuilds the grouping from one round of researcher verdicts. Merges are
-#' applied first, because a merge changes what the remaining groups are
-#' compared against; each split then re-partitions that group alone, choosing
-#' the number of parts with the highest cosine silhouette among those whose
-#' every part meets `min_size`.
+#' Rebuilds the grouping from one round of researcher verdicts. Drops apply
+#' first and leave their units in no group. Merges come next, because a merge
+#' changes what the remaining groups are compared against; each split then
+#' re-partitions that group alone, choosing the number of parts with the
+#' highest cosine silhouette among those whose every part meets `min_size`.
 #'
 #' @details
 #' Merges apply before splits. Merge chains resolve to their last target, so
@@ -147,8 +164,8 @@ group_evidence <- function(embeddings, groups, unit_ids = NULL,
 #' effect. Units with an `NA` group pass through unchanged.
 #'
 #' @param groups Group label per unit, as given to [group_evidence()].
-#' @param ruling Data frame with `group`, `verdict` ("keep", "split", or
-#'   "merge"), and `merge_with` (the target group, for merges).
+#' @param ruling Data frame with `group`, `verdict` ("keep", "split", "merge",
+#'   or "drop"), and `merge_with` (the target group, for merges).
 #' @param embeddings Numeric matrix, one row per unit; needed for splits.
 #' @param min_size Smallest part a split may create.
 #' @param max_parts Most parts a split may create.
@@ -165,7 +182,7 @@ apply_ruling <- function(groups, ruling, embeddings = NULL, min_size = 10,
                          max_parts = 4, seed = 2026) {
   .require_columns(ruling, c("group", "verdict"), "ruling")
   verdict <- tolower(trimws(as.character(ruling$verdict)))
-  bad <- setdiff(verdict, c("keep", "split", "merge"))
+  bad <- setdiff(verdict, c("keep", "split", "merge", "drop"))
   if (length(bad) > 0) stop("Unknown verdict(s): ", paste(bad, collapse = ", "), call. = FALSE)
   g <- as.character(groups)
   target <- if ("merge_with" %in% names(ruling)) as.character(ruling$merge_with) else rep(NA_character_, nrow(ruling))
@@ -173,6 +190,11 @@ apply_ruling <- function(groups, ruling, embeddings = NULL, min_size = 10,
   if (any(merges & (is.na(target) | !target %in% g))) {
     stop("Every merge needs a merge_with naming an existing group.", call. = FALSE)
   }
+  dropped <- as.character(ruling$group[verdict == "drop"])
+  if (any(merges & target %in% dropped)) {
+    stop("A group cannot merge into a dropped group.", call. = FALSE)
+  }
+  g[g %in% dropped] <- NA_character_
   keys <- unique(stats::na.omit(c(g, as.character(ruling$group))))
   parent <- stats::setNames(keys, keys)
   find <- function(k) {
@@ -267,6 +289,11 @@ log_units_read <- function(units_read = NULL, unit_ids, round, step, coder) {
 #'   question). Sizes follow each stratum's share of the available units,
 #'   rounded by largest remainder. Missing values form their own stratum.
 #' @param seed Seed for the draw.
+#' @param clusters Optional grouping, one value per `unit_ids` (e.g.
+#'   participant). Whole clusters are held out, so no unit in the holdout shares
+#'   a cluster with a unit left in. Clusters are drawn until the holdout is as
+#'   close to `n` units as whole clusters allow. A cluster with any unit read is
+#'   not eligible. Cannot be combined with `strata`.
 #'
 #' @return A character vector of unit identifiers. When fewer than `n` units
 #'   remain, all of them are returned with a warning.
@@ -274,10 +301,15 @@ log_units_read <- function(units_read = NULL, unit_ids, round, step, coder) {
 #' @seealso [log_units_read()], [code_agreement()].
 #' @concept qualitative-coding
 #' @export
-draw_holdout <- function(unit_ids, units_read = NULL, n = 50, strata = NULL, seed = 2026) {
+draw_holdout <- function(unit_ids, units_read = NULL, n = 50, strata = NULL, seed = 2026,
+                         clusters = NULL) {
   ids <- as.character(unit_ids)
   seen <- if (is.data.frame(units_read)) units_read$unit_id else as.character(units_read)
   open <- !ids %in% seen
+  if (!is.null(clusters)) {
+    if (!is.null(strata)) stop("Use strata or clusters, not both.", call. = FALSE)
+    return(.draw_clusters(ids, open, clusters, n, seed))
+  }
   if (sum(open) < n) {
     warning(sum(open), " units remain unread; the holdout takes all of them.", call. = FALSE)
     return(ids[open])
@@ -298,4 +330,191 @@ draw_holdout <- function(unit_ids, units_read = NULL, n = 50, strata = NULL, see
   }
   picks <- withr::with_seed(seed, Map(function(p, k) p[sample.int(length(p), k)], pool, size))
   return(unname(unlist(picks)))
+}
+
+#' @title Replay Every Recorded Round
+#'
+#' @description
+#' Rebuilds the current grouping from the detected grouping and every round of
+#' verdicts, in round order. Units placed in a new group during a round move to
+#' it after that round's verdicts apply.
+#'
+#' @param groups Detected group label per unit, named by unit identifier.
+#'   `NA` marks units no group holds.
+#' @param rulings Verdict table with `round`, `group`, `verdict`, and
+#'   `merge_with`, as stored in a coding project. Rows with verdict "new" record
+#'   new groups and are skipped here.
+#' @param embeddings Numeric matrix, one row per unit; needed for splits.
+#' @param new_units Optional table with `round`, `group`, and `unit_id`: the
+#'   units placed in each new group.
+#' @param min_size,max_parts,seed Passed to [apply_ruling()].
+#'
+#' @return A character vector of current group labels, named by unit
+#'   identifier.
+#'
+#' @seealso [apply_ruling()], [check_ruling()].
+#' @concept qualitative-coding
+#' @export
+replay_rulings <- function(groups, rulings, embeddings = NULL, new_units = NULL,
+                           min_size = 10, max_parts = 4, seed = 2026) {
+  ids <- names(groups)
+  if (is.null(ids)) stop("groups must be named by unit identifier.", call. = FALSE)
+  g <- as.character(groups)
+  for (r in sort(unique(rulings$round))) {
+    rows <- rulings[rulings$round == r & tolower(rulings$verdict) != "new", , drop = FALSE]
+    g <- apply_ruling(g, rows, embeddings, min_size = min_size, max_parts = max_parts, seed = seed)
+    added <- if (is.null(new_units)) NULL else new_units[new_units$round == r, , drop = FALSE]
+    if (any(!added$unit_id %in% ids)) stop("new_units lists a unit not in groups.", call. = FALSE)
+    g[match(added$unit_id, ids)] <- as.character(added$group)
+  }
+  return(stats::setNames(g, ids))
+}
+
+#' @keywords internal
+.blank <- function(x) {
+  return(is.na(x) | !nzchar(trimws(as.character(x))))
+}
+
+#' @keywords internal
+.new_group_problems <- function(new, groups, hide) {
+  if (is.null(new) || nrow(new) == 0) return(character(0))
+  .require_columns(new, c("label", "definition", "unit_id"), "new")
+  return(c(
+    if (any(.blank(new$label) | .blank(new$definition))) "Every new group needs a label and a definition.",
+    if (any(!new$unit_id %in% names(groups))) "A new group lists a unit that does not exist.",
+    if (any(new$unit_id %in% as.character(hide))) "A new group lists a unit reserved for the holdout.",
+    if (anyDuplicated(new$unit_id) > 0) "A unit is listed more than once in new groups."))
+}
+
+#' @title Check One Round of Verdicts
+#'
+#' @description
+#' Lists what is missing or inconsistent in a round before it is recorded, in
+#' plain sentences. An empty result means the round can be recorded.
+#'
+#' @param ruling Data frame with `group`, `verdict`, and optionally
+#'   `merge_with` and `label`, one row per current group.
+#' @param groups Current group label per unit, named by unit identifier, as
+#'   returned by [replay_rulings()].
+#' @param new Optional data frame of new groups with `label`, `definition`, and
+#'   `unit_id`, one row per unit placed in a new group.
+#' @param hide Unit identifiers reserved for the holdout.
+#'
+#' @return A character vector of problems; empty when the round is complete.
+#'   A round that keeps every group and adds none settles the refinement, so it
+#'   also needs a distinct, non-empty label for every group.
+#'
+#' @seealso [apply_ruling()], [ruling_settled()].
+#' @concept qualitative-coding
+#' @export
+check_ruling <- function(ruling, groups, new = NULL, hide = NULL) {
+  .require_columns(ruling, c("group", "verdict"), "ruling")
+  verdict <- tolower(trimws(as.character(ruling$verdict)))
+  column <- function(name) if (name %in% names(ruling)) as.character(ruling[[name]]) else rep(NA_character_, nrow(ruling))
+  target <- column("merge_with")
+  label <- column("label")
+  merging <- verdict %in% "merge"
+  settling <- all(verdict %in% "keep") && (is.null(new) || nrow(new) == 0)
+  return(c(
+    if (!setequal(ruling$group, stats::na.omit(groups))) "The ruling does not list the current groups.",
+    if (any(!verdict %in% c("keep", "split", "merge", "drop"))) "Every group needs a verdict: keep, split, merge, or drop.",
+    if (any(merging & (!target %in% ruling$group | target == ruling$group))) "Every merge needs another group to merge into.",
+    if (any(merging & target %in% ruling$group[verdict %in% "drop"])) "A group cannot merge into a dropped group.",
+    if (settling && (any(.blank(label)) || anyDuplicated(tolower(trimws(label))) > 0)) {
+      "Every group needs its own label before the rounds can settle."
+    },
+    .new_group_problems(new, groups, hide)))
+}
+
+#' @keywords internal
+.label_prompt <- function(context, known) {
+  confirmed <- if (is.null(known) || nrow(known) == 0) "" else paste0(
+    "Definitions already confirmed by the researcher. Match their register and stay distinct from them:\n",
+    paste(sprintf("%s: %s", known$label, known$definition), collapse = "\n"), "\n\n")
+  return(paste0(
+    "These sentences come from one group found by clustering ", context %||% "texts", ". ",
+    "The grouping is fixed: name what the sentences hold in common, and neither regroup nor ",
+    "subdivide them. The last sentence is the group's furthest member, and the definition must ",
+    "still cover it.\nName what the writer is doing, experiencing, or claiming, not the topic the ",
+    "sentence mentions. Use a short phrase in ordinary words, starting with an -ing verb where ",
+    "that reads naturally: 'weighing cost against benefit' rather than 'cost'. Use American ",
+    "English spelling in both the label and definition.\n\n", confirmed,
+    'Return only {"label": "<short phrase>", "definition": "<one sentence stating what a ',
+    'sentence must express to belong here>"}.'))
+}
+
+#' @title Suggest a Label and Definition for Each Group
+#'
+#' @description
+#' Asks an AI provider to name what each group's sentences hold in common, from
+#' a random sample of its units plus its furthest member. Labels name what the
+#' writer does rather than the topic. Suggestions are for the researcher to
+#' accept or revise.
+#'
+#' @param evidence Output of [group_evidence()].
+#' @param groups Current group label per unit, named by unit identifier.
+#' @param texts Unit text, named by unit identifier.
+#' @param hide Unit identifiers never sent, such as a drawn holdout.
+#' @param known Optional data frame with `group`, `label`, and `definition`.
+#'   Groups listed here keep their label without a call, and their definitions
+#'   are shown so new labels stay distinct.
+#' @param context Optional phrase describing the texts, e.g. "open-ended survey
+#'   responses from teachers".
+#' @param n_examples Units sampled per group, besides the furthest member.
+#' @param provider AI provider: "auto" (default), "openai", "gemini", or "ollama" (local).
+#' @param model Optional model id; provider default when NULL.
+#' @param temperature Sampling temperature (default 0).
+#' @param api_key Optional API key; falls back to the provider env var.
+#' @param max_tokens Response token cap (default 200).
+#' @param seed Seed for the unit sample; also sent to OpenAI as the request seed.
+#'
+#' @return A tibble with `group`, `label`, `definition`, and `source` ("ai",
+#'   "known", or "none" when the call failed or no key is available).
+#'
+#' @seealso [group_evidence()], [check_ruling()].
+#' @concept qualitative-coding
+#' @export
+suggest_group_labels <- function(evidence, groups, texts, hide = NULL, known = NULL,
+                                 context = NULL, n_examples = 6,
+                                 provider = c("auto", "openai", "gemini", "ollama"),
+                                 model = NULL, temperature = 0, api_key = NULL,
+                                 max_tokens = 200, seed = 2026) {
+  provider <- match.arg(provider)
+  ask <- setdiff(evidence$group, known$group)
+  resolved <- if (length(ask) > 0) .resolve_provider(provider, api_key) else NULL
+  prompt <- .label_prompt(context, known)
+  rows <- lapply(evidence$group, function(k) {
+    if (k %in% known$group) return(.known_label(known, k))
+    if (is.null(resolved)) return(tibble::tibble(group = k, label = NA_character_,
+                                                 definition = NA_character_, source = "none"))
+    shown <- .label_units(evidence, groups, k, hide, n_examples, seed)
+    .ask_label(k, texts[shown], prompt, resolved, model, temperature, max_tokens, seed)
+  })
+  return(dplyr::bind_rows(rows))
+}
+
+#' @keywords internal
+.known_label <- function(known, k) {
+  row <- known[known$group == k, , drop = FALSE][1, ]
+  return(tibble::tibble(group = k, label = as.character(row$label),
+                        definition = as.character(row$definition), source = "known"))
+}
+
+#' @keywords internal
+.label_units <- function(evidence, groups, k, hide, n_examples, seed) {
+  edge <- unlist(evidence$boundary_unit[evidence$group == k])
+  ids <- setdiff(names(groups)[groups %in% k], c(as.character(hide), edge))
+  return(c(withr::with_seed(seed, ids[sample.int(length(ids), min(n_examples, length(ids)))]), edge))
+}
+
+#' @keywords internal
+.ask_label <- function(k, shown, prompt, resolved, model, temperature, max_tokens, seed) {
+  parsed <- tryCatch(.extract_json(call_llm_api(
+    provider = resolved$provider, system_prompt = prompt,
+    user_prompt = paste(shown, collapse = "\n"), model = model, temperature = temperature,
+    max_tokens = max_tokens, api_key = resolved$api_key, seed = seed)), error = function(e) NULL)
+  label <- trimws(as.character(parsed$label %||% NA_character_)[1])
+  definition <- trimws(as.character(parsed$definition %||% NA_character_)[1])
+  return(tibble::tibble(group = k, label = label, definition = definition,
+                        source = if (.blank(label)) "none" else "ai"))
 }

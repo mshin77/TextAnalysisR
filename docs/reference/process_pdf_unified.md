@@ -6,6 +6,12 @@ Unified PDF processing:
 
 2.  R pdftools text extraction as fallback
 
+Pages with 500 or fewer characters of extracted text (up to 50) are
+rendered and uploaded to the vision provider (OpenAI or Google). Check
+that the provider is allowed for data under IRB or consent limits.
+Descriptions are marked `[AI-generated page description]` to keep them
+apart from source text.
+
 ## Usage
 
 ``` r

@@ -10,12 +10,7 @@ result as a suggestion.
 ## Usage
 
 ``` r
-detect_language(
-  texts,
-  languages = stopwords::stopwords_getlanguages("snowball"),
-  sample_n = 200,
-  seed = 123
-)
+detect_language(texts, languages = NULL, sample_n = 200, seed = 123)
 ```
 
 ## Arguments
@@ -26,7 +21,7 @@ detect_language(
 
 - languages:
 
-  Candidate language codes (default: all snowball languages).
+  Candidate language codes. NULL (default) uses all snowball languages.
 
 - sample_n:
 

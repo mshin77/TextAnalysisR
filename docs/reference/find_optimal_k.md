@@ -19,6 +19,7 @@ find_optimal_k(
   init.type = "Spectral",
   height = 600,
   width = 800,
+  seed = 123,
   verbose = TRUE,
   ...
 )
@@ -68,6 +69,11 @@ find_optimal_k(
 - width:
 
   Plot width in pixels (default: 800).
+
+- seed:
+
+  Integer seed for the held-out split and model initialization (default:
+  123).
 
 - verbose:
 

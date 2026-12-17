@@ -18,8 +18,11 @@ word_correlation_network(
   node_label_size = 22,
   community_method = "leiden",
   node_size_by = "degree",
+  node_palette = NULL,
+  edge_color = "#5C5CFF",
   node_color_by = "community",
   seed = 123,
+  normalized = FALSE,
   category_params = NULL
 )
 ```
@@ -75,15 +78,29 @@ word_correlation_network(
   Node sizing method: "degree", "betweenness", "closeness",
   "eigenvector", or "fixed" (default: "degree").
 
+- node_palette:
+
+  Character vector of hex colors for nodes; the default palette is used
+  when NULL.
+
+- edge_color:
+
+  Hex color for network edges.
+
 - node_color_by:
 
-  Node coloring method: "community" or "centrality" (default:
+  Node coloring method: "community" or "frequency" (default:
   "community").
 
 - seed:
 
   Integer seed for the force-directed layout, so the plot is
   reproducible (default: 123).
+
+- normalized:
+
+  Logical; if TRUE, degree and harmonic closeness are divided by n - 1
+  (default: FALSE).
 
 - category_params:
 

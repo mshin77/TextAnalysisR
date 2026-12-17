@@ -6,7 +6,12 @@ the dataset choice.
 ## Usage
 
 ``` r
-import_files(dataset_choice, file_info = NULL, text_input = NULL)
+import_files(
+  dataset_choice,
+  file_info = NULL,
+  text_input = NULL,
+  pdf_unit = c("line", "page", "document")
+)
 ```
 
 ## Arguments
@@ -24,9 +29,21 @@ import_files(dataset_choice, file_info = NULL, text_input = NULL)
 
   A character string containing text input (default: NULL).
 
+- pdf_unit:
+
+  How a PDF becomes rows: "line" (default, one row per text line),
+  "page" (one row per page), or "document" (one row per file).
+
 ## Value
 
-A data frame containing the processed data.
+A data frame containing the processed data. PDF rows carry `page` and
+`page_end`, the first and last PDF page of the row's text, so a coded
+quote stays traceable to its source page. Other formats have no page
+columns; combined with PDFs, their rows get `NA`. When several files are
+imported, each row carries a `file` column with the source file name
+(`file_info$name` when present, otherwise the base name of `filepath`),
+unless the file already has a `file` column. Two-column PDF pages are
+split at the column gutter and read left column first.
 
 ## Examples
 

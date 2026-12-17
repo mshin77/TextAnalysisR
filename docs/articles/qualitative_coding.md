@@ -76,8 +76,8 @@ Only accepted and edited rows reach the export.
 
 ``` r
 
-accepted <- suggestions[!is.na(suggestions$code) & suggestions$confidence > 0.7, ]
-accepted$coder <- "coder1"
+review <- subset(suggestions, status == "ok")
+review$coder <- "coder1"
 ```
 
 [`code_retest()`](https://mshin77.github.io/TextAnalysisR/reference/code_retest.md)
@@ -146,7 +146,7 @@ agreement$overall
     ##   metric  estimate     n
     ##   <chr>      <dbl> <int>
     ## 1 percent    0.8      10
-    ## 2 pabak      0.6      10
+    ## 2 pabak      0.7      10
     ## 3 ac1        0.705    10
     ## 4 kappa      0.692    10
     ## 5 alpha      0.705    10

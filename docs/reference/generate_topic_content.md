@@ -14,8 +14,8 @@ generate_topic_content(
   topic_var = "topic",
   term_var = "term",
   weight_var = "beta",
-  provider = c("openai", "gemini"),
-  model = "gpt-4.1-mini",
+  provider = c("openai", "gemini", "ollama"),
+  model = NULL,
   temperature = 0,
   system_prompt = NULL,
   user_prompt_template = NULL,
@@ -75,12 +75,12 @@ generate_topic_content(
 
 - provider:
 
-  LLM provider: "openai" or "gemini" (default: "openai").
+  LLM provider: "openai" (default), "gemini", or "ollama" (local).
 
 - model:
 
-  Model name. For OpenAI: "gpt-4.1-mini", "gpt-4", etc. For Gemini:
-  "gemini-2.5-flash-lite", "gemini-2.5-flash", etc.
+  Model name. For OpenAI: "gpt-4.1-mini", "gpt-4.1", etc. For Gemini:
+  "gemini-3.5-flash-lite", "gemini-3.8-flash", etc.
 
 - temperature:
 
@@ -151,7 +151,7 @@ research_qs <- generate_topic_content(
   topic_terms_df = top_terms,
   content_type = "research_question",
   provider = "gemini",
-  model = "gemini-2.5-flash-lite"
+  model = "gemini-3.5-flash-lite"
 )
 
 # Generate with custom prompt
