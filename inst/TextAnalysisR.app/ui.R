@@ -41,6 +41,7 @@ ui <- fluidPage(
        setTimeout(hideSplash, 30000);
      })();"
   )),
+  shiny::useBusyIndicators(spinners = FALSE, pulse = FALSE),
   shinybusy::add_busy_spinner(
     spin = "fading-circle",
     position = "full-page",
