@@ -541,7 +541,7 @@ Supports:
             condition = "input.conditioned == 1",
             tags$h5(
               HTML("<strong>Select columns</strong> <a href='https://tidyr.tidyverse.org/reference/unite.html' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"),
-              tags$span("REQUIRED", style = "background-color: #dc3545; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin-left: 8px;"),
+              tags$span("REQUIRED", style = "display: inline-block; background-color: #dc3545; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin: 4px 0 6px 8px;"),
               style = "color: #4269BF; margin-bottom: 10px;"
             ),
             div(class = "checkbox-margin", checkboxGroupInput("show_vars",
@@ -702,7 +702,7 @@ Supports:
               style = "display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;",
               tags$h5(
                 HTML("<strong>Document-feature matrix</strong> <a href='https://quanteda.io/reference/dfm.html' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"),
-                tags$span("REQUIRED", style = "background-color: #dc3545; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin-left: 8px;"),
+                tags$span("REQUIRED", style = "display: inline-block; background-color: #dc3545; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin: 4px 0 6px 8px;"),
                 style = "color: #4269BF; margin: 0;"
               ),
               actionLink("showDFMInfo", tags$i(class = "fas fa-info-circle"),

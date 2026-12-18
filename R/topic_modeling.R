@@ -3516,7 +3516,7 @@ plot_topic_effects_categorical <- function(effects_data,
   }
 
   effects_data <- effects_data %>%
-    dplyr::mutate(topic_label = paste("Topic", topic))
+    dplyr::mutate(topic_label = factor(paste("Topic", topic), levels = paste("Topic", sort(unique(topic)))))
 
   effects_data$hover_text <- paste("Topic:", effects_data$topic_label,
                                    "<br>Value:", effects_data$value,
@@ -3582,7 +3582,7 @@ plot_topic_effects_continuous <- function(effects_data,
                                           base_font_size = 11) {
 
   effects_data <- effects_data %>%
-    dplyr::mutate(topic_label = paste("Topic", topic))
+    dplyr::mutate(topic_label = factor(paste("Topic", topic), levels = paste("Topic", sort(unique(topic)))))
 
   effects_data$hover_text <- paste("Topic:", effects_data$topic_label,
                                    "<br>Value:", round(effects_data$value, 3),

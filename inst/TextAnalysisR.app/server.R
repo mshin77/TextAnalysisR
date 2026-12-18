@@ -21379,11 +21379,13 @@ server <- shinyServer(function(input, output, session) {
   output$cat_plot_uiOutput <- renderUI({
     req(input$stm_effect_cat_btn)
     req(input$stm_display_cat)
+    req(effects_categorical_var())
+    cat_rows <- ceiling(length(unique(effects_categorical_var()$topic)) / input$stm_ncol_cat)
     htmltools::tags$div(
       style = "overflow-x: auto; max-width: 100%;",
       plotly::plotlyOutput(
         "cat_plot",
-        height = input$height_cat_plot,
+        height = max(input$height_cat_plot, cat_rows * 200),
         width = input$width_cat_plot
       )
     )
@@ -21476,11 +21478,13 @@ server <- shinyServer(function(input, output, session) {
   output$con_plot_uiOutput <- renderUI({
     req(input$stm_effect_con_btn)
     req(input$stm_display_con)
+    req(effects_continuous_var())
+    con_rows <- ceiling(length(unique(effects_continuous_var()$topic)) / input$stm_ncol_con)
     htmltools::tags$div(
       style = "overflow-x: auto; max-width: 100%;",
       plotly::plotlyOutput(
         "con_plot",
-        height = input$height_con_plot,
+        height = max(input$height_con_plot, con_rows * 200),
         width = input$width_con_plot
       )
     )

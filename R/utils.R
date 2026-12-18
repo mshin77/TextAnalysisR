@@ -1180,11 +1180,8 @@ call_gemini_chat <- function(system_prompt,
     ),
     generationConfig = list(
       temperature = temperature,
-      maxOutputTokens = max_tokens,
-      thinkingConfig = list(
-        # thinking tokens count against maxOutputTokens; the budget stays a fraction of the cap so replies are not cut off
-        thinkingBudget = if (max_tokens < 512) 0L else as.integer(min(1024, max_tokens %/% 4))
-      )
+      maxOutputTokens = as.integer(max_tokens) + 1024L,
+      thinkingConfig = list(thinkingLevel = "low")
     )
   )
 
@@ -1204,7 +1201,7 @@ call_gemini_chat <- function(system_prompt,
     )
   }
   response <- post_chat(body_list)
-  # some models reject a thinking budget; retry once without it
+  # some models reject a thinking level; retry once without it
   if (httr::status_code(response) == 400) {
     body_list$generationConfig$thinkingConfig <- NULL
     response <- post_chat(body_list)
@@ -1219,6 +1216,11 @@ call_gemini_chat <- function(system_prompt,
     httr::content(response, "text", encoding = "UTF-8"),
     simplifyVector = FALSE
   )
+
+  finish <- tryCatch(res_json$candidates[[1]]$finishReason, error = function(e) NULL)
+  if (identical(finish, "MAX_TOKENS")) {
+    warning("Gemini stopped at the output limit; the reply may be cut off. Raise max_tokens.", call. = FALSE)
+  }
 
   if (!is.null(res_json$candidates) && length(res_json$candidates) > 0) {
     parts <- res_json$candidates[[1]]$content$parts
@@ -1237,7 +1239,6 @@ call_gemini_chat <- function(system_prompt,
     }
   }
 
-  finish <- tryCatch(res_json$candidates[[1]]$finishReason, error = function(e) NULL)
   thoughts <- tryCatch(res_json$usageMetadata$thoughtsTokenCount, error = function(e) NULL)
   if (identical(finish, "MAX_TOKENS")) {
     stop(sprintf(

@@ -117,7 +117,7 @@ test_that("Gemini batch request is a JSON array even for named texts", {
   expect_true(grepl('"requests":[{', as.character(captured), fixed = TRUE))
 })
 
-test_that("Gemini chat retries without a thinking budget after a 400 and caps the budget", {
+test_that("Gemini chat asks for low thinking with room for the reply and retries without it after a 400", {
   calls <- list()
   resp <- function(code, txt) structure(list(url = "https://example.test/chat", status_code = code,
                                              headers = list(`content-type` = "application/json"),
@@ -130,7 +130,8 @@ test_that("Gemini chat retries without a thinking budget after a 400 and caps th
     })
   out <- call_gemini_chat("s", "u", max_tokens = 650, api_key = "k")
   expect_equal(out, "hi")
-  expect_equal(calls[[1]]$generationConfig$thinkingConfig$thinkingBudget, 162L)
+  expect_equal(calls[[1]]$generationConfig$thinkingConfig$thinkingLevel, "low")
+  expect_equal(calls[[1]]$generationConfig$maxOutputTokens, 650L + 1024L)
   expect_null(calls[[2]]$generationConfig$thinkingConfig)
 })
 
