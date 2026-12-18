@@ -8,6 +8,10 @@
     merge_with = character(0),
     label = character(0),
     definition = character(0),
+    own_label = character(0),
+    own_definition = character(0),
+    draft_label = character(0),
+    draft_definition = character(0),
     coder = character(0),
     timestamp = as.POSIXct(character(0)),
     stage = character(0)))

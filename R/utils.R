@@ -593,7 +593,7 @@ calculate_word_frequency <- function(dfm_object,
     geom_point(color = "#337ab7", alpha = 0.6, size = 1.5) +
     geom_line(color = "#337ab7", alpha = 0.6, linewidth = 0.5) +
     facet_wrap(~ term, scales = "free") +
-    ggplot2::scale_y_continuous(labels = scales::number_format(accuracy = 1)) +
+    ggplot2::scale_y_continuous(breaks = function(limits) unique(floor(pretty(limits)))) +
     labs(y = "Word Frequency") +
     theme_minimal(base_size = 11) +
     theme(
@@ -672,6 +672,9 @@ calculate_word_frequency <- function(dfm_object,
             return(NULL)
           }
         )
+        if (!is.null(model) && anyNA(summary(model)$coefficients$count[, 2])) {
+          model <- NULL
+        }
         if (!is.null(model)) {
           model_type <- "Zero-Inflated Negative Binomial"
         }

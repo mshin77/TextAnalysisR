@@ -609,6 +609,15 @@ button.btn.action-button:active {
   opacity: 1 !important;
 }
 
+.shiny-notification code {
+  white-space: nowrap;
+}
+
+.modal-body pre {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
 .shiny-notification-message {
   color: #1E3A8A !important;
   font-size: var(--font-size-msg) !important;
@@ -3088,12 +3097,13 @@ body.splash-on .shinybusy-overlay { display: none !important; }
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  font-size: var(--font-size-sm);
+  font-size: 14px;
   color: #475569;
 }
 
 .qc-round-n {
-  font-size: 18px;
+  font-size: 14px;
+  white-space: nowrap;
   font-weight: 500;
   color: #1e293b;
 }
@@ -3337,8 +3347,10 @@ body.splash-on .shinybusy-overlay { display: none !important; }
 
 .qc-route-item {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
+  max-width: 100%;
 }
 
 .qc-route-key {
@@ -3351,6 +3363,7 @@ body.splash-on .shinybusy-overlay { display: none !important; }
 
 .qc-tag {
   display: inline-block;
+  white-space: nowrap;
   margin-right: 6px;
   padding: 0 8px;
   border: 1px solid;

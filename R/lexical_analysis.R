@@ -1901,7 +1901,7 @@ plot_term_trends_continuous <- function(term_data,
     ggplot2::geom_point(color = "#337ab7", alpha = 0.6, size = 1.5) +
     ggplot2::geom_line(color = "#337ab7", alpha = 0.6, linewidth = 0.5) +
     ggplot2::facet_wrap(~term, scales = "free") +
-    ggplot2::scale_y_continuous(labels = scales::number_format(accuracy = 1)) +
+    ggplot2::scale_y_continuous(breaks = function(limits) unique(floor(pretty(limits)))) +
     ggplot2::labs(y = "Word Frequency", x = continuous_var, title = title) +
     ggplot2::theme_minimal(base_size = 11) +
     ggplot2::theme(

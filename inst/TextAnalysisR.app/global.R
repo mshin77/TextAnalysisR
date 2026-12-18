@@ -888,6 +888,7 @@ Focus on incorporating the most significant keywords while following the guideli
           conditionalPanel(
             condition = "input.topic_modeling_path == 'embedding' && input.conditioned3 == 4",
             tags$h5(HTML("<strong>Configure Embedding-Based Topic Modeling</strong>"), style = "color: #4269BF; margin-bottom: 10px;"),
+            if (is_remote) tags$p("Runs only when installed locally.", class = "qc-tip"),
 
             selectInput(
               "embedding_backend",
@@ -1207,7 +1208,7 @@ Focus on incorporating the most significant keywords while following the guideli
               condition = "output.has_embedding_categories == true",
               tags$hr(style = "margin: 16px 0 12px;"),
               tags$label("Confirm categories", class = "control-label"),
-              tags$p("Tests whether a classifier recovers the categories from the text alone. A category it cannot recover may belong with another.",
+              tags$p("Checks cluster separation, not codes.",
                      style = "font-size: var(--font-size-sm); color: #475569; margin-top: 2px;"),
               selectInput(
                 "confirm_balance",
@@ -1329,7 +1330,7 @@ Focus on incorporating the most significant keywords while following the guideli
                   ),
                   tabPanel(
                     "Quality Comparison",
-                    icon = icon("scale-balanced"),
+                    icon = icon("table"),
                     value = "quality",
                     br(),
                     wellPanel(
@@ -1349,10 +1350,10 @@ Focus on incorporating the most significant keywords while following the guideli
                   ),
                   tabPanel(
                     "Coherence vs Exclusivity",
-                    icon = icon("braille"),
+                    icon = icon("chart-simple"),
                     value = "comparison",
                     br(),
-                    .tab_placeholder("braille", "Run diagnostics to plot coherence against exclusivity for each model"),
+                    .tab_placeholder("chart-simple", "Run diagnostics to plot coherence against exclusivity for each model"),
                     uiOutput("model_comparison_plot_uiOutput")
                   ),
                   tabPanel(
@@ -1446,9 +1447,6 @@ Focus on incorporating the most significant keywords while following the guideli
                 uiOutput("topic_term_plot_uiOutput"),
                 br(),
                 uiOutput("topic_term_table_uiOutput"),
-                br(),
-                h4("Topic Summary"),
-                DT::dataTableOutput("topic_summary_insights"),
                 br(),
                 conditionalPanel(
                   condition = "output.has_generated_labels == true",
@@ -1754,7 +1752,7 @@ lexical_analysis_ui_content <- function() {
             condition = "input.conditioned2 == 1 && input.linguistic_subtabs == 'lemmas'",
             tags$h5(
               HTML("<strong>Linguistic Analysis</strong> <a href='https://spacy.io/usage/linguistic-features#lemmatization' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"),
-              tags$span("OPTIONAL", style = "background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin-left: 8px;"),
+              tags$span("OPTIONAL", style = "display: inline-block; background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin: 4px 0 6px 8px;"),
               style = "color: #4269BF; margin-bottom: 10px;"
             ),
             selectInput(
@@ -4162,12 +4160,28 @@ qualitative_coding_ui_content <- function() {
         tags$div(
           class = "status-main-info",
           tags$i(class = "fas fa-info-circle status-icon status-icon-info"),
-          "Optional. Needs an embedding topic model. Give every group a verdict, then close the round."
+          "Optional. Needs an embedding topic model. Name each group first; AI labels show after."
         ),
+        textAreaInput("qc_reflexivity", "Reflexivity statement", rows = 3, width = "100%",
+                      placeholder = "Your background and expectations"),
+        actionButton("qc_reflexivity_save", "Save statement", class = "btn-default btn-sm"),
+        hr(),
         uiOutput("qc_ruling_status"),
+        textInput("qc_context", "Texts are", placeholder = "e.g., survey responses from teachers"),
+        actionButton("qc_show_ai_labels", "Show AI labels", class = "btn-default btn-block", icon = .ai_mark()),
         actionButton("qc_close_round", "Close round", class = "btn-primary btn-block"),
-        tags$p("Splits re-run inside the group; merges join groups. The rounds end when one keeps every group.",
+        tags$p("Splits re-run inside the group; merges join groups. The rounds end when one keeps every group and adds no new category.",
                class = "qc-tip"),
+        hr(),
+        tags$h5(strong("New category"), style = "color: #4269BF; margin-bottom: 10px;"),
+        actionButton("qc_read_loose", "Read loose units", class = "btn-default btn-block"),
+        textInput("qc_new_label", "Label"),
+        textAreaInput("qc_new_definition", "Definition", rows = 2, width = "100%"),
+        textAreaInput("qc_new_units", "Unit IDs", rows = 2, width = "100%", placeholder = "doc3.2, doc7.1"),
+        textAreaInput("qc_new_memo", "Memo", rows = 2, width = "100%"),
+        actionButton("qc_new_add", "Add category", class = "btn-default btn-block"),
+        uiOutput("qc_new_list"),
+        hr(),
         downloadButton("qc_download_rulings", "Download ruling log", class = "btn-default btn-block")
       ),
       conditionalPanel(
@@ -4311,13 +4325,14 @@ qualitative_coding_ui_content <- function() {
         uiOutput("qc_holdout_summary"),
         numericInput("qc_holdout_n", "Holdout size", value = 50, min = 10, max = 500, step = 5),
         selectInput("qc_holdout_strata", "Spread across", choices = c("None" = "")),
+        selectInput("qc_holdout_clusters", "Keep together", choices = c("None" = "")),
         actionButton("qc_draw_holdout", "Draw holdout", class = "btn-default btn-block"),
         tags$p("Drawn from units not opened yet.",
                class = "qc-tip"),
         hr(),
         tags$h5(strong("AI retest"), style = "color: #4269BF; margin-bottom: 10px;"),
         numericInput("qc_retest_runs", "Runs", value = 2, min = 2, max = 5, step = 1),
-        numericInput("qc_retest_sample", "Documents", value = 10, min = 2, max = 100, step = 1),
+        numericInput("qc_retest_sample", if (is_remote) "Units (max 20)" else "Documents", value = 10, min = 2, max = if (is_remote) 20 else 100, step = 1),
         actionButton("qc_run_retest", "Run Retest", class = "btn-primary btn-block", icon = .ai_mark()),
         hr(),
         tags$h5(strong("Agreement"), style = "color: #4269BF; margin-bottom: 10px;"),

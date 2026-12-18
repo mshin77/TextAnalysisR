@@ -311,7 +311,7 @@ ui <- fluidPage(
           class = "sidebar-panel",
           tags$h5(
             HTML("<strong>AI Configuration</strong>"),
-            tags$span("OPTIONAL", style = "background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin-left: 8px;"),
+            tags$span("OPTIONAL", style = "display: inline-block; background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin: 4px 0 6px 8px;"),
             style = "color: #4269BF; margin-bottom: 10px;"
           ),
           tags$p(class = "text-muted", style = "font-size: 16px;", "API keys entered here apply to all AI features. You can also enter keys per-feature."),
@@ -520,7 +520,7 @@ Supports:
             class = "limits-info-box status-step-purple",
             style = "margin-top: 0;",
             tags$i(class = "fa fa-info-circle limits-icon status-icon status-icon-purple"),
-            tags$strong("Limits:", class = "limits-title"), " Max 100MB file upload, 50MB paste. Optimal: 1K-5K rows",
+            tags$strong("Limits:", class = "limits-title"), if (is_remote) " Max 100MB file upload, 50MB paste. Up to 3,000 documents for similarity and clustering." else " Max 100MB file upload, 50MB paste. Optimal: 1K-5K rows",
             tags$br(),
             tags$strong("Unit of analysis:", class = "limits-title"),
             " One row is one document. Split rows into sentences under Preprocess, Unite Texts."
@@ -571,7 +571,7 @@ Supports:
             condition = "input.conditioned == 2",
             tags$h5(
               HTML("<strong>Segment corpus into tokens</strong> <a href='https://quanteda.io/reference/tokens.html' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"),
-              tags$span("OPTIONAL", style = "background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin-left: 8px;"),
+              tags$span("OPTIONAL", style = "display: inline-block; background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin: 4px 0 6px 8px;"),
               style = "color: #4269BF; margin-bottom: 10px;"
             ),
             tags$div(
@@ -624,7 +624,7 @@ Supports:
             condition = "input.conditioned == 4",
             tags$h5(
               HTML("<strong>Detect multi-words</strong> <a href='https://www.tidytextmining.com/ngrams' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"),
-              tags$span("OPTIONAL", style = "background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin-left: 8px;"),
+              tags$span("OPTIONAL", style = "display: inline-block; background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin: 4px 0 6px 8px;"),
               style = "color: #4269BF; margin-bottom: 10px;"
             ),
             checkboxGroupInput(
@@ -726,7 +726,7 @@ Supports:
             condition = "input.conditioned == 3",
             tags$h5(
               strong("Remove stopwords"),
-              tags$span("OPTIONAL", style = "background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin-left: 8px;"),
+              tags$span("OPTIONAL", style = "display: inline-block; background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin: 4px 0 6px 8px;"),
               style = "color: #4269BF; margin-bottom: 10px;"
             ),
             selectizeInput(

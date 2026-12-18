@@ -49,7 +49,7 @@ local_run_note <- function(feature, n, limit = NULL) {
 
 remote_doc_ok <- function(n, feature) {
   if (is_remote && n > .remote_doc_limit) {
-    showNotification(local_run_note(feature, n, .remote_doc_limit), type = "warning", duration = NULL)
+    showNotification(local_run_note(feature, n, .remote_doc_limit), type = "warning", duration = 15)
     return(FALSE)
   }
   TRUE
@@ -1166,7 +1166,7 @@ server <- shinyServer(function(input, output, session) {
     step2_ran <- !is.null(step2_apply()) || !is.null(preprocessed_skip())
     reset_downstream()
     if (step2_ran) {
-      showNotification("Text columns changed. Run Step 2 again before Steps 3 to 5.", type = "warning", duration = 8)
+      showNotification("Run Step 2 again before Steps 3 to 5.", type = "warning", duration = 8)
     }
   }, ignoreInit = TRUE)
 
@@ -1438,6 +1438,8 @@ server <- shinyServer(function(input, output, session) {
 
   step_2_version <- reactiveVal(0)
   step_3_version <- reactiveVal(0)
+  stopwords_modal_version <- reactiveVal(-1)
+  dictionary_modal_version <- reactiveVal(-1)
   step_4_version <- reactiveVal(0)
   step_3_based_on <- reactiveVal(0)
   step_4_based_on <- reactiveVal(0)
@@ -2107,6 +2109,9 @@ server <- shinyServer(function(input, output, session) {
 
   observeEvent(dfm_dictionary(), {
     req(has_terms(dfm_dictionary()))
+    req(length(isolate(applied_expressions())) > 0)
+    req(!identical(isolate(dictionary_modal_version()), isolate(step_4_version())))
+    dictionary_modal_version(isolate(step_4_version()))
 
     isolate({
       dfm_obj <- dfm_dictionary()
@@ -2757,14 +2762,17 @@ server <- shinyServer(function(input, output, session) {
       cat(paste(combined_output, collapse = "\n"))
     })
 
-    shiny::showModal(
-      shiny::modalDialog(
-        title = "Stopwords Removal Complete",
-        shiny::verbatimTextOutput("modal_dfm_verbose_output_stopwords"),
-        easyClose = TRUE,
-        footer = shiny::modalButton("Close")
+    if (!identical(isolate(stopwords_modal_version()), isolate(step_3_version()))) {
+      stopwords_modal_version(isolate(step_3_version()))
+      shiny::showModal(
+        shiny::modalDialog(
+          title = "Stopwords Removal Complete",
+          shiny::verbatimTextOutput("modal_dfm_verbose_output_stopwords"),
+          easyClose = TRUE,
+          footer = shiny::modalButton("Close")
+        )
       )
-    )
+    }
 
     dfm_obj
   })
@@ -3086,6 +3094,8 @@ server <- shinyServer(function(input, output, session) {
     step_2_version(0)
     step_3_version(0)
     step_4_version(0)
+    stopwords_modal_version(-1)
+    dictionary_modal_version(-1)
     step_3_based_on(0)
     step_4_based_on(0)
     step_5_based_on(0)
@@ -3152,6 +3162,7 @@ server <- shinyServer(function(input, output, session) {
 
   observeEvent(last_clicked(), {
     req(last_clicked() %in% c("lemma", "skip"))
+    req(last_clicked() == "skip" || !is.null(lemma_cache_key()))
     req(dfm_lemma())
 
     dfm_obj <- dfm_lemma()
@@ -8436,10 +8447,17 @@ server <- shinyServer(function(input, output, session) {
               req(input$continuous_var_3)
               req(vm)
 
+              con_var_levels <- unique(dfm_outcome_obj@docvars[[input$continuous_var_3]])
               con_var_term_counts <- dfm_td %>%
                 tibble::as_tibble() %>%
+                filter(term %in% vm) %>%
                 group_by(!!rlang::sym(input$continuous_var_3), term) %>%
-                summarise(word_frequency = sum(count), .groups = "drop")
+                summarise(word_frequency = sum(count), .groups = "drop") %>%
+                tidyr::complete(
+                  !!rlang::sym(input$continuous_var_3) := con_var_levels,
+                  term = vm,
+                  fill = list(word_frequency = 0)
+                )
 
               gg_to_plotly(TextAnalysisR::plot_term_trends_continuous(
                 term_data = con_var_term_counts,
@@ -8545,6 +8563,9 @@ server <- shinyServer(function(input, output, session) {
                     return(NULL)
                   }
                 )
+                if (!is.null(model) && anyNA(summary(model)$coefficients$count[, 2])) {
+                  model <- NULL
+                }
                 if (!is.null(model)) {
                   model_type <- "Zero-Inflated Negative Binomial"
                 }
@@ -10245,7 +10266,7 @@ server <- shinyServer(function(input, output, session) {
 
     # Check for group variable
     if (is.null(input$log_odds_group_var) || input$log_odds_group_var == "") {
-      TextAnalysisR:::show_error_notification("Please select a grouping variable.")
+      showNotification("Select a grouping variable.", type = "warning", duration = 5)
       return(NULL)
     }
 
@@ -10458,7 +10479,7 @@ server <- shinyServer(function(input, output, session) {
   # Run dispersion analysis
   observeEvent(input$run_dispersion, {
     if (length(input$dispersion_terms) == 0) {
-      TextAnalysisR:::show_error_notification("Please select at least one term.")
+      showNotification("Select at least one term.", type = "warning", duration = 5)
       return()
     }
 
@@ -12525,9 +12546,8 @@ server <- shinyServer(function(input, output, session) {
 
     if (processed_docs_null) {
       shiny::showModal(shiny::modalDialog(
-        title = "Document Configuration Required",
-        p("Please run Document Configuration first."),
-        p("Configure documents in the Document Configuration section before proceeding."),
+        title = "Setup Required",
+        p("Click Process in Semantic Analysis > Setup first."),
         easyClose = TRUE,
         footer = shiny::modalButton("Close")
       ))
@@ -12896,9 +12916,8 @@ server <- shinyServer(function(input, output, session) {
 
       if (processed_docs_null) {
         shiny::showModal(shiny::modalDialog(
-          title = "Document Configuration Required",
-          p("Please go to Semantic Analysis > Setup and click 'Process' first."),
-          p("This will prepare your documents for similarity analysis."),
+          title = "Setup Required",
+          p("Click Process in Semantic Analysis > Setup first."),
           easyClose = TRUE,
           footer = shiny::modalButton("Close")
         ))
@@ -13032,7 +13051,7 @@ server <- shinyServer(function(input, output, session) {
     if (is.null(comparison_results$calculation_status[[feature_type]]) ||
         !comparison_results$calculation_status[[feature_type]]) {
       showNotification(
-        paste("⚠ Please calculate", feature_type, "similarity first"),
+        paste("Calculate", feature_type, "similarity first."),
         type = "warning",
         duration = 5
       )
@@ -13041,7 +13060,7 @@ server <- shinyServer(function(input, output, session) {
 
     if (is.null(comparison_results$results[[feature_type]])) {
       showNotification(
-        "✗ No similarity data found. Please calculate similarity first.",
+        "No similarity data found. Calculate similarity first.",
         type = "error",
         duration = 7
       )
@@ -13517,7 +13536,7 @@ server <- shinyServer(function(input, output, session) {
 
     if (length(messages) > 0) {
       showNotification(
-        paste0("⚠ N-gram range changed to ", ngram_label, ". The following data was cleared: ", paste(messages, collapse = ", "), ". Please re-run analyses as needed."),
+        paste0("N-gram range changed to ", ngram_label, ". The following data was cleared: ", paste(messages, collapse = ", "), ". Please re-run analyses as needed."),
         type = "warning",
         duration = 5
       )
@@ -13545,11 +13564,6 @@ server <- shinyServer(function(input, output, session) {
           similarity_visualization_ready(FALSE)
           shinyjs::hide("similarity_status")
           showNotification("Document matrix updated. All similarity caches cleared.", type = "message", duration = 2)
-        }
-      } else if (!is.null(comparison_results$last_dfm_hash) &&
-                 comparison_results$last_dfm_hash == current_dfm_hash) {
-        if (length(comparison_results$results) > 0) {
-          showNotification("Data unchanged. Previous analysis results are still available.", type = "message", duration = 3)
         }
       }
 
@@ -14036,9 +14050,8 @@ server <- shinyServer(function(input, output, session) {
       dimred_results$calculating <- FALSE
       try(removeNotification("loadingDimRed"), silent = TRUE)
       shiny::showModal(shiny::modalDialog(
-        title = "Document Configuration Required",
-        p("Please run Document Configuration first."),
-        p("Configure documents in the Document Configuration section before proceeding."),
+        title = "Setup Required",
+        p("Click Process in Semantic Analysis > Setup first."),
         easyClose = TRUE,
         footer = shiny::modalButton("Close")
       ))
@@ -14051,7 +14064,7 @@ server <- shinyServer(function(input, output, session) {
       dimred_results$calculating <- FALSE
       try(removeNotification("loadingDimRed"), silent = TRUE)
       showNotification(
-        paste("⚠ Please calculate", feature_type, "similarity for this method first"),
+        paste("Calculate", feature_type, "similarity for this method first."),
         type = "warning",
         duration = 5
       )
@@ -14248,7 +14261,7 @@ server <- shinyServer(function(input, output, session) {
     })
 
     if (processed_docs_null) {
-      showNotification("Run Document Configuration first.", type = "error", duration = 7)
+      showNotification("Click Process in Setup first.", type = "warning", duration = 7)
       return()
     }
 
@@ -15088,7 +15101,7 @@ server <- shinyServer(function(input, output, session) {
     # Check if similarity analysis has been run
     if (!isTRUE(similarity_analysis_triggered())) {
       showNotification(
-        "Please calculate document similarity first (click 'Calculate Similarity' button).",
+        "Click Calculate in Similarity first.",
         type = "warning",
         duration = 5
       )
@@ -16266,7 +16279,7 @@ server <- shinyServer(function(input, output, session) {
 
     docs_data <- document_display_data()
     if (is.null(docs_data) || nrow(docs_data) < 2) {
-      return(create_error_plot("Run Document Configuration first", color = "#dc3545"))
+      return(create_error_plot("Click Process in Setup first", color = "#dc3545"))
     }
 
     feature_matrix <- semantic_feature_matrix()
@@ -16382,7 +16395,7 @@ server <- shinyServer(function(input, output, session) {
     docs_data <- document_display_data()
     if (is.null(docs_data) || nrow(docs_data) < 2) {
       return(create_error_plot(
-        "Run Document Configuration first",
+        "Click Process in Setup first",
         color = "#dc3545"
       ))
     }
@@ -19044,7 +19057,6 @@ server <- shinyServer(function(input, output, session) {
     return(stats::setNames(split$unit_text, split$unit_id))
   })
 
-  # step 3 of the loop: do the categories survive a classifier that never saw them?
   confirm_categories_result <- reactiveVal(NULL)
 
   output$has_embedding_categories <- reactive({
@@ -19128,7 +19140,7 @@ server <- shinyServer(function(input, output, session) {
   observeEvent(input$embedding_stability, {
     texts <- residue_texts() %||% analysis_texts()
     if (is_remote) {
-      showNotification(local_run_note("Embedding stability", length(texts)), type = "warning", duration = NULL)
+      showNotification(local_run_note("Embedding stability", length(texts)), type = "warning", duration = 15)
       return()
     }
     emb <- if (identical(embeddings_cache$texts_hash, digest::digest(texts, algo = "md5"))) embeddings_cache$embeddings
@@ -19178,7 +19190,7 @@ server <- shinyServer(function(input, output, session) {
       showNotification(
         if (is.null(n_docs)) HTML(paste("Embedding-based topic modeling is not available on the hosted app. Run it locally.", .local_install_note))
         else local_run_note("Embedding-based topic modeling", n_docs),
-        type = "warning", duration = NULL
+        type = "warning", duration = 15
       )
       return()
     }
@@ -19963,69 +19975,6 @@ server <- shinyServer(function(input, output, session) {
     shiny::updateTextAreaInput(session, "content_system_prompt", value = system_prompt)
     shiny::updateTextAreaInput(session, "content_user_prompt", value = user_prompt)
   }, ignoreInit = FALSE)
-
-  output$topic_summary_insights <- DT::renderDataTable({
-    req(topic_model_result())
-    req("theta" %in% names(topic_model_result()))
-
-    topic_props <- colMeans(topic_model_result()$theta)
-    n_topics <- length(topic_props)
-
-    labels <- if (!is.null(generated_labels())) {
-      gen_labels <- generated_labels()
-      label_vec <- character(n_topics)
-      for (i in 1:n_topics) {
-        idx <- which(gen_labels$topic == i)
-        if (length(idx) > 0) {
-          label_vec[i] <- gen_labels$topic_label[idx[1]]
-        } else {
-          label_vec[i] <- paste("Topic", i)
-        }
-      }
-      label_vec
-    } else {
-      paste("Topic", 1:n_topics)
-    }
-
-    if (!is.null(input$stm_label_topics) && input$stm_label_topics != "") {
-      manual_labels <- trimws(strsplit(input$stm_label_topics, ",")[[1]])
-      for (i in seq_len(min(length(manual_labels), n_topics))) {
-        if (manual_labels[i] != "") {
-          labels[i] <- manual_labels[i]
-        }
-      }
-    }
-
-    label_result <- stm::labelTopics(topic_model_result(), n = 5)
-    top_terms <- apply(label_result$frex, 1, paste, collapse = ", ")
-
-    summary_df <- data.frame(
-      Topic = 1:n_topics,
-      Label = labels,
-      `Top Terms` = top_terms,
-      Proportion = round(topic_props * 100, 2),
-      stringsAsFactors = FALSE
-    )
-
-    dt_table(
-      summary_df,
-      rownames = FALSE,
-      options = list(
-        pageLength = 20,
-        scrollX = TRUE,
-        dom = "Bfrtip",
-        buttons = c("copy", "csv", "excel")
-      ),
-      caption = "Topic summary with labels and proportions"
-    ) %>%
-      DT::formatStyle(
-        "Proportion",
-        background = DT::styleColorBar(summary_df$Proportion, "lightblue"),
-        backgroundSize = "100% 90%",
-        backgroundRepeat = "no-repeat",
-        backgroundPosition = "center"
-      )
-  })
 
   output$generated_labels_table <- DT::renderDataTable({
     req(generated_labels())
@@ -21242,6 +21191,7 @@ server <- shinyServer(function(input, output, session) {
             prior = NULL
           )
         } else {
+          showNotification("Choose covariates in Word-Topic and fit the model first.", type = "warning", duration = 7)
           stmm <- NULL
         }
       },
@@ -21887,6 +21837,7 @@ server <- shinyServer(function(input, output, session) {
     s$status[info$row] <- if (nzchar(new_code)) "edited" else "rejected"
     s$confidence[info$row] <- NA_real_
     qc_suggestions(s)
+    qc_log_read(s$unit_id[info$row], "review")
   })
 
   qc_set_status <- function(new_status) {
@@ -21898,6 +21849,7 @@ server <- shinyServer(function(input, output, session) {
     s <- qc_suggestions()
     s$status[rows] <- new_status
     qc_suggestions(s)
+    qc_log_read(unique(s$unit_id[rows]), "review")
   }
 
   observeEvent(input$qc_accept_selected, qc_set_status("accepted"))
@@ -21907,8 +21859,11 @@ server <- shinyServer(function(input, output, session) {
   observeEvent(input$qc_accept_pending, {
     s <- qc_suggestions()
     req(s)
-    s$status[s$status == "pending" & !is.na(s$code)] <- "accepted"
+    accepted <- s$status == "pending" & !is.na(s$code)
+    s$status[accepted] <- "accepted"
     qc_suggestions(s)
+    qc_log_read(unique(s$unit_id[accepted]), "review")
+    showNotification(sprintf("Accepted %d codes.", sum(accepted)), type = "message", duration = 4)
   })
 
   qc_accepted <- reactive({
@@ -22035,12 +21990,19 @@ server <- shinyServer(function(input, output, session) {
     request <- qc_build_request("Qualitative Coding Retest")
     if (is.null(request)) return()
     TextAnalysisR:::show_loading_notification("Running AI retest...", id = "qcRetestLoading")
+    retest_unit <- input$analysis_unit %||% "paragraph"
+    retest_texts <- request$texts
+    if (is_remote) {
+      units_tbl <- TextAnalysisR::split_texts(request$texts, retest_unit)
+      retest_texts <- stats::setNames(units_tbl$unit_text, units_tbl$unit_id)
+      retest_unit <- "document"
+    }
     res <- tryCatch(
       TextAnalysisR::code_retest(
-        texts = request$texts, codebook = request$codebook,
-        n_runs = input$qc_retest_runs %||% 2,
-        sample_n = if (is_remote) min(input$qc_retest_sample %||% 10, 20) else input$qc_retest_sample %||% 10,
-        unit = input$analysis_unit %||% "paragraph",
+        texts = retest_texts, codebook = request$codebook,
+        n_runs = min(max(input$qc_retest_runs, 2, na.rm = TRUE), 5),
+        sample_n = min(max(input$qc_retest_sample, 2, na.rm = TRUE), if (is_remote) 20 else 100),
+        unit = retest_unit,
         max_codes = input$qc_max_codes %||% 3,
         provider = request$provider, model = request$model,
         api_key = request$api_key, delay = 0.5, verbose = FALSE),

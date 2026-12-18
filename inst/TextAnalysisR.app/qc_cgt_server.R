@@ -16,13 +16,19 @@ qc_saved_this_session <- reactiveVal(FALSE)
 qc_pending_file <- reactiveVal(NULL)
 
 qc_rulings_rv <- reactiveVal(isolate(qc_project())$rulings)
+qc_new_units_rv <- reactiveVal(isolate(qc_project())$new_units)
 qc_holdout_rv <- reactiveVal(isolate(qc_project())$holdout)
 qc_detection_rv <- reactiveVal(NULL)
 qc_colors_rv <- reactiveVal(character(0))
+qc_ai_drafts <- reactiveVal(NULL)
+qc_opened <- reactiveVal(0L)
+qc_new_groups <- reactiveVal(tibble::tibble(label = character(0), definition = character(0),
+                                            unit_id = character(0), memo = character(0)))
 
 qc_set_project <- function(p) {
   qc_project(p)
   qc_rulings_rv(p$rulings)
+  qc_new_units_rv(p$new_units)
   qc_holdout_rv(p$holdout)
   qc_detection_rv(p$detection)
   cb <- p$codebook[!is.na(p$codebook$code) & nzchar(p$codebook$code), , drop = FALSE]
@@ -80,6 +86,7 @@ observeEvent(qc_coder_typed(), {
     p$assignments$coder[p$assignments$coder == old] <- new
     p$rulings$coder[p$rulings$coder == old] <- new
     p$units_read$coder[p$units_read$coder == old] <- new
+    p$positionality$coder[p$positionality$coder == old] <- new
     p
   })
   qc_saved_this_session(FALSE)
@@ -119,11 +126,12 @@ qc_project_debounced <- debounce(reactive(qc_project()), 1500)
 
 qc_device_payload <- function(p) {
   keep <- function(d) as.list(as.data.frame(d, stringsAsFactors = FALSE))
-  list(coder = p$coder, saved = format(Sys.time(), "%Y-%m-%dT%H:%M:%S", tz = "UTC"),
+  list(coder = p$coder, context = p$context, saved = format(Sys.time(), "%Y-%m-%dT%H:%M:%S", tz = "UTC"),
        codebook = keep(p$codebook[, setdiff(names(p$codebook), "example")]),
        assignments = keep(p$assignments[, setdiff(names(p$assignments), "rationale")]),
        memos = keep(p$memos[, setdiff(names(p$memos), "text")]),
-       rulings = keep(p$rulings),
+       rulings = keep(p$rulings[, setdiff(names(p$rulings), c("own_definition", "draft_definition"))]),
+       new_units = keep(p$new_units %||% list()),
        units_read = keep(p$units_read), holdout = keep(p$holdout),
        detection = p$detection)
 }
@@ -168,6 +176,12 @@ qc_load_project <- function(p) {
   qc_set_project(p)
   qc_coder(p$coder)
   updateTextInput(session, "qc_coder_name", value = p$coder)
+  statement <- p$positionality$statement[p$positionality$coder == p$coder]
+  updateTextAreaInput(session, "qc_reflexivity", value = if (length(statement)) statement[length(statement)] else "")
+  updateTextInput(session, "qc_context", value = dplyr::coalesce(p$context, ""))
+  qc_ai_drafts(NULL)
+  qc_new_groups(qc_new_groups()[0, ])
+  qc_opened(isolate(qc_opened()) + 1L)
   if (nrow(p$codebook) > 0) qc_codebook(p$codebook)
 }
 
@@ -219,7 +233,7 @@ qc_coerce_like <- function(col, template) {
 }
 
 qc_from_device <- function(copy) {
-  p <- TextAnalysisR::new_coding_project(copy$coder %||% "coder1")
+  p <- TextAnalysisR::new_coding_project(copy$coder %||% "coder1", context = copy$context %||% NA_character_)
   to_tbl <- function(x, template) {
     if (is.null(x) || length(x) == 0) return(template)
     n <- max(lengths(x))
@@ -234,6 +248,8 @@ qc_from_device <- function(copy) {
   }
   tbls <- c("codebook", "assignments", "memos", "rulings", "units_read", "holdout")
   p[tbls] <- Map(to_tbl, copy[tbls], p[tbls])
+  new_units_template <- tibble::tibble(round = integer(0), group = character(0), unit_id = character(0))
+  p$new_units <- to_tbl(copy$new_units, new_units_template)
   if (!is.null(copy$detection$unit_ids)) {
     p$detection <- list(unit_ids = as.character(unlist(copy$detection$unit_ids)),
                         groups = as.character(unlist(copy$detection$groups)))
@@ -325,14 +341,14 @@ qc_replay <- reactive({
   if (is.null(u) || is.null(d$groups)) return(list(groups = NULL, error = NULL))
   if (d$mismatch) return(list(groups = d$groups, error = "mismatch"))
   r <- qc_rulings_rv()
+  named <- stats::setNames(d$groups, u$ids)
   tryCatch(
-    list(groups = Reduce(function(g, k) suppressWarnings(TextAnalysisR::apply_ruling(g, r[r$round == k, ], u$emb)),
-                         sort(unique(r$round)), d$groups),
+    list(groups = unname(suppressWarnings(TextAnalysisR::replay_rulings(named, r, u$emb, qc_new_units_rv()))),
          error = NULL),
     error = function(e) list(groups = d$groups, error = conditionMessage(e)))
 })
 
-qc_groups <- reactive(qc_replay()$groups)
+qc_groups <- reactive(dplyr::coalesce(qc_replay()$groups, "0"))
 
 qc_round <- reactive({
   r <- qc_rulings_rv()
@@ -398,16 +414,19 @@ output$has_qc_groups <- reactive(!is.null(qc_units()))
 outputOptions(output, "has_qc_groups", suspendWhenHidden = FALSE)
 
 qc_group_key <- function(g) paste0("g", g)
-qc_rid <- function(prefix, round, g) paste0(prefix, round, "_", gsub("[^A-Za-z0-9]", "_", g))
+qc_rid <- function(prefix, round, g) paste0(prefix, isolate(qc_opened()), "_", round, "_", gsub("[^A-Za-z0-9]", "_", g))
 
-qc_draft_label <- function(g) {
-  labels <- tryCatch(isolate(generated_labels()), error = function(e) NULL)
-  base <- sub("[a-z]+$", "", g)
-  if (!is.null(labels) && "topic" %in% names(labels)) {
-    hit <- labels$topic_label[as.character(labels$topic) == base]
-    if (length(hit) && !is.na(hit[1]) && nzchar(hit[1])) return(as.character(hit[1]))
-  }
-  qc_group_key(g)
+qc_known <- reactive({
+  r <- qc_rulings_rv()
+  r <- r[!is.na(r$label) & nzchar(r$label), , drop = FALSE]
+  r <- r[order(r$round, decreasing = TRUE), , drop = FALSE]
+  r[!duplicated(r$group), c("group", "label", "definition"), drop = FALSE]
+})
+
+qc_known_label <- function(g, column) {
+  k <- isolate(qc_known())
+  hit <- k[[column]][k$group == g]
+  if (length(hit)) hit[1] else ""
 }
 
 qc_evidence <- reactive({
@@ -415,8 +434,7 @@ qc_evidence <- reactive({
   g <- qc_groups()
   req(u, g)
   if (length(unique(setdiff(g, "0"))) < 2) return(NULL)
-  TextAnalysisR::group_evidence(u$emb, g, unit_ids = u$ids, hide = qc_holdout_rv()$unit_id,
-                                seed = 2025L + qc_round())
+  TextAnalysisR::group_evidence(u$emb, g, unit_ids = u$ids, hide = qc_holdout_rv()$unit_id)
 })
 
 qc_log_read <- function(ids, step) {
@@ -429,14 +447,16 @@ qc_log_read <- function(ids, step) {
   })
 }
 
-observeEvent(list(qc_evidence(), input$qual_coding_tabs), {
+observeEvent(list(qc_evidence(), input$qual_coding_tabs, input$main_navbar), {
   ev <- qc_evidence()
-  if (is.null(ev) || !identical(input$qual_coding_tabs, "qc_ruling") || qc_settled()) return()
+  shown <- identical(input$main_navbar, "Qualitative Coding") && identical(input$qual_coding_tabs, "qc_ruling")
+  if (is.null(ev) || !shown || qc_settled()) return()
   if (!is.null(qc_replay()$error)) return()
   qc_log_read(unique(unlist(c(ev$random_units, ev$boundary_unit, ev$neighbor_units))), "ruling")
 }, ignoreNULL = FALSE)
 
 output$qc_ruling_status <- renderUI({
+  qc_opened()
   ev <- qc_evidence()
   if (is.null(ev)) return(NULL)
   round <- qc_round()
@@ -450,6 +470,7 @@ output$qc_ruling_status <- renderUI({
 })
 
 output$qc_ruling_cards <- renderUI({
+  qc_opened()
   replay <- qc_replay()
   if (!is.null(replay$error)) {
     return(div(class = "qc-empty", role = "alert",
@@ -466,10 +487,21 @@ output$qc_ruling_cards <- renderUI({
                " Refinement settled: the last round kept every group. The codebook holds the final labels."))
   }
   round <- qc_round()
+  drafts <- qc_ai_drafts()
+  if (!identical(drafts$round[1], round)) drafts <- NULL
   quote_list <- function(ids) tags$ul(class = "qc-units", lapply(ids, function(i) tags$li(u$texts[[i]])))
   lapply(seq_len(nrow(ev)), function(j) {
     g <- ev$group[j]
     others <- setdiff(ev$group, g)
+    hit <- if (is.null(drafts)) NULL else drafts[drafts$group == g, , drop = FALSE]
+    typed_label <- isolate(input[[qc_rid("qc_l_", round, g)]])
+    typed_definition <- isolate(input[[qc_rid("qc_d_", round, g)]])
+    typed_memo <- isolate(input[[qc_rid("qc_memo_", round, g)]])
+    typed_verdict <- isolate(input[[qc_rid("qc_v_", round, g)]])
+    typed_merge <- isolate(input[[qc_rid("qc_m_", round, g)]])
+    start_label <- typed_label %||% if (NROW(hit)) hit$own_label[1] else qc_known_label(g, "label")
+    start_definition <- typed_definition %||% if (NROW(hit)) hit$own_definition[1] else qc_known_label(g, "definition")
+    start_memo <- typed_memo %||% if (NROW(hit)) hit$own_memo[1] else ""
     hint <- if (ev$separation[j] > ev$coherence[j]) {
       tags$p(class = "qc-hint", sprintf("Separation (%.2f) exceeds coherence (%.2f): check the closest units for a merge.",
                                         ev$separation[j], ev$coherence[j]))
@@ -489,15 +521,22 @@ output$qc_ruling_cards <- renderUI({
                 tags$button(type = "button", class = "btn btn-link qc-more", `data-group` = g,
                             "Read further into this group")),
             div(class = "qc-decision",
+                textInput(qc_rid("qc_l_", round, g), "Your label (name the act)", value = start_label),
+                textAreaInput(qc_rid("qc_d_", round, g), "Your definition", rows = 3,
+                              value = start_definition, placeholder = "A unit must state..."),
+                textAreaInput(qc_rid("qc_memo_", round, g), "Memo", rows = 2, value = start_memo,
+                              placeholder = "Why this label, and what does not fit"),
+                if (NROW(hit) && hit$source[1] != "known") {
+                  tags$p(class = "qc-tip", tags$strong("AI: "), hit$label[1],
+                         if (nzchar(hit$definition[1])) paste(" ·", hit$definition[1]))
+                },
                 radioButtons(qc_rid("qc_v_", round, g), "Verdict",
-                             choices = c("Keep" = "keep", "Split" = "split", "Merge" = "merge"),
-                             selected = character(0), inline = TRUE),
+                             choices = c("Keep" = "keep", "Split" = "split", "Merge" = "merge", "Drop" = "drop"),
+                             selected = typed_verdict %||% character(0), inline = TRUE),
                 conditionalPanel(sprintf("input['%s'] == 'merge'", qc_rid("qc_v_", round, g)),
                                  selectInput(qc_rid("qc_m_", round, g), "Merge into",
-                                             choices = stats::setNames(others, qc_group_key(others)))),
-                textInput(qc_rid("qc_l_", round, g), "Final label (name the act)", value = qc_draft_label(g)),
-                textAreaInput(qc_rid("qc_d_", round, g), "Final definition", rows = 3,
-                              placeholder = "A unit must state..."))))
+                                             choices = stats::setNames(others, qc_group_key(others)),
+                                             selected = typed_merge)))))
   })
 })
 
@@ -516,6 +555,155 @@ observeEvent(input$qc_more, {
     footer = modalButton("Close")))
 })
 
+qc_round_inputs <- function(ev, round) {
+  tibble::tibble(
+    group = ev$group,
+    label = trimws(vapply(qc_rid("qc_l_", round, ev$group), function(id) input[[id]] %||% "", character(1))),
+    definition = trimws(vapply(qc_rid("qc_d_", round, ev$group), function(id) input[[id]] %||% "", character(1))),
+    memo = trimws(vapply(qc_rid("qc_memo_", round, ev$group), function(id) input[[id]] %||% "", character(1))),
+    verdict = vapply(qc_rid("qc_v_", round, ev$group), function(id) input[[id]] %||% "", character(1)),
+    merge_with = vapply(qc_rid("qc_m_", round, ev$group), function(id) input[[id]] %||% NA_character_, character(1)))
+}
+
+observeEvent(input$qc_reflexivity_save, {
+  statement <- trimws(input$qc_reflexivity %||% "")
+  if (!nzchar(statement)) {
+    showNotification("Write your statement first.", type = "warning", duration = 6)
+    return()
+  }
+  coder <- qc_coder()
+  qc_edit_project(function(p) {
+    p$positionality <- dplyr::bind_rows(p$positionality[p$positionality$coder != coder, ],
+                                        tibble::tibble(coder = coder, statement = statement, timestamp = Sys.time()))
+    p
+  })
+  showNotification("Statement saved.", type = "message", duration = 4)
+})
+
+observeEvent(input$qc_show_ai_labels, {
+  if (qc_settled() || !is.null(qc_replay()$error)) return()
+  ev <- qc_evidence()
+  u <- qc_units()
+  if (is.null(ev)) return()
+  round <- qc_round()
+  own <- qc_round_inputs(ev, round)
+  needs_memo <- !own$group %in% qc_known()$group
+  p <- qc_project()
+  if (!any(p$positionality$coder == qc_coder() & nzchar(p$positionality$statement))) {
+    showNotification("Save your reflexivity statement first.", type = "warning", duration = 7)
+    return()
+  }
+  if (any(!nzchar(own$label))) {
+    showNotification("Name every group first.", type = "warning", duration = 7)
+    return()
+  }
+  if (any(needs_memo & !nzchar(own$memo))) {
+    showNotification("Write a memo for each new group first.", type = "warning", duration = 7)
+    return()
+  }
+  context <- trimws(input$qc_context %||% "")
+  context <- if (nzchar(context)) context else NA_character_
+  qc_edit_project(function(p) {
+    p$context <- context
+    p
+  })
+  asks_ai <- any(needs_memo)
+  provider <- input$qc_provider %||% "openai"
+  model <- switch(provider, openai = input$qc_openai_model, gemini = input$qc_gemini_model, NULL)
+  api_key <- NULL
+  if (asks_ai) {
+    if (!gate_rate_limit("Group Labels")) return()
+    api_key <- get_api_key(provider, input[[paste0("qc_", provider, "_api_key")]])
+    if (!check_api_key(api_key, provider, "Group Labels")) return()
+    spend_ai_call("Group Labels", provider, model)
+  }
+  TextAnalysisR:::show_loading_notification("Drafting AI labels...", id = "qcGroupLabels")
+  drafts <- tryCatch(
+    TextAnalysisR::suggest_group_labels(ev, stats::setNames(qc_groups(), u$ids), u$texts,
+                                        hide = qc_holdout_rv()$unit_id, known = qc_known(),
+                                        context = if (is.na(context)) NULL else context,
+                                        provider = provider, model = model, api_key = api_key),
+    error = function(e) {
+      showNotification(paste("AI labels error:", conditionMessage(e)), type = "error", duration = 10)
+      NULL
+    })
+  TextAnalysisR:::remove_notification_by_id("qcGroupLabels")
+  if (is.null(drafts)) return()
+  drafts$label <- dplyr::if_else(is.na(drafts$label) | !nzchar(drafts$label), "(no AI suggestion)", drafts$label)
+  drafts$definition <- dplyr::coalesce(drafts$definition, "")
+  drafts$round <- round
+  earlier <- qc_ai_drafts()
+  if (!identical(earlier$round[1], round)) earlier <- NULL
+  first <- dplyr::bind_rows(earlier[, c("group", "own_label", "own_definition", "own_memo")],
+                            tibble::tibble(group = own$group, own_label = own$label,
+                                           own_definition = own$definition, own_memo = own$memo))
+  first <- first[!duplicated(first$group), , drop = FALSE]
+  drafts$own_label <- first$own_label[match(drafts$group, first$group)]
+  drafts$own_definition <- first$own_definition[match(drafts$group, first$group)]
+  drafts$own_memo <- first$own_memo[match(drafts$group, first$group)]
+  qc_ai_drafts(drafts)
+})
+
+observeEvent(qc_units(), {
+  qc_ai_drafts(NULL)
+  qc_new_groups(qc_new_groups()[0, ])
+  qc_opened(isolate(qc_opened()) + 1L)
+}, ignoreInit = TRUE)
+
+observeEvent(input$qc_read_loose, {
+  u <- qc_units()
+  req(u)
+  hidden <- qc_holdout_rv()$unit_id
+  loose <- u$ids[qc_groups() == "0" & !u$ids %in% hidden]
+  qc_log_read(loose, "residue")
+  showModal(modalDialog(
+    title = sprintf("Loose units: %d", length(loose)),
+    size = "l", easyClose = TRUE,
+    tags$ol(class = "qc-units", lapply(loose, function(i) tags$li(tags$code(i), " ", u$texts[[i]]))),
+    footer = modalButton("Close")))
+})
+
+observeEvent(input$qc_new_add, {
+  if (qc_settled()) {
+    showNotification("Refinement has settled; there is no open round.", type = "message", duration = 6)
+    return()
+  }
+  ids <- unique(trimws(unlist(strsplit(input$qc_new_units %||% "", "[,;[:space:]]+"))))
+  ids <- ids[nzchar(ids)]
+  label <- trimws(input$qc_new_label %||% "")
+  definition <- trimws(input$qc_new_definition %||% "")
+  if (!nzchar(label) || !nzchar(definition) || length(ids) == 0) {
+    showNotification("Enter a label, a definition, and unit IDs.", type = "warning", duration = 7)
+    return()
+  }
+  u <- qc_units()
+  loose <- setdiff(u$ids[qc_groups() == "0"], qc_holdout_rv()$unit_id)
+  if (!all(ids %in% loose)) {
+    showNotification(paste("Not loose units:", paste(setdiff(ids, loose), collapse = ", ")), type = "warning", duration = 8)
+    return()
+  }
+  pending <- qc_new_groups()
+  if (label %in% pending$label || any(ids %in% pending$unit_id)) {
+    showNotification("This label or a unit is already in a new category this round.", type = "warning", duration = 8)
+    return()
+  }
+  added <- tibble::tibble(label = label, definition = definition, unit_id = ids,
+                          memo = trimws(input$qc_new_memo %||% ""))
+  qc_new_groups(dplyr::bind_rows(qc_new_groups(), added))
+  updateTextInput(session, "qc_new_label", value = "")
+  updateTextAreaInput(session, "qc_new_definition", value = "")
+  updateTextAreaInput(session, "qc_new_units", value = "")
+  updateTextAreaInput(session, "qc_new_memo", value = "")
+  showNotification(sprintf("New category added with %d units.", length(ids)), type = "message", duration = 5)
+})
+
+output$qc_new_list <- renderUI({
+  added <- qc_new_groups()
+  if (nrow(added) == 0) return(NULL)
+  counts <- table(factor(added$label, levels = unique(added$label)))
+  tags$p(class = "qc-tip", "This round: ", paste(sprintf("%s (%d)", names(counts), counts), collapse = ", "))
+})
+
 observeEvent(input$qc_close_round, {
   if (qc_settled()) {
     showNotification("Refinement has settled; there is no open round.", type = "message", duration = 6)
@@ -525,41 +713,65 @@ observeEvent(input$qc_close_round, {
   ev <- qc_evidence()
   if (is.null(ev)) return()
   round <- qc_round()
-  value <- function(prefix, g, default) input[[qc_rid(prefix, round, g)]] %||% default
-  verdicts <- vapply(ev$group, function(g) value("qc_v_", g, ""), character(1))
-  if (any(!nzchar(verdicts))) {
-    showNotification(sprintf("%d group(s) still need a verdict.", sum(!nzchar(verdicts))), type = "warning", duration = 7)
+  drafts <- qc_ai_drafts()
+  if (!identical(drafts$round[1], round) || !setequal(drafts$group, ev$group)) {
+    showNotification("Click Show AI labels first.", type = "warning", duration = 7)
     return()
   }
-  labels <- vapply(ev$group, function(g) trimws(value("qc_l_", g, "")), character(1))
-  settling <- all(verdicts == "keep")
-  if (settling && (any(!nzchar(labels)) || anyDuplicated(labels))) {
-    showNotification("Every kept group needs its own, non-empty label before the rounds can settle.",
-                     type = "warning", duration = 8)
-    return()
-  }
-  merge_to <- vapply(ev$group, function(g) value("qc_m_", g, NA_character_), character(1))
+  final <- qc_round_inputs(ev, round)
   rows <- tibble::tibble(
-    round = round, group = ev$group, n = as.integer(ev$n), verdict = verdicts,
-    merge_with = ifelse(verdicts == "merge", merge_to, NA_character_),
-    label = labels,
-    definition = vapply(ev$group, function(g) trimws(value("qc_d_", g, "")), character(1)),
+    round = round, group = final$group, n = as.integer(ev$n), verdict = tolower(final$verdict),
+    merge_with = ifelse(final$verdict == "merge", final$merge_with, NA_character_),
+    label = final$label, definition = final$definition,
+    own_label = drafts$own_label[match(final$group, drafts$group)],
+    own_definition = drafts$own_definition[match(final$group, drafts$group)],
+    draft_label = drafts$label[match(final$group, drafts$group)],
+    draft_definition = drafts$definition[match(final$group, drafts$group)],
     coder = qc_coder(), timestamp = Sys.time(), stage = "refine")
   u <- qc_units()
+  current <- stats::setNames(qc_groups(), u$ids)
+  current[current == "0"] <- NA_character_
+  added <- qc_new_groups()
+  added_labels <- unique(added$label)
+  added$group <- sprintf("n%d_%d", round, match(added$label, added_labels))
+  problems <- TextAnalysisR::check_ruling(rows, current, new = added, hide = qc_holdout_rv()$unit_id)
+  if (length(problems)) {
+    showNotification(problems[1], type = "warning", duration = 8)
+    return()
+  }
   notes <- character(0)
-  withCallingHandlers(
+  trial <- withCallingHandlers(
     TextAnalysisR::apply_ruling(qc_groups(), rows, u$emb),
     warning = function(w) {
       notes <<- c(notes, conditionMessage(w))
       invokeRestart("muffleWarning")
     })
+  remaining <- length(setdiff(unique(stats::na.omit(trial)), "0")) + length(added_labels)
+  if (remaining < 2) {
+    showNotification("Keep at least two groups, or add a new category.", type = "warning", duration = 8)
+    return()
+  }
+  first_added <- added[!duplicated(added$group), , drop = FALSE]
+  added_rows <- tibble::tibble(
+    round = round, group = first_added$group, n = as.integer(table(added$group)[first_added$group]),
+    verdict = "new", label = first_added$label, definition = first_added$definition,
+    coder = qc_coder(), timestamp = Sys.time(), stage = "refine")
+  memos <- dplyr::bind_rows(tibble::tibble(group = final$group, memo = final$memo),
+                            tibble::tibble(group = first_added$group, memo = first_added$memo))
+  memos <- memos[nzchar(memos$memo), , drop = FALSE]
   qc_edit_project(function(p) {
     if (is.null(p$detection)) p$detection <- list(unit_ids = u$ids, groups = u$groups0)
-    p$rulings <- dplyr::bind_rows(p$rulings, rows)
+    p$rulings <- dplyr::bind_rows(p$rulings, rows, added_rows)
+    p$new_units <- dplyr::bind_rows(p$new_units, tibble::tibble(round = round, group = added$group, unit_id = added$unit_id))
+    for (i in seq_len(nrow(memos))) {
+      p$memos <- TextAnalysisR::add_memo(p$memos, "category", memos$group[i], memos$memo[i], round = round, stage = "refine")
+    }
     p
   })
+  qc_new_groups(qc_new_groups()[0, ])
+  qc_ai_drafts(NULL)
   if (length(notes)) showNotification(paste(notes, collapse = " "), type = "warning", duration = 10)
-  if (settling) {
+  if (all(rows$verdict == "keep") && nrow(added) == 0) {
     found <- tibble::tibble(code = rows$label, definition = rows$definition,
                             example = vapply(ev$random_units, function(ids) if (length(ids)) u$texts[[ids[1]]] else NA_character_,
                                              character(1)),
@@ -602,6 +814,7 @@ qc_ann_units <- reactive({
 })
 
 observe({
+  input$qual_coding_tabs
   u <- qc_units()
   groups <- if (is.null(u)) character(0) else sort(unique(setdiff(qc_groups(), "0")))
   n_loose <- if (is.null(u)) length(tryCatch(analysis_texts(), error = function(e) NULL)) else sum(qc_groups() == "0")
@@ -626,9 +839,15 @@ qc_ann_current <- reactive({
   list(i = i, n = length(a$ids), id = id, text = a$texts[[id]])
 })
 
+observeEvent(list(qc_ann_current()$id, input$qual_coding_tabs, input$main_navbar), {
+  cur <- qc_ann_current()
+  req(cur)
+  shown <- identical(input$main_navbar, "Qualitative Coding") && identical(input$qual_coding_tabs, "qc_annotate")
+  if (shown) qc_log_read(cur$id, if (identical(isolate(input$qc_ann_source), "holdout")) "holdout" else "annotate")
+})
+
 observeEvent(qc_ann_current()$id, {
   cur <- qc_ann_current()
-  qc_log_read(cur$id, if (identical(isolate(input$qc_ann_source), "holdout")) "holdout" else "annotate")
   m <- isolate(qc_project())$memos
   memo <- m$text[m$target_type == "unit" & m$target_id == cur$id]
   updateTextAreaInput(session, "qc_ann_memo", value = if (length(memo)) memo[length(memo)] else "")
@@ -852,7 +1071,10 @@ qc_memo_list <- function(memos) {
 }
 
 observe({
-  updateSelectInput(session, "qc_cat_memo_code", choices = qc_codebook()$code)
+  input$qual_coding_tabs
+  codes <- qc_codebook()$code
+  current <- isolate(input$qc_cat_memo_code)
+  updateSelectInput(session, "qc_cat_memo_code", choices = codes, selected = intersect(c(current, codes), codes)[1])
 })
 
 output$qc_cat_memo_list <- renderUI({
@@ -906,8 +1128,13 @@ output$qc_holdout_summary <- renderUI({
 })
 
 observe({
+  input$qual_coding_tabs
   cats <- tryCatch(colnames_cat_doc(), error = function(e) character(0))
-  updateSelectInput(session, "qc_holdout_strata", choices = c("None" = "", cats))
+  updateSelectInput(session, "qc_holdout_strata", choices = c("None" = "", cats),
+                    selected = isolate(input$qc_holdout_strata))
+  all_columns <- tryCatch(setdiff(names(united_tbl()), "united_texts"), error = function(e) character(0))
+  updateSelectInput(session, "qc_holdout_clusters", choices = c("None" = "", all_columns),
+                    selected = isolate(input$qc_holdout_clusters))
 })
 
 observeEvent(input$qc_draw_holdout, {
@@ -923,8 +1150,15 @@ observeEvent(input$qc_draw_holdout, {
     showNotification("A holdout is already drawn; drawing again would expose its units.", type = "warning", duration = 8)
     return()
   }
-  strata <- NULL
-  if (nzchar(input$qc_holdout_strata %||% "")) {
+  strata_var <- input$qc_holdout_strata %||% ""
+  cluster_var <- input$qc_holdout_clusters %||% ""
+  if (nzchar(strata_var) && nzchar(cluster_var)) {
+    showNotification("Use Spread across or Keep together, not both.", type = "warning", duration = 7)
+    return()
+  }
+  by_var <- if (nzchar(cluster_var)) cluster_var else strata_var
+  by_values <- NULL
+  if (nzchar(by_var)) {
     tbl <- united_tbl()
     rows <- seq_len(nrow(tbl))
     named <- "doc_id" %in% names(tbl)
@@ -932,19 +1166,27 @@ observeEvent(input$qc_draw_holdout, {
     positions <- c(rows, if (named) rows)
     doc_index <- positions[match(qc_doc_id(ids), keys)]
     if (anyNA(doc_index)) {
-      showNotification("These units cannot be traced to their source rows, so the holdout is drawn without spreading.",
+      showNotification("These units cannot be traced to their source rows, so the holdout is drawn without grouping.",
                        type = "warning", duration = 8)
     } else {
-      strata <- as.character(tbl[[input$qc_holdout_strata]][doc_index])
+      by_values <- as.character(tbl[[by_var]][doc_index])
     }
   }
+  strata <- if (nzchar(strata_var)) by_values
+  clusters <- if (nzchar(cluster_var)) by_values
   read <- p$units_read[p$units_read$step != "holdout", , drop = FALSE]
-  picked <- withCallingHandlers(
-    TextAnalysisR::draw_holdout(ids, read, n = n, strata = strata),
-    warning = function(w) {
-      showNotification(conditionMessage(w), type = "warning", duration = 8)
-      invokeRestart("muffleWarning")
+  picked <- tryCatch(
+    withCallingHandlers(
+      TextAnalysisR::draw_holdout(ids, read, n = n, strata = strata, clusters = clusters),
+      warning = function(w) {
+        showNotification(conditionMessage(w), type = "warning", duration = 8)
+        invokeRestart("muffleWarning")
+      }),
+    error = function(e) {
+      showNotification(conditionMessage(e), type = "error", duration = 8)
+      NULL
     })
+  if (is.null(picked)) return()
   qc_edit_project(function(p) {
     p$holdout <- tibble::tibble(unit_id = picked)
     p
