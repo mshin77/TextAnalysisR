@@ -14,6 +14,7 @@ fit_embedding_model(
   similarity_threshold = 0.7,
   min_topic_size = 10,
   min_cluster_size = NULL,
+  min_samples = NULL,
   cluster_selection_method = "eom",
   umap_neighbors = 15,
   umap_min_dist = 0,
@@ -63,6 +64,8 @@ the number of documents minus one).}
 \item{min_topic_size}{The minimum number of documents per topic (default: 10).}
 
 \item{min_cluster_size}{HDBSCAN density threshold (default \code{NULL} falls back to \code{min_topic_size}). Setting this independently lets fine-grained clusters merge into broader topics.}
+
+\item{min_samples}{HDBSCAN min_samples (default \code{NULL} uses \code{min_cluster_size}). Lower values leave fewer documents as outliers.}
 
 \item{cluster_selection_method}{HDBSCAN cluster selection method: "eom" (Excess of Mass, default) or "leaf" (finer-grained topics).}
 

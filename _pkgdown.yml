@@ -114,6 +114,8 @@ reference:
   - cluster_embedding_topics
   - auto_tune_embedding_topics
   - assess_embedding_stability
+  - search_embedding_topics
+  - plot_embedding_search
   - save_topic_model
   - load_topic_model
   - transform_topic_model
