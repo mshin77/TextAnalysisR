@@ -303,6 +303,10 @@ STM and embedding-based models, validation, and quality metrics
   : Auto-tune BERTopic Hyperparameters
 - [`assess_embedding_stability()`](https://mshin77.github.io/TextAnalysisR/reference/assess_embedding_stability.md)
   : Assess Embedding Topic Model Stability
+- [`search_embedding_topics()`](https://mshin77.github.io/TextAnalysisR/reference/search_embedding_topics.md)
+  : Search Clustering Settings for Embedding Topics
+- [`plot_embedding_search()`](https://mshin77.github.io/TextAnalysisR/reference/plot_embedding_search.md)
+  : Plot Embedding Topic Search
 - [`save_topic_model()`](https://mshin77.github.io/TextAnalysisR/reference/save_topic_model.md)
   : Save a Fitted Topic Model
 - [`load_topic_model()`](https://mshin77.github.io/TextAnalysisR/reference/load_topic_model.md)

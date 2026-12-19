@@ -171,6 +171,7 @@
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_cluster_terms.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_cross_category_heatmap.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_document_sentiment_trajectory.html</loc></url>
+<url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_embedding_search.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_emotion_radar.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_entity_frequencies.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_error.html</loc></url>
@@ -229,6 +230,7 @@
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/sanitize_text_input.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/save_coding_project.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/save_topic_model.html</loc></url>
+<url><loc>https://mshin77.github.io/TextAnalysisR/reference/search_embedding_topics.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/semantic_document_clustering.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/semantic_similarity_analysis.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/sentiment_embedding_analysis.html</loc></url>
