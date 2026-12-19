@@ -1,4 +1,8 @@
 is_web <- TextAnalysisR:::check_web_deployment()
+textdata_cache <- if (requireNamespace("rappdirs", quietly = TRUE)) rappdirs::user_cache_dir("textdata") else tempdir()
+sentiment_lexicons <- c("Valence shifters (sentimentr)" = "sentimentr", "AFINN" = "afinn", "Bing" = "bing", "NRC" = "nrc")
+lexicon_files <- file.path(textdata_cache, c("sentimentr", "afinn/afinn_111.rds", "bing", "nrc/NRCWordEmotion.rds"))
+sentiment_lexicons <- sentiment_lexicons[sentiment_lexicons %in% c("sentimentr", "bing") | file.exists(lexicon_files)]
 is_remote <- is_web || nzchar(Sys.getenv("TEXTANALYSISR_HOSTED"))
 
 block_remote_rds <- function(name) {
@@ -125,7 +129,7 @@ names(.llm_provider_choices)[2] <- .gemini_provider_label
 .entity_colors_js <- paste(sprintf("'%s': '%s'", names(.entity_colors), .entity_colors), collapse = ", ")
 
 dt_table <- function(...) {
-  dt <- DT::datatable(...)
+  dt <- DT::datatable(..., callback = DT::JS("table.on('keydown', 'tbody input', function(e) { if (e.key === 'Enter') this.blur(); });"))
   d <- dt$x$data
   if (!is.data.frame(d)) return(dt)
   is_decimal <- vapply(d, function(x) is.numeric(x) && any(abs(x - round(x)) > 1e-9, na.rm = TRUE), logical(1))
@@ -209,7 +213,7 @@ options(shiny.useragg = isTRUE(tryCatch({
                 style = "font-style: normal; margin-right: 6px;")
 }
 
-.hl <- function(x) tags$strong(x, style = "color: #4269BF;")
+.hl <- function(x) tags$strong(x, style = "color: #4269BF;", .noWS = "outside")
 
 .tab_placeholder <- function(icon_name, ..., width = 400) {
   icon_tag <- if (is.null(icon_name)) {
@@ -220,7 +224,11 @@ options(shiny.useragg = isTRUE(tryCatch({
     tags$i(class = paste0("fa fa-", icon_name), `aria-hidden` = "true",
            style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;")
   }
-  body <- tags$p(...,
+  parts <- list(...)
+  last <- parts[[length(parts)]]
+  ends_open <- is.character(last) && !grepl("[.!?:]\\s*$", last)
+  if (ends_open) parts[[length(parts)]] <- paste0(sub("\\s+$", "", last), ".")
+  body <- tags$p(parts,
                  style = "font-size: 18px; font-weight: 400; line-height: 1.7; color: #475569; margin: 0;")
   inner <- if (is.null(width)) {
     tagList(icon_tag, body)
@@ -274,8 +282,8 @@ topic_modeling_ui_content <- function() {
                 conditionalPanel(condition = "input.conditioned3 == 4",
                   actionLink("showSTMInfo", icon("info-circle"),
                             style = "color: #337ab7; font-size: 16px; margin-left: 8px;",
-                            title = "Learn about STM",
-                            `aria-label` = "Learn about STM"))
+                            title = "STM guide",
+                            `aria-label` = "STM guide"))
               )
             ),
             tags$div(
@@ -292,7 +300,7 @@ topic_modeling_ui_content <- function() {
                 conditionalPanel(condition = "input.conditioned3 == 4",
                   actionLink("showEmbeddingTopicsInfo", icon("info-circle"),
                             style = "color: #337ab7; font-size: 16px; margin-left: 8px;",
-                            title = "Learn about Embedding-Based Topics",
+                            title = "Embedding topic model guide",
                             `aria-label` = "Learn about Embedding-Based Topics"))
               )
             )
@@ -326,20 +334,24 @@ topic_modeling_ui_content <- function() {
               multiple = TRUE,
               options = list(placeholder = "Optional")
             ),
-            selectInput("stm_init_type_search", "Initialization type",
-              choices = c("Spectral", "LDA", "Random", "Custom"),
-              selected = "Spectral"
-            ),
-            radioButtons("stm_gamma_prior_search", "Gamma prior",
-              choices = c("Pooled", "L1"),
-              selected = "Pooled"
-            ),
-            radioButtons("stm_kappa_prior_search", "Kappa prior",
-              choices = c("L1", "Jeffreys"),
-              selected = "L1"
-            ),
-            numericInput("stm_max_em_its_search", "Max EM iterations",
-              value = 500, min = 100, max = 2000, step = 50
+            tags$details(
+              class = "qc-options",
+              tags$summary("Model options"),
+              selectInput("stm_init_type_search", "Initialization type",
+                choices = c("Spectral", "LDA", "Random", "Custom"),
+                selected = "Spectral"
+              ),
+              radioButtons("stm_gamma_prior_search", "Gamma prior",
+                choices = c("Pooled", "L1"),
+                selected = "Pooled"
+              ),
+              radioButtons("stm_kappa_prior_search", "Kappa prior",
+                choices = c("L1", "Jeffreys"),
+                selected = "L1"
+              ),
+              numericInput("stm_max_em_its_search", "Max EM iterations",
+                value = 500, min = 100, max = 2000, step = 50
+              )
             ),
             div(
               style = "margin-bottom: 15px;",
@@ -349,11 +361,6 @@ topic_modeling_ui_content <- function() {
           conditionalPanel(
             condition = "input.topic_modeling_path == 'probability' && input.conditioned3 == 5",
             tags$h5(strong("Structural topic model"), style = "color: #4269BF; margin-bottom: 10px;"),
-            tags$p(
-              tags$i(class = "fa fa-info-circle", style = "margin-right: 5px;"),
-              "Runs on whole documents; covariate estimates need one row per respondent.",
-              style = "font-size: var(--font-size-sm); color: #475569; margin-bottom: 12px;"
-            ),
             uiOutput("stm_k_selector_uiOutput"),
             selectInput(
               "stm_topic_measure",
@@ -428,170 +435,172 @@ topic_modeling_ui_content <- function() {
               options = list(placeholder = "Optional")
             ),
             tags$details(
-              style = "margin: 4px 0 12px 0;",
-              tags$summary(
-                style = "cursor: pointer; color: #3A6DBA; font-weight: 500;",
-                "Advanced: write the prevalence formula"
+              class = "qc-options",
+              tags$summary("Model options"),
+              textAreaInput(
+                "stm_custom_prevalence",
+                label = "Prevalence formula",
+                value = "",
+                placeholder = "e.g. reference_type + s(year, df = 4)",
+                width = "100%",
+                rows = 2
               ),
-              tags$div(
-                style = "margin-top: 8px;",
-                textAreaInput(
-                  "stm_custom_prevalence",
-                  label = "Prevalence formula",
-                  value = "",
-                  placeholder = "e.g. reference_type + s(year, df = 4)",
-                  width = "100%",
-                  rows = 2
-                ),
-                tags$small(
-                  class = "text-muted",
-                  "Leave blank to use the covariates above. When set, this governs K search, model fit, and effects. ",
-                  "Allowed: variable names, + * : interactions, and I(), s(), ns(), bs(), poly(), factor(), log(), sqrt()."
-                )
+              tags$p(
+                class = "qc-tip",
+                title = "Allowed: variable names, + * : interactions, and I(), s(), ns(), bs(), poly(), factor(), log(), sqrt().",
+                "Blank uses the covariates above."
+              ),
+              selectInput("stm_init_type_K", "Initialization type",
+                choices = c("Spectral", "LDA", "Random", "Custom"),
+                selected = "Spectral"
+              ),
+              radioButtons("stm_gamma_prior_K", "Gamma prior",
+                choices = c("Pooled", "L1"),
+                selected = "Pooled"
+              ),
+              radioButtons("stm_kappa_prior_K", "Kappa prior",
+                choices = c("L1", "Jeffreys"),
+                selected = "L1"
+              ),
+              numericInput("stm_max_em_its_K", "Max EM iterations",
+                value = 500, min = 100, max = 2000, step = 50
               )
-            ),
-            selectInput("stm_init_type_K", "Initialization type",
-              choices = c("Spectral", "LDA", "Random", "Custom"),
-              selected = "Spectral"
-            ),
-            radioButtons("stm_gamma_prior_K", "Gamma prior",
-              choices = c("Pooled", "L1"),
-              selected = "Pooled"
-            ),
-            radioButtons("stm_kappa_prior_K", "Kappa prior",
-              choices = c("L1", "Jeffreys"),
-              selected = "L1"
-            ),
-            numericInput("stm_max_em_its_K", "Max EM iterations",
-              value = 500, min = 100, max = 2000, step = 50
             ),
             div(
               style = "margin-bottom: 15px;",
-              actionButton("stm_run", "Display", class = "btn-primary btn-block")
+              actionButton("stm_run", "Run Model", class = "btn-primary btn-block")
             ),
             tags$hr(),
             tags$h5(strong("Generate topic labels using AI"), style = "color: #4269BF; margin-bottom: 10px;"),
-            sliderInput(
-              "stm_top_term_number_labeling",
-              "Top terms for labeling",
-              value = 7,
-              min = 3,
-              max = 15
-            ),
-            radioButtons(
-              "stm_label_provider",
-              "AI Provider:",
-              choices = .llm_provider_choices_local,
-              selected = .llm_provider_default,
-              inline = FALSE
-            ),
-            conditionalPanel(
-              condition = "input.stm_label_provider == 'openai'",
-              selectizeInput(
-                "stm_label_openai_model",
-                "OpenAI Model:",
-                choices = c("GPT-4.1 Mini (Default, fast)" = "gpt-4.1-mini", "GPT-4.1 (Accurate)" = "gpt-4.1"),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+            tags$details(
+              class = "ai-provider",
+              tags$summary("AI provider", tags$span(class = "ai-provider-name")),
+              radioButtons(
+                "stm_label_provider",
+                "AI Provider",
+                choices = .llm_provider_choices_local,
+                selected = .llm_provider_default,
+                inline = FALSE
               ),
-              .password_input("stm_label_openai_api_key", "API Key:", placeholder = "sk-..."),
               conditionalPanel(
-                condition = "output.has_openai_key",
-                tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                  icon("check-circle"), " Key stored. Enter new key to override.")
+                condition = "input.stm_label_provider == 'openai'",
+                selectizeInput(
+                  "stm_label_openai_model",
+                  "OpenAI Model",
+                  choices = c("GPT-6 Luna" = "gpt-6-luna"),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                .password_input("stm_label_openai_api_key", "API Key", placeholder = "sk-..."),
+                conditionalPanel(
+                  condition = "output.has_openai_key",
+                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                    icon("check-circle"), " Key stored. Enter new key to override.")
+                )
+              ),
+              conditionalPanel(
+                condition = "input.stm_label_provider == 'gemini'",
+                selectizeInput(
+                  "stm_label_gemini_model",
+                  "Gemini Model",
+                  choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                .password_input("stm_label_gemini_api_key", "API Key", placeholder = "AIza..."),
+                conditionalPanel(
+                  condition = "output.has_gemini_key",
+                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                    icon("check-circle"), " Key stored. Enter new key to override.")
+                )
               )
             ),
-            conditionalPanel(
-              condition = "input.stm_label_provider == 'gemini'",
-              selectizeInput(
-                "stm_label_gemini_model",
-                "Gemini Model:",
-                choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+            tags$details(
+              class = "qc-options",
+              tags$summary("Prompt"),
+              sliderInput(
+                "stm_top_term_number_labeling",
+                "Top terms for labeling",
+                value = 7,
+                min = 3,
+                max = 15
               ),
-              .password_input("stm_label_gemini_api_key", "API Key:", placeholder = "AIza..."),
-              conditionalPanel(
-                condition = "output.has_gemini_key",
-                tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                  icon("check-circle"), " Key stored. Enter new key to override.")
+              textAreaInput(
+                "stm_system_prompt",
+                "System prompt",
+                value = "
+  You are a highly skilled data scientist specializing in generating concise and descriptive topic labels based on provided top terms for each topic.
+  Each topic consists of a list of terms ordered from most to least significant (by beta scores).
+  
+  Your objective is to create precise labels that capture the essence of each topic by following these guidelines:
+  
+  1. Use Person-First Language
+     - Prioritize respectful and inclusive language.
+     - Avoid terms that may be considered offensive or stigmatizing.
+     - For example, use 'students with learning disabilities' instead of 'disabled students'.
+     - Use 'students with visual impairments' instead of 'impaired students'
+     - Use 'students with blindness' instead of 'blind students'.
+  
+  1. Analyze Top Terms' Significance
+     - Primary Focus: Emphasize high beta-score terms as they strongly define the topic.
+     - Secondary Consideration: Include lower-scoring terms if they add essential context.
+  
+  2. Synthesize the Topic Label
+     - Clarity: Make sure the label is clear and easily understandable.
+     - Conciseness: Aim for a short phrase of about 5-7 words.
+     - Relevance: Reflect the collective meaning of the most influential terms.
+     - Intelligent interpretation: Use your understanding to create meaningful labels that capture the topic's essence.
+  
+  3. Maintain Consistency
+     - Capitalize the first word of all topic labels.
+     - Keep formatting and terminology uniform across all labels.
+     - Avoid ambiguity or generic wording that does not fit the provided top terms.
+  
+  4. Adhere to Style Guidelines
+     - Capitalization: Use title case for labels.
+     - Avoid Jargon: Maintain accessibility; only use technical terms if absolutely necessary.
+     - Uniqueness: Ensure each label is distinct and does not overlap significantly with others.
+  
+  5. Handle Edge Cases
+     - Conflicting Top Terms: If the terms suggest different directions, prioritize those with higher beta scores.
+     - Low-Scoring Terms: Include them only if they add meaningful context.
+  
+  6. Iterative Improvement
+     - If the generated label is insufficiently representative, re-check term significance and revise accordingly.
+     - Always adhere to these guidelines.
+  
+  Example
+  ----------
+  Top Terms (highest to lowest beta score):
+  virtual manipulatives (.035)
+  manipulatives (.022)
+  mathematical (.014)
+  app (.013)
+  solving (.013)
+  learning disability (.012)
+  algebra (.012)
+  area (.011)
+  tool (.010)
+  concrete manipulatives (.010)
+  
+  Generated Topic Label:
+  Mathematical learning tools for students with disabilities
+  
+  Focus on incorporating the most significant keywords while following the guidelines above to produce a concise, descriptive topic label.
+  ",
+                rows = 10
+              ),
+              textAreaInput(
+                "stm_user_prompt",
+                "User prompt",
+                value = "You have a topic with keywords listed from most to least significant: [terms will be inserted here]. Please create a concise and descriptive label (5-7 words) that: 1. Reflects the collective meaning of these keywords. 2. Gives higher priority to the most significant terms. 3. Adheres to the style guidelines provided in the system message.",
+                rows = 5
+              ),
+              sliderInput(
+                "stm_temperature",
+                "Temperature (creativity level)",
+                min = 0, max = 1, value = 0.5, step = 0.1
               )
-            ),
-            textAreaInput(
-              "stm_system_prompt",
-              "System prompt",
-              value = "
-You are a highly skilled data scientist specializing in generating concise and descriptive topic labels based on provided top terms for each topic.
-Each topic consists of a list of terms ordered from most to least significant (by beta scores).
-
-Your objective is to create precise labels that capture the essence of each topic by following these guidelines:
-
-1. Use Person-First Language
-   - Prioritize respectful and inclusive language.
-   - Avoid terms that may be considered offensive or stigmatizing.
-   - For example, use 'students with learning disabilities' instead of 'disabled students'.
-   - Use 'students with visual impairments' instead of 'impaired students'
-   - Use 'students with blindness' instead of 'blind students'.
-
-1. Analyze Top Terms' Significance
-   - Primary Focus: Emphasize high beta-score terms as they strongly define the topic.
-   - Secondary Consideration: Include lower-scoring terms if they add essential context.
-
-2. Synthesize the Topic Label
-   - Clarity: Make sure the label is clear and easily understandable.
-   - Conciseness: Aim for a short phrase of about 5-7 words.
-   - Relevance: Reflect the collective meaning of the most influential terms.
-   - Intelligent interpretation: Use your understanding to create meaningful labels that capture the topic's essence.
-
-3. Maintain Consistency
-   - Capitalize the first word of all topic labels.
-   - Keep formatting and terminology uniform across all labels.
-   - Avoid ambiguity or generic wording that does not fit the provided top terms.
-
-4. Adhere to Style Guidelines
-   - Capitalization: Use title case for labels.
-   - Avoid Jargon: Maintain accessibility; only use technical terms if absolutely necessary.
-   - Uniqueness: Ensure each label is distinct and does not overlap significantly with others.
-
-5. Handle Edge Cases
-   - Conflicting Top Terms: If the terms suggest different directions, prioritize those with higher beta scores.
-   - Low-Scoring Terms: Include them only if they add meaningful context.
-
-6. Iterative Improvement
-   - If the generated label is insufficiently representative, re-check term significance and revise accordingly.
-   - Always adhere to these guidelines.
-
-Example
-----------
-Top Terms (highest to lowest beta score):
-virtual manipulatives (.035)
-manipulatives (.022)
-mathematical (.014)
-app (.013)
-solving (.013)
-learning disability (.012)
-algebra (.012)
-area (.011)
-tool (.010)
-concrete manipulatives (.010)
-
-Generated Topic Label:
-Mathematical learning tools for students with disabilities
-
-Focus on incorporating the most significant keywords while following the guidelines above to produce a concise, descriptive topic label.
-",
-              rows = 10
-            ),
-            textAreaInput(
-              "stm_user_prompt",
-              "User prompt:",
-              value = "You have a topic with keywords listed from most to least significant: [terms will be inserted here]. Please create a concise and descriptive label (5-7 words) that: 1. Reflects the collective meaning of these keywords. 2. Gives higher priority to the most significant terms. 3. Adheres to the style guidelines provided in the system message.",
-              rows = 5
-            ),
-            sliderInput(
-              "stm_temperature",
-              "Temperature (creativity level)",
-              min = 0, max = 1, value = 0.5, step = 0.1
             ),
             actionButton("topic_generate_labels", tagList(.ai_mark(), "Generate Labels"), class = "btn-primary btn-block"),
             tags$hr(),
@@ -631,7 +640,7 @@ Focus on incorporating the most significant keywords while following the guideli
               class = "status-step-purple",
               style = "margin-bottom: 15px;",
               tags$i(class = "fa fa-check-circle status-icon status-icon-purple"),
-              "Choose covariates in the Word-Topic tab"
+              "Choose covariates in Word-Topic first."
             ),
             radioButtons(
               "stm_effect_method",
@@ -645,11 +654,7 @@ Focus on incorporating the most significant keywords while following the guideli
               choices = c("Equal-tailed" = "eti", "Highest posterior density" = "hpd"),
               selected = "eti"
             ),
-            tags$small(
-              class = "text-muted",
-              style = "display: block; margin-bottom: 15px;",
-              "Equal-tailed matches base STM. HPD is tighter for skewed proportions (default with Beta)."
-            ),
+            tags$p(class = "qc-tip", "Equal-tailed matches STM; HPD suits skewed proportions."),
             div(
               style = "display: flex; gap: 10px; margin-bottom: 15px;",
               div(
@@ -666,65 +671,70 @@ Focus on incorporating the most significant keywords while following the guideli
             condition = "input.topic_modeling_path == 'probability' && input.conditioned3 == 4 && input.searchKSubtabs == 'ai_rec'",
             tags$h5(strong("AI Configuration for K Selection"), style = "color: #4269BF; margin-bottom: 10px;"),
 
-            radioButtons(
-              "k_rec_provider",
-              "AI Provider:",
-              choices = .llm_provider_choices_local,
-              selected = .llm_provider_default,
-              inline = FALSE
-            ),
-
-            conditionalPanel(
-              condition = "input.k_rec_provider == 'openai'",
-              selectizeInput(
-                "k_rec_openai_model",
-                "OpenAI Model:",
-                choices = c(
-                  "GPT-4.1 Mini (Default, fast)" = "gpt-4.1-mini",
-                  "GPT-4.1 (Accurate)" = "gpt-4.1"
-                ),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+            tags$details(
+              class = "ai-provider",
+              tags$summary("AI provider", tags$span(class = "ai-provider-name")),
+              radioButtons(
+                "k_rec_provider",
+                "AI Provider",
+                choices = .llm_provider_choices_local,
+                selected = .llm_provider_default,
+                inline = FALSE
               ),
-              .password_input("k_rec_openai_api_key", "API Key:", placeholder = "sk-..."),
+  
               conditionalPanel(
-                condition = "output.has_openai_key",
-                tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                  icon("check-circle"), " Key stored. Enter new key to override.")
+                condition = "input.k_rec_provider == 'openai'",
+                selectizeInput(
+                  "k_rec_openai_model",
+                  "OpenAI Model",
+                  choices = c("GPT-6 Luna" = "gpt-6-luna"),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                .password_input("k_rec_openai_api_key", "API Key", placeholder = "sk-..."),
+                conditionalPanel(
+                  condition = "output.has_openai_key",
+                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                    icon("check-circle"), " Key stored. Enter new key to override.")
+                )
+              ),
+  
+              conditionalPanel(
+                condition = "input.k_rec_provider == 'gemini'",
+                selectizeInput(
+                  "k_rec_gemini_model",
+                  "Gemini Model",
+                  choices = c(
+                    "Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite",
+                    "Gemini 3.8 Flash" = "gemini-3.8-flash"
+                  ),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                .password_input("k_rec_gemini_api_key", "API Key", placeholder = "AIza..."),
+                conditionalPanel(
+                  condition = "output.has_gemini_key",
+                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                    icon("check-circle"), " Key stored. Enter new key to override.")
+                )
               )
             ),
 
-            conditionalPanel(
-              condition = "input.k_rec_provider == 'gemini'",
-              selectizeInput(
-                "k_rec_gemini_model",
-                "Gemini Model:",
-                choices = c(
-                  "Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite",
-                  "Gemini 3.8 Flash" = "gemini-3.8-flash"
-                ),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+            tags$details(
+              class = "qc-options",
+              tags$summary("Prompt"),
+              textAreaInput(
+                "ai_system_search",
+                "System prompt",
+                value = "You are an expert in Structural Topic Modeling (STM) and topic model selection. Analyze the provided metrics to recommend the optimal number of topics (K).\n\nEvaluation criteria in order of importance:\n1. **Held-out likelihood**: Higher values indicate better generalization (most important for model selection)\n2. **Semantic coherence**: Higher values mean topics are more interpretable\n3. **Exclusivity**: Higher values mean topics are more distinct\n4. **Residuals**: Lower values indicate better model fit\n5. **Overall score**: A balanced metric combining all factors\n\nBest practice: Look for K values where:\n- Held-out likelihood plateaus or peaks\n- Semantic coherence and exclusivity are both reasonably high (upper-right quadrant)\n- There's an \"elbow\" in the residuals plot\n- The rate of improvement diminishes (diminishing returns)\n\nProvide a specific K recommendation with brief justification based on these metrics.",
+                rows = 8
               ),
-              .password_input("k_rec_gemini_api_key", "API Key:", placeholder = "AIza..."),
-              conditionalPanel(
-                condition = "output.has_gemini_key",
-                tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                  icon("check-circle"), " Key stored. Enter new key to override.")
+              textAreaInput(
+                "ai_user_search",
+                "User prompt",
+                value = "Based on the Search K diagnostic plots and metrics table, what is the optimal number of topics (K)?\n\nKey observations:\n- Models with high coherence but low exclusivity may be too general\n- Models with high exclusivity but low coherence may be too specific\n- The ideal model balances both metrics while maximizing held-out likelihood\n- Consider practical interpretability: too few topics may oversimplify, too many may fragment meaningful themes\n\nPlease recommend a specific K value and explain which metrics most influenced your decision.",
+                rows = 6
               )
-            ),
-
-            textAreaInput(
-              "ai_system_search",
-              "System prompt",
-              value = "You are an expert in Structural Topic Modeling (STM) and topic model selection. Analyze the provided metrics to recommend the optimal number of topics (K).\n\nEvaluation criteria in order of importance:\n1. **Held-out likelihood**: Higher values indicate better generalization (most important for model selection)\n2. **Semantic coherence**: Higher values mean topics are more interpretable\n3. **Exclusivity**: Higher values mean topics are more distinct\n4. **Residuals**: Lower values indicate better model fit\n5. **Overall score**: A balanced metric combining all factors\n\nBest practice: Look for K values where:\n- Held-out likelihood plateaus or peaks\n- Semantic coherence and exclusivity are both reasonably high (upper-right quadrant)\n- There's an \"elbow\" in the residuals plot\n- The rate of improvement diminishes (diminishing returns)\n\nProvide a specific K recommendation with brief justification based on these metrics.",
-              rows = 8
-            ),
-            textAreaInput(
-              "ai_user_search",
-              "User prompt",
-              value = "Based on the Search K diagnostic plots and metrics table, what is the optimal number of topics (K)?\n\nKey observations:\n- Models with high coherence but low exclusivity may be too general\n- Models with high exclusivity but low coherence may be too specific\n- The ideal model balances both metrics while maximizing held-out likelihood\n- Consider practical interpretability: too few topics may oversimplify, too many may fragment meaningful themes\n\nPlease recommend a specific K value and explain which metrics most influenced your decision.",
-              rows = 6
             ),
             actionButton(
               "generate_k_recommendation",
@@ -737,13 +747,7 @@ Focus on incorporating the most significant keywords while following the guideli
             tags$h5(strong("Plot Topic Effects by Categorical Covariates"), style = "color: #4269BF; margin-bottom: 10px;"),
             tags$div(
               class = "status-step-purple",
-              tags$i(class = "fa fa-check-circle status-icon status-icon-purple"),
-              tags$strong("Step 1:"), " Select categorical covariates in Word-Topic tab"
-            ),
-            tags$div(
-              class = "status-step-blue",
-              tags$i(class = "fa fa-check-circle status-icon status-icon-info"),
-              tags$strong("Step 2:"), " Estimate coefficients in the Effects tab"
+              "Needs categorical covariates and Estimate in Effects."
             ),
             selectizeInput(
               "stm_effect_cat_btn",
@@ -765,13 +769,7 @@ Focus on incorporating the most significant keywords while following the guideli
             tags$h5(strong("Plot Topic Effects by Continuous Covariates"), style = "color: #4269BF; margin-bottom: 10px;"),
             tags$div(
               class = "status-step-purple",
-              tags$i(class = "fa fa-check-circle status-icon status-icon-purple"),
-              tags$strong("Step 1:"), " Select continuous covariates in Word-Topic tab"
-            ),
-            tags$div(
-              class = "status-step-blue",
-              tags$i(class = "fa fa-check-circle status-icon status-icon-info"),
-              tags$strong("Step 2:"), " Estimate coefficients in the Effects tab"
+              "Needs continuous covariates and Estimate in Effects."
             ),
             selectizeInput(
               "stm_effect_con_btn",
@@ -794,8 +792,7 @@ Focus on incorporating the most significant keywords while following the guideli
             tags$h5(HTML("<strong>Generate content using AI</strong>"), style = "color: #4269BF; margin-bottom: 15px;"),
             tags$div(
               class = "status-main-info",
-              tags$i(class = "fas fa-info-circle status-icon status-icon-info"),
-              "Generate survey items, research questions, or other content from topic terms."
+              "Write survey items or questions from topic terms."
             ),
             selectInput(
               "content_type",
@@ -822,61 +819,69 @@ Focus on incorporating the most significant keywords while following the guideli
               "Max tokens",
               min = 50, max = 500, value = 150, step = 25
             ),
-            radioButtons(
-              "content_provider",
-              "AI Provider:",
-              choices = .llm_provider_choices_local,
-              selected = .llm_provider_default,
-              inline = FALSE
-            ),
-            conditionalPanel(
-              condition = "input.content_provider == 'openai'",
-              selectizeInput(
-                "content_openai_model",
-                "OpenAI Model:",
-                choices = c("GPT-4.1 Mini (Default, fast)" = "gpt-4.1-mini", "GPT-4.1 (Accurate)" = "gpt-4.1"),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+            tags$details(
+              class = "ai-provider",
+              tags$summary("AI provider", tags$span(class = "ai-provider-name")),
+              radioButtons(
+                "content_provider",
+                "AI Provider",
+                choices = .llm_provider_choices_local,
+                selected = .llm_provider_default,
+                inline = FALSE
               ),
-              .password_input("content_openai_api_key", "API Key:", placeholder = "sk-..."),
               conditionalPanel(
-                condition = "output.has_openai_key",
-                tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                  icon("check-circle"), " Key stored. Enter new key to override.")
+                condition = "input.content_provider == 'openai'",
+                selectizeInput(
+                  "content_openai_model",
+                  "OpenAI Model",
+                  choices = c("GPT-6 Luna" = "gpt-6-luna"),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                .password_input("content_openai_api_key", "API Key", placeholder = "sk-..."),
+                conditionalPanel(
+                  condition = "output.has_openai_key",
+                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                    icon("check-circle"), " Key stored. Enter new key to override.")
+                )
+              ),
+              conditionalPanel(
+                condition = "input.content_provider == 'gemini'",
+                selectizeInput(
+                  "content_gemini_model",
+                  "Gemini Model",
+                  choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                .password_input("content_gemini_api_key", "API Key", placeholder = "AIza..."),
+                conditionalPanel(
+                  condition = "output.has_gemini_key",
+                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                    icon("check-circle"), " Key stored. Enter new key to override.")
+                )
               )
             ),
-            conditionalPanel(
-              condition = "input.content_provider == 'gemini'",
-              selectizeInput(
-                "content_gemini_model",
-                "Gemini Model:",
-                choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+            tags$details(
+              class = "qc-options",
+              tags$summary("Prompt"),
+              textAreaInput(
+                "content_system_prompt",
+                "System prompt",
+                value = "",
+                rows = 8
               ),
-              .password_input("content_gemini_api_key", "API Key:", placeholder = "AIza..."),
-              conditionalPanel(
-                condition = "output.has_gemini_key",
-                tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                  icon("check-circle"), " Key stored. Enter new key to override.")
+              textAreaInput(
+                "content_user_prompt",
+                "User prompt",
+                value = "",
+                rows = 5
+              ),
+              sliderInput(
+                "content_temperature",
+                "Temperature (creativity level)",
+                min = 0, max = 1, value = 0.5, step = 0.1
               )
-            ),
-            textAreaInput(
-              "content_system_prompt",
-              "System prompt",
-              value = "",
-              rows = 8
-            ),
-            textAreaInput(
-              "content_user_prompt",
-              "User prompt",
-              value = "",
-              rows = 5
-            ),
-            sliderInput(
-              "content_temperature",
-              "Temperature (creativity level)",
-              min = 0, max = 1, value = 0.5, step = 0.1
             ),
             actionButton(
               "generate_topic_content",
@@ -892,7 +897,7 @@ Focus on incorporating the most significant keywords while following the guideli
 
             selectInput(
               "embedding_backend",
-              "Method:",
+              "Method",
               choices = c(
                 "Emerged (Python, BERTopic)" = "python",
                 "Emerged (R, no Python required)" = "r",
@@ -901,9 +906,7 @@ Focus on incorporating the most significant keywords while following the guideli
               selected = "python"
             ),
             tags$p(
-              tags$i(class = "fa fa-info-circle", style = "margin-right: 5px;"),
-              "Emerged reads the topic count from the data and leaves poor fits unassigned. ",
-              "Specified fixes the count and assigns every document.",
+              "Emerged finds the topic count; Specified sets it.",
               style = "font-size: var(--font-size-sm); color: #475569; margin-top: -6px;"
             ),
 
@@ -924,72 +927,76 @@ Focus on incorporating the most significant keywords while following the guideli
               uiOutput("embedding_topic_backend_status")
             ),
 
-            radioButtons(
-              "topic_embedding_provider",
-              "AI Provider:",
-              choices = .embed_provider_choices,
-              selected = .embed_provider_default,
-              inline = FALSE
-            ),
-
-            conditionalPanel(
-              condition = "input.topic_embedding_provider == 'sentence-transformers'",
-              selectizeInput(
-                "topic_embedding_st_model",
-                "Model:",
-                choices = c(
-                  "all-MiniLM-L6-v2 (Fast)" = "all-MiniLM-L6-v2",
-                  "all-mpnet-base-v2 (Higher Quality)" = "all-mpnet-base-v2",
-                  "BGE Small EN v1.5 (Fast + Strong Retrieval)" = "BAAI/bge-small-en-v1.5",
-                  "BGE Base EN v1.5 (BERTopic Optimized)" = "BAAI/bge-base-en-v1.5",
-                  "E5 Base v2 (Instructor-tuned)" = "intfloat/e5-base-v2",
-                  "Nomic Embed Text v2 (Multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
-                  "GTE Multilingual Base (Fast, Multilingual)" = "Alibaba-NLP/gte-multilingual-base"
-                ),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+            tags$details(
+              class = "ai-provider",
+              tags$summary("AI provider", tags$span(class = "ai-provider-name")),
+              radioButtons(
+                "topic_embedding_provider",
+                "AI Provider",
+                choices = .embed_provider_choices,
+                selected = .embed_provider_default,
+                inline = FALSE
               ),
-              tags$p(
-                class = "text-muted",
-                style = "font-size: 16px;",
-                "Requires Python + sentence-transformers"
-              )
-            ),
-
-            conditionalPanel(
-              condition = "input.topic_embedding_provider == 'openai'",
-              selectizeInput(
-                "topic_embedding_openai_model",
-                "OpenAI Model:",
-                choices = c(
-                  "Text Embedding 3 Small (Default)" = "text-embedding-3-small",
-                  "Text Embedding 3 Large (Higher Quality)" = "text-embedding-3-large"
-                ),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
-              ),
-              .password_input("topic_embedding_openai_api_key", "API Key:", placeholder = "sk-..."),
+  
               conditionalPanel(
-                condition = "output.has_openai_key",
-                tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                  icon("check-circle"), " Key stored. Enter new key to override.")
-              )
-            ),
-
-            conditionalPanel(
-              condition = "input.topic_embedding_provider == 'gemini'",
-              selectizeInput(
-                "topic_embedding_gemini_model",
-                "Gemini Model:",
-                choices = c("Gemini Embedding 001" = "gemini-embedding-001"),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+                condition = "input.topic_embedding_provider == 'sentence-transformers'",
+                selectizeInput(
+                  "topic_embedding_st_model",
+                  "Model",
+                  choices = c(
+                    "all-MiniLM-L6-v2 (Fast)" = "all-MiniLM-L6-v2",
+                    "all-mpnet-base-v2 (Higher Quality)" = "all-mpnet-base-v2",
+                    "BGE Small EN v1.5 (Fast + Strong Retrieval)" = "BAAI/bge-small-en-v1.5",
+                    "BGE Base EN v1.5 (BERTopic Optimized)" = "BAAI/bge-base-en-v1.5",
+                    "E5 Base v2 (Instructor-tuned)" = "intfloat/e5-base-v2",
+                    "Nomic Embed Text v2 (Multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
+                    "GTE Multilingual Base (Fast, Multilingual)" = "Alibaba-NLP/gte-multilingual-base"
+                  ),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                tags$p(
+                  class = "text-muted",
+                  style = "font-size: 16px;",
+                  "Requires Python + sentence-transformers"
+                )
               ),
-              .password_input("topic_embedding_gemini_api_key", "API Key:", placeholder = "AIza..."),
+  
               conditionalPanel(
-                condition = "output.has_gemini_key",
-                tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                  icon("check-circle"), " Key stored. Enter new key to override.")
+                condition = "input.topic_embedding_provider == 'openai'",
+                selectizeInput(
+                  "topic_embedding_openai_model",
+                  "OpenAI Model",
+                  choices = c(
+                    "Text Embedding 3 Small (Default)" = "text-embedding-3-small",
+                    "Text Embedding 3 Large (Higher Quality)" = "text-embedding-3-large"
+                  ),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                .password_input("topic_embedding_openai_api_key", "API Key", placeholder = "sk-..."),
+                conditionalPanel(
+                  condition = "output.has_openai_key",
+                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                    icon("check-circle"), " Key stored. Enter new key to override.")
+                )
+              ),
+  
+              conditionalPanel(
+                condition = "input.topic_embedding_provider == 'gemini'",
+                selectizeInput(
+                  "topic_embedding_gemini_model",
+                  "Gemini Model",
+                  choices = c("Gemini Embedding 001" = "gemini-embedding-001"),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                .password_input("topic_embedding_gemini_api_key", "API Key", placeholder = "AIza..."),
+                conditionalPanel(
+                  condition = "output.has_gemini_key",
+                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                    icon("check-circle"), " Key stored. Enter new key to override.")
+                )
               )
             ),
 
@@ -997,21 +1004,21 @@ Focus on incorporating the most significant keywords while following the guideli
               condition = "input.embedding_backend == 'python'",
               sliderInput(
                 "embedding_umap_neighbors",
-                "Neighbors:",
+                "Neighbors",
                 value = 15,
                 min = 5,
                 max = 50
               ),
               sliderInput(
                 "embedding_umap_n_components",
-                "UMAP dimensions:",
+                "UMAP dimensions",
                 value = 5,
                 min = 2,
                 max = 50
               ),
               sliderInput(
                 "embedding_umap_min_dist",
-                "Min distance (0.0 = tight clusters for topic modeling):",
+                "Min distance (0.0 = tight clusters for topic modeling)",
                 value = 0.0,
                 min = 0.0,
                 max = 0.99,
@@ -1019,7 +1026,7 @@ Focus on incorporating the most significant keywords while following the guideli
               ),
               selectInput(
                 "embedding_umap_metric",
-                "Distance metric:",
+                "Distance metric",
                 choices = c(
                   "Cosine (recommended for text)" = "cosine",
                   "Euclidean" = "euclidean"
@@ -1028,14 +1035,14 @@ Focus on incorporating the most significant keywords while following the guideli
               ),
               sliderInput(
                 "embedding_min_topic_size",
-                "Min cluster size:",
+                "Min cluster size",
                 value = 10,
                 min = 2,
                 max = 50
               ),
               selectInput(
                 "embedding_cluster_selection",
-                "Cluster selection method:",
+                "Cluster selection method",
                 choices = c(
                   "EOM (broader topics, default)" = "eom",
                   "Leaf (smaller, focused topics)" = "leaf"
@@ -1048,7 +1055,7 @@ Focus on incorporating the most significant keywords while following the guideli
               condition = "input.embedding_backend == 'r'",
               selectInput(
                 "embedding_dimred_method",
-                "Dimensionality reduction:",
+                "Dimensionality reduction",
                 choices = c(
                   "UMAP" = "umap",
                   "t-SNE" = "tsne",
@@ -1061,21 +1068,21 @@ Focus on incorporating the most significant keywords while following the guideli
                 condition = "input.embedding_dimred_method == 'umap'",
                 sliderInput(
                   "embedding_r_umap_neighbors",
-                  "Neighbors:",
+                  "Neighbors",
                   value = 15,
                   min = 5,
                   max = 50
                 ),
                 sliderInput(
                   "embedding_r_umap_n_components",
-                  "UMAP dimensions:",
+                  "UMAP dimensions",
                   value = 5,
                   min = 2,
                   max = 50
                 ),
                 sliderInput(
                   "embedding_r_umap_min_dist",
-                  "Min distance (0.0 = tight clusters for topic modeling):",
+                  "Min distance (0.0 = tight clusters for topic modeling)",
                   value = 0.0,
                   min = 0.0,
                   max = 0.5,
@@ -1083,7 +1090,7 @@ Focus on incorporating the most significant keywords while following the guideli
                 ),
                 selectInput(
                   "embedding_r_umap_metric",
-                  "Distance metric:",
+                  "Distance metric",
                   choices = c(
                     "Cosine (recommended for text)" = "cosine",
                     "Euclidean" = "euclidean"
@@ -1096,7 +1103,7 @@ Focus on incorporating the most significant keywords while following the guideli
                 condition = "input.embedding_dimred_method == 'tsne'",
                 sliderInput(
                   "embedding_tsne_perplexity",
-                  "Perplexity:",
+                  "Perplexity",
                   value = 30,
                   min = 5,
                   max = 100
@@ -1107,7 +1114,7 @@ Focus on incorporating the most significant keywords while following the guideli
                 condition = "input.embedding_dimred_method == 'pca'",
                 sliderInput(
                   "embedding_pca_dims",
-                  "Components:",
+                  "Components",
                   value = 50,
                   min = 10,
                   max = 200
@@ -1116,7 +1123,7 @@ Focus on incorporating the most significant keywords while following the guideli
 
               selectInput(
                 "embedding_method_r",
-                "Clustering method:",
+                "Clustering method",
                 choices = c(
                   "DBSCAN (density-based)" = "dbscan",
                   "HDBSCAN" = "hdbscan"
@@ -1128,7 +1135,7 @@ Focus on incorporating the most significant keywords while following the guideli
                 condition = "input.embedding_method_r == 'dbscan'",
                 sliderInput(
                   "embedding_dbscan_eps",
-                  "Epsilon:",
+                  "Epsilon",
                   value = 0.5,
                   min = 0.1,
                   max = 2.0,
@@ -1136,7 +1143,7 @@ Focus on incorporating the most significant keywords while following the guideli
                 ),
                 sliderInput(
                   "embedding_dbscan_minpts",
-                  "Min points:",
+                  "Min points",
                   value = 5,
                   min = 2,
                   max = 20
@@ -1147,7 +1154,7 @@ Focus on incorporating the most significant keywords while following the guideli
                 condition = "input.embedding_method_r == 'hdbscan'",
                 sliderInput(
                   "embedding_r_min_cluster_size",
-                  "Min cluster size:",
+                  "Min cluster size",
                   value = 5,
                   min = 2,
                   max = 50
@@ -1165,7 +1172,7 @@ Focus on incorporating the most significant keywords while following the guideli
               condition = "input.embedding_backend == 'fixed'",
               numericInput(
                 "embedding_fixed_n_topics",
-                "Number of topics:",
+                "Number of topics",
                 value = 10,
                 min = 2,
                 max = 50,
@@ -1173,7 +1180,7 @@ Focus on incorporating the most significant keywords while following the guideli
               ),
               selectInput(
                 "embedding_fixed_clustering",
-                "Clustering algorithm:",
+                "Clustering algorithm",
                 choices = c(
                   "K-means" = "kmeans",
                   "Hierarchical" = "hierarchical"
@@ -1182,7 +1189,7 @@ Focus on incorporating the most significant keywords while following the guideli
               ),
               sliderInput(
                 "embedding_fixed_min_topic_size",
-                "Min topic size:",
+                "Min topic size",
                 value = 3,
                 min = 2,
                 max = 50
@@ -1212,7 +1219,7 @@ Focus on incorporating the most significant keywords while following the guideli
                      style = "font-size: var(--font-size-sm); color: #475569; margin-top: 2px;"),
               selectInput(
                 "confirm_balance",
-                "Balance categories:",
+                "Balance categories",
                 choices = c("No" = "none", "Downsample" = "downsample"),
                 selected = "none"
               ),
@@ -1273,21 +1280,15 @@ Focus on incorporating the most significant keywords while following the guideli
             tabPanel(
               "Setup",
               value = 4,
-              shinyBS::bsCollapse(
-                open = 0,
-                shinyBS::bsCollapsePanel(
-                  p(strong("Click to set plot dimensions"),
-                    class = "plot-dimensions-text"
-                  ),
-                  value = 4,
-                  style = "success",
-                  p(strong("Dimensions of the plots")),
+              tags$details(
+                class = "qc-options plot-size",
+                tags$summary("Plot size"),
                   div(
                     style = "display:inline-block",
                     sliderInput(
                       inputId = "height_search_k",
                       post = " px",
-                      label = "height",
+                      label = "Height",
                       min = 200,
                       max = 4000,
                       step = 5,
@@ -1299,14 +1300,13 @@ Focus on incorporating the most significant keywords while following the guideli
                     sliderInput(
                       inputId = "width_search_k",
                       post = " px",
-                      label = "width",
+                      label = "Width",
                       min = 500,
                       max = 3000,
                       step = 5,
                       value = 1000
                     )
                   )
-                )
               ),
               conditionalPanel(
                 condition = "output.has_search_k_results == true",
@@ -1333,18 +1333,8 @@ Focus on incorporating the most significant keywords while following the guideli
                     icon = icon("table"),
                     value = "quality",
                     br(),
-                    wellPanel(
-                      style = "background-color: #f0f8ff; border: 1px solid #4682b4;",
-                      p("Overall Score = Coherence(z) + Exclusivity(z) - Residual(z) + Heldout(z)",
-                        style = "font-family: monospace; font-size: 16px; font-weight: bold;"),
-                      tags$div(
-                        style = "font-size: 16px; margin-top: 10px; line-height: 1.6;",
-                        p(tags$b("Coherence:"), " How interpretable topics are based on co-occurring words", style = "margin: 5px 0;"),
-                        p(tags$b("Exclusivity:"), " How distinctive topics are from each other", style = "margin: 5px 0;"),
-                        p(tags$b("Residual:"), " Model fit to data (lower is better)", style = "margin: 5px 0;"),
-                        p(tags$b("Heldout:"), " Model's ability to generalize to new data", style = "margin: 5px 0;")
-                      )
-                    ),
+                    tags$p("Overall score = coherence + exclusivity + held-out likelihood - residuals (z-scores). Higher is better.",
+                           class = "qc-tip"),
                     br(),
                     DT::dataTableOutput("quality_summary_table")
                   ),
@@ -1353,7 +1343,6 @@ Focus on incorporating the most significant keywords while following the guideli
                     icon = icon("chart-simple"),
                     value = "comparison",
                     br(),
-                    .tab_placeholder("chart-simple", "Run diagnostics to plot coherence against exclusivity for each model"),
                     uiOutput("model_comparison_plot_uiOutput")
                   ),
                   tabPanel(
@@ -1380,39 +1369,33 @@ Focus on incorporating the most significant keywords while following the guideli
                 condition = "output.has_search_k_results == false && input.topic_modeling_path == 'probability'",
                 .tab_placeholder(
                   "search-plus",
-                  "Configure K range and click ",
+                  "Set the K range and click ",
                   .hl("'Search K'"),
-                  " to find optimal topic numbers"
+                  "."
                 )
               ),
               conditionalPanel(
                 condition = "output.has_word_topic_results == false && input.topic_modeling_path == 'embedding'",
                 .tab_placeholder(
                   "cogs",
-                  "Configure settings and click ",
+                  "Click ",
                   .hl("'Run Model'"),
-                  " to discover topics"
+                  " to find topics"
                 )
               )
             ),
             tabPanel(
               "Word-Topic",
               value = 5,
-              shinyBS::bsCollapse(
-                open = 0,
-                shinyBS::bsCollapsePanel(
-                  p(strong("Click to set plot dimensions"),
-                    class = "plot-dimensions-text"
-                  ),
-                  value = 1,
-                  style = "success",
-                  p(strong("Dimensions of the plot")),
+              tags$details(
+                class = "qc-options plot-size",
+                tags$summary("Plot size"),
                   div(
                     style = "display:inline-block",
                     sliderInput(
                       inputId = "height",
                       post = " px",
-                      label = "height",
+                      label = "Height",
                       min = 200,
                       max = 4000,
                       step = 5,
@@ -1424,14 +1407,13 @@ Focus on incorporating the most significant keywords while following the guideli
                     sliderInput(
                       inputId = "width",
                       post = " px",
-                      label = "width",
+                      label = "Width",
                       min = 500,
                       max = 3000,
                       step = 5,
                       value = 1000
                     )
                   )
-                )
               ),
               tags$style(
                 HTML(
@@ -1445,24 +1427,16 @@ Focus on incorporating the most significant keywords while following the guideli
                 condition = "output.has_word_topic_results == true",
                 uiOutput("topic_term_message"),
                 uiOutput("topic_term_plot_uiOutput"),
-                br(),
                 uiOutput("topic_term_table_uiOutput"),
-                br(),
-                conditionalPanel(
-                  condition = "output.has_generated_labels == true",
-                  h4("Generated Topic Labels"),
-                  DT::dataTableOutput("generated_labels_table"),
-                  br()
-                )
+                br()
               ),
               conditionalPanel(
                 condition = "output.has_word_topic_results == false && input.topic_modeling_path == 'probability'",
                 .tab_placeholder(
                   "project-diagram",
-                  "Search K,
-                  and then click ",
-                  .hl("'Display'"),
-                  " to view word-topic distributions"
+                  "Click ",
+                  .hl("'Run Model'"),
+                  " to see topic terms"
                 )
               ),
               conditionalPanel(
@@ -1486,16 +1460,13 @@ Focus on incorporating the most significant keywords while following the guideli
                   condition = "output.has_generated_content == true",
                   DT::dataTableOutput("generated_content_table"),
                   br(),
-                  downloadButton("download_generated_content", "Download CSV")
+                  downloadButton("download_generated_content", "Download", title = "Download CSV")
                 ),
                 conditionalPanel(
                   condition = "output.has_generated_content == false",
                   .tab_placeholder(
                     tags$i(class = "fas fa-file-alt", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
-                    "Run topic modeling first,
-                    then configure settings in the sidebar and click ",
-                    .hl("'Generate Content'"),
-                    " to create content from your topics.",
+                    "Run a topic model, then click ", .hl("'Generate Content'"), ".",
                     width = NULL
                   )
                 )
@@ -1505,21 +1476,15 @@ Focus on incorporating the most significant keywords while following the guideli
             tabPanel(
               "Document-Topic",
               value = 6,
-              shinyBS::bsCollapse(
-                open = 0,
-                shinyBS::bsCollapsePanel(
-                  p(strong("Click to set plot dimensions"),
-                    class = "plot-dimensions-text"
-                  ),
-                  value = 1,
-                  style = "success",
-                  p(strong("Dimensions of the plot")),
+              tags$details(
+                class = "qc-options plot-size",
+                tags$summary("Plot size"),
                   div(
                     style = "display:inline-block",
                     sliderInput(
                       inputId = "height_topic_prevalence",
                       post = " px",
-                      label = "height",
+                      label = "Height",
                       min = 200,
                       max = 4000,
                       step = 5,
@@ -1531,14 +1496,13 @@ Focus on incorporating the most significant keywords while following the guideli
                     sliderInput(
                       inputId = "width_topic_prevalence",
                       post = " px",
-                      label = "width",
+                      label = "Width",
                       min = 500,
                       max = 3000,
                       step = 5,
                       value = 1000
                     )
                   )
-                )
               ),
               tags$style(
                 HTML(
@@ -1551,25 +1515,24 @@ Focus on incorporating the most significant keywords while following the guideli
               conditionalPanel(
                 condition = "output.has_document_topic_results == true",
                 uiOutput("topic_prevalence_plot_uiOutput"),
-                br(),
                 uiOutput("topic_prevalence_table_uiOutput")
               ),
               conditionalPanel(
                 condition = "output.has_document_topic_results == false && input.topic_modeling_path == 'probability'",
                 .tab_placeholder(
                   "file-alt",
-                  "Complete ",
-                  .hl("Word-Topic tab"),
-                  " to view document-topic distributions"
+                  "Run the model in ",
+                  .hl("Word-Topic"),
+                  " first"
                 )
               ),
               conditionalPanel(
                 condition = "output.has_document_topic_results == false && input.topic_modeling_path == 'embedding'",
                 .tab_placeholder(
                   "file-alt",
-                  "Complete ",
-                  .hl("Word-Topic tab"),
-                  " to view document-topic distributions"
+                  "Run the model in ",
+                  .hl("Word-Topic"),
+                  " first"
                 )
               )
             ),
@@ -1588,8 +1551,8 @@ Focus on incorporating the most significant keywords while following the guideli
                 condition = "output.has_quotes == false",
                 .tab_placeholder(
                   "quote-right",
-                  "Run topic model and select a topic to view ",
-                  .hl("representative quotes")
+                  "Run the model, then pick a topic to see ",
+                  .hl("quotes")
                 )
               )
             ),
@@ -1606,28 +1569,22 @@ Focus on incorporating the most significant keywords while following the guideli
                   "calculator",
                   "Click ",
                   .hl("'Estimate'"),
-                  " button to generate effect estimates"
+                  " to see effects"
                 )
               )
             ),
             tabPanel(
               "Categorical",
               value = 9,
-              shinyBS::bsCollapse(
-                open = 0,
-                shinyBS::bsCollapsePanel(
-                  p(strong("Click to set plot dimensions"),
-                    class = "plot-dimensions-text"
-                  ),
-                  value = 1,
-                  style = "success",
-                  p(strong("Dimensions of the plot")),
+              tags$details(
+                class = "qc-options plot-size",
+                tags$summary("Plot size"),
                   div(
                     style = "display:inline-block",
                     sliderInput(
                       inputId = "height_cat_plot",
                       post = " px",
-                      label = "height",
+                      label = "Height",
                       min = 200,
                       max = 4000,
                       step = 5,
@@ -1639,14 +1596,13 @@ Focus on incorporating the most significant keywords while following the guideli
                     sliderInput(
                       inputId = "width_cat_plot",
                       post = " px",
-                      label = "width",
+                      label = "Width",
                       min = 500,
                       max = 3000,
                       step = 5,
                       value = 1000
                     )
                   )
-                )
               ),
               tags$style(
                 HTML(
@@ -1666,32 +1622,22 @@ Focus on incorporating the most significant keywords while following the guideli
                 condition = "output.has_categorical_plot == false",
                 .tab_placeholder(
                   "chart-bar",
-                  "Estimate effects,
-                  select categorical covariate,
-                  then click ",
-                  .hl("'Display'"),
-                  " to visualize topic prevalence by categories"
+                  "Estimate effects, then click ", .hl("'Display'"), " to plot topics by category"
                 )
               )
             ),
             tabPanel(
               "Continuous",
               value = 10,
-              shinyBS::bsCollapse(
-                open = 0,
-                shinyBS::bsCollapsePanel(
-                  p(strong("Click to set plot dimensions"),
-                    class = "plot-dimensions-text"
-                  ),
-                  value = 1,
-                  style = "success",
-                  p(strong("Dimensions of the plot")),
+              tags$details(
+                class = "qc-options plot-size",
+                tags$summary("Plot size"),
                   div(
                     style = "display:inline-block",
                     sliderInput(
                       inputId = "height_con_plot",
                       post = " px",
-                      label = "height",
+                      label = "Height",
                       min = 200,
                       max = 4000,
                       step = 5,
@@ -1703,14 +1649,13 @@ Focus on incorporating the most significant keywords while following the guideli
                     sliderInput(
                       inputId = "width_con_plot",
                       post = " px",
-                      label = "width",
+                      label = "Width",
                       min = 500,
                       max = 3000,
                       step = 5,
                       value = 1000
                     )
                   )
-                )
               ),
               tags$style(
                 HTML(
@@ -1730,11 +1675,7 @@ Focus on incorporating the most significant keywords while following the guideli
                 condition = "output.has_continuous_plot == false",
                 .tab_placeholder(
                   "chart-line",
-                  "Estimate effects,
-                  select continuous covariate,
-                  then click ",
-                  .hl("'Display'"),
-                  " to visualize topic prevalence trends"
+                  "Estimate effects, then click ", .hl("'Display'"), " to plot topic trends"
                 )
               )
             )
@@ -1781,7 +1722,7 @@ lexical_analysis_ui_content <- function() {
               tags$h5(HTML("<strong>Part-of-Speech Configuration</strong> <a href='https://universaldependencies.org/u/pos/' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showPOSInfo", icon("info-circle"),
                         style = "color: #337ab7; font-size: 16px;",
-                        title = "Click for POS tags guide",
+                        title = "POS tags guide",
                         `aria-label` = "POS tags guide")
             ),
             selectizeInput(
@@ -1828,11 +1769,11 @@ lexical_analysis_ui_content <- function() {
               tags$h5(HTML("<strong>Morphology Analysis</strong>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showMorphInfo", icon("info-circle"),
                          style = "color: #337ab7; font-size: 16px;",
-                         title = "Click for morphology guide",
+                         title = "Morphology guide",
                          `aria-label` = "Morphology guide")
             ),
             tags$p(
-              "Run POS tagging first, then select features to analyze.",
+              "Run POS Tags first.",
               style = "font-size: 16px; color: #475569; margin-bottom: 10px;"
             ),
             uiOutput("morph_status_ui"),
@@ -1865,7 +1806,7 @@ lexical_analysis_ui_content <- function() {
               tags$h5(HTML("<strong>Dependency Parsing</strong> <a href='https://universaldependencies.org/u/dep/' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showDepInfo", icon("info-circle"),
                          style = "color: #337ab7; font-size: 16px;",
-                         title = "Click for dependency relations guide",
+                         title = "Dependency guide",
                          `aria-label` = "Dependency relations guide")
             )
           ),
@@ -1893,7 +1834,7 @@ lexical_analysis_ui_content <- function() {
               tags$h5(HTML("<strong>Lexical Diversity Analysis</strong> <a href='https://github.com/quanteda/quanteda.textstats' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px; color: #337ab7;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showLexDivMetricsInfo", icon("info-circle"),
                         style = "color: #337ab7; font-size: 16px;",
-                        title = "Click for detailed metric descriptions",
+                        title = "Diversity metrics guide",
                         `aria-label` = "Lexical diversity metric descriptions")
             ),
             selectizeInput(
@@ -1934,7 +1875,7 @@ lexical_analysis_ui_content <- function() {
               tags$h5(HTML("<strong>Readability Analysis</strong> <a href='https://github.com/quanteda/quanteda.textstats' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showReadabilityMetricsInfo", icon("info-circle"),
                         style = "color: #337ab7; font-size: 16px;",
-                        title = "Click for detailed metric descriptions",
+                        title = "Readability metrics guide",
                         `aria-label` = "Readability metric descriptions")
             ),
             selectizeInput(
@@ -1951,7 +1892,7 @@ lexical_analysis_ui_content <- function() {
             br(),
             uiOutput("readability_text_source_ui"),
             tags$p(
-              "Formulas assume running prose with sentence punctuation; keyword or title fields distort words per sentence.",
+              "Best for full sentences, not titles or keywords.",
               style = "font-size: var(--font-size-sm); color: #475569; margin-top: -5px; margin-bottom: 10px;"
             ),
             checkboxGroupInput(
@@ -1971,7 +1912,7 @@ lexical_analysis_ui_content <- function() {
             tags$h5(strong("Visualization Options"), style = "color: #4269BF; margin-top: 10px; margin-bottom: 10px;"),
             radioButtons(
               "readability_view_type",
-              "View:",
+              "View",
               choices = c(
                 "Overall Distribution" = "distribution",
                 "Group Comparison" = "group",
@@ -1983,7 +1924,7 @@ lexical_analysis_ui_content <- function() {
               condition = "input.readability_view_type == 'group'",
               selectizeInput(
                 "readability_group_var",
-                "Group by:",
+                "Group by",
                 choices = NULL,
                 selected = NULL,
                 multiple = FALSE
@@ -2051,7 +1992,7 @@ lexical_analysis_ui_content <- function() {
               ),
               checkboxInput("keyness_significant_only", "Only adjusted p < .05", value = TRUE),
               tags$p(
-                "Finds words used significantly more in one group vs others.",
+                "Words used more in one group.",
                 style = "font-size: 16px; color: #475569; margin-top: -5px; margin-bottom: 10px;"
               )
             ),
@@ -2073,7 +2014,7 @@ lexical_analysis_ui_content <- function() {
             condition = "input.conditioned2 == 6",
             tags$h5(HTML("<strong>Log Odds Ratio Analysis</strong>"), style = "color: #4269BF; margin-bottom: 10px;"),
             tags$p(
-              "Compare word frequencies between categories to identify distinctive terms.",
+              "Words distinctive to each category.",
               style = "font-size: 16px; color: #475569; margin-bottom: 10px;"
             ),
             selectizeInput(
@@ -2137,7 +2078,7 @@ lexical_analysis_ui_content <- function() {
             condition = "input.conditioned2 == 7",
             tags$h5(HTML("<strong>Lexical Dispersion</strong>"), style = "color: #4269BF; margin-bottom: 10px;"),
             tags$p(
-              "Visualize where selected terms appear across documents.",
+              "Where terms appear across documents.",
               style = "font-size: 16px; color: #475569; margin-bottom: 10px;"
             ),
             uiOutput("dispersion_terms_note"),
@@ -2204,7 +2145,7 @@ lexical_analysis_ui_content <- function() {
                 HTML("<strong>spaCy NER Labels</strong>"),
                 actionLink("showNERInfo", icon("info-circle"),
                           style = "color: #337ab7; font-size: 16px; margin-left: 8px;",
-                          title = "Click for NER guide"),
+                          title = "Entity guide"),
                 style = "color: #4269BF; margin-bottom: 10px;"
               ),
               div(
@@ -2461,7 +2402,7 @@ lexical_analysis_ui_content <- function() {
               tabsetPanel(
                 id = "linguistic_subtabs",
                 tabPanel(
-                  "Word Forms (Lemmas)",
+                  "Lemmas",
                   value = "lemmas",
                   br(),
                   conditionalPanel(
@@ -2470,10 +2411,9 @@ lexical_analysis_ui_content <- function() {
                       "spell-check",
                       "Click ",
                       .hl("'Apply'"),
-                      " to run spaCy linguistic analysis,
-                      or ",
+                      " to run spaCy, or ",
                       .hl("'Skip'"),
-                      " to use standard tokenization.",
+                      " to use standard tokens.",
                       width = 500
                     )
                   ),
@@ -2488,19 +2428,16 @@ lexical_analysis_ui_content <- function() {
                   )
                 ),
                 tabPanel(
-                  "Part-of-Speech Tags",
+                  "POS Tags",
                   value = "pos",
                   br(),
                   conditionalPanel(
                     condition = "output.pos_ready == false",
                     .tab_placeholder(
                       "tags",
-                      "First,
-                      click ",
+                      "Run Word Forms first, then click ",
                       .hl("'Apply'"),
-                      " on the Word Forms tab to run spaCy analysis. Then configure and click ",
-                      .hl("'Apply'"),
-                      " here to view POS tags.",
+                      " here.",
                       width = 500
                     )
                   ),
@@ -2512,17 +2449,16 @@ lexical_analysis_ui_content <- function() {
                   )
                 ),
                 tabPanel(
-                  "Morphological Features",
+                  "Morphology",
                   value = "morphology",
                   br(),
                   conditionalPanel(
                     condition = "output.morph_ready == false",
                     .tab_placeholder(
                       "puzzle-piece",
-                      "First,
-                      run POS tagging on the Word Forms tab. Then select morphological features in the sidebar and click ",
+                      "Run Word Forms first, then click ",
                       .hl("'Analyze Morphology'"),
-                      " to extract features.",
+                      ".",
                       width = 500
                     )
                   ),
@@ -2567,9 +2503,7 @@ lexical_analysis_ui_content <- function() {
                           condition = "output.has_additional_features == false || output.has_any_additional_data == false",
                           .tab_placeholder(
                             "language",
-                            "Select Case,
-                            Mood,
-                            or Aspect checkboxes from the sidebar to display additional morphological features."
+                            "Select Case, Mood, or Aspect in the sidebar."
                           )
                         )
                       ),
@@ -2582,7 +2516,7 @@ lexical_analysis_ui_content <- function() {
                   )
                 ),
                 tabPanel(
-                  "Dependency Parsing",
+                  "Dependencies",
                   value = "dependencies",
                   br(),
                   conditionalPanel(
@@ -2591,7 +2525,7 @@ lexical_analysis_ui_content <- function() {
                       "sitemap",
                       "Click ",
                       .hl("'Apply'"),
-                      " on the Word Forms tab to run spaCy analysis and extract dependency parsing data.",
+                      " on the Word Forms tab first.",
                       width = 500
                     )
                   ),
@@ -2602,7 +2536,7 @@ lexical_analysis_ui_content <- function() {
                       style = "margin-bottom: 15px;",
                       selectInput(
                         "dep_viz_doc",
-                        "Select document to visualize dependencies:",
+                        "Select document to visualize dependencies",
                         choices = NULL,
                         width = "100%"
                       )
@@ -2615,7 +2549,7 @@ lexical_analysis_ui_content <- function() {
                   )
                 ),
                 tabPanel(
-                  "Named Entity Recognition",
+                  "Entities",
                   value = "ner",
                   br(),
                   conditionalPanel(
@@ -2624,7 +2558,7 @@ lexical_analysis_ui_content <- function() {
                       "id-badge",
                       "Click ",
                       .hl("'Apply'"),
-                      " on the Word Forms tab to run spaCy analysis.",
+                      " on the Word Forms tab first.",
                       width = 500
                     )
                   ),
@@ -2655,25 +2589,18 @@ lexical_analysis_ui_content <- function() {
             tabPanel(
               "Frequency",
               value = 2,
-              bsCollapse(
-                open = 0,
-                bsCollapsePanel(
-                  p(strong("Click to set plot height"),
-                    class = "plot-dimensions-text"
-                  ),
-                  value = 2,
-                  style = "success",
-                  p(strong("Height of the plot")),
+              tags$details(
+                class = "qc-options plot-size",
+                tags$summary("Plot size"),
                   sliderInput(
                     inputId = "height_frequency_trends",
                     post = " px",
-                    label = "height",
+                    label = "Height",
                     min = 200,
                     max = 2000,
                     step = 50,
                     value = 500
                   )
-                )
               ),
               conditionalPanel(
                 condition = "output.has_frequency_plot == true",
@@ -2683,11 +2610,7 @@ lexical_analysis_ui_content <- function() {
                 condition = "output.has_frequency_plot == false",
                 .tab_placeholder(
                   "chart-line",
-                  "Select terms,
-                  continuous variable,
-                  and click ",
-                  .hl("'Plot Terms'"),
-                  " to analyze frequency trends"
+                  "Select terms, then click ", .hl("'Plot Terms'"), " to plot frequency trends"
                 )
               )
             ),
@@ -2735,7 +2658,7 @@ lexical_analysis_ui_content <- function() {
                   "balance-scale",
                   "Select a grouping variable and click ",
                   .hl("'Calculate'"),
-                  " to compare word usage between categories.",
+                  " to compare categories.",
                   width = 500
                 )
               ),
@@ -2756,7 +2679,7 @@ lexical_analysis_ui_content <- function() {
                   "chart-line",
                   "Select terms in the sidebar and click ",
                   .hl("'Analyze'"),
-                  " to visualize their dispersion across documents.",
+                  " to plot where they appear.",
                   width = 500
                 )
               ),
@@ -2839,68 +2762,72 @@ semantic_analysis_ui_content <- function() {
             conditionalPanel(
               condition = "input.semantic_feature_space == 'embeddings'",
               tags$label("Embedding Configuration", style = "font-weight: 600; margin-bottom: 8px; display: block; color: #4269BF;"),
-              tags$p(class = "text-muted", style = "font-size: 16px; margin-bottom: 10px;", "Document-to-document similarity using vector embeddings."),
+              tags$p(class = "text-muted", style = "font-size: 16px; margin-bottom: 10px;", "Compares documents by meaning."),
               uiOutput("embedding_status_ui"),
-              radioButtons(
-                "embedding_provider",
-                "AI Provider:",
-                choices = .embed_provider_choices,
-                selected = .embed_provider_default,
-                inline = FALSE
-              ),
-              conditionalPanel(
-                condition = "input.embedding_provider == 'sentence-transformers'",
-                selectizeInput(
-                  "embedding_st_model",
-                  "Model:",
-                  choices = c(
-                    "all-MiniLM-L6-v2 (Fast)" = "all-MiniLM-L6-v2",
-                    "all-mpnet-base-v2 (Higher Quality)" = "all-mpnet-base-v2",
-                    "BGE Small EN v1.5 (Fast + Strong Retrieval)" = "BAAI/bge-small-en-v1.5",
-                    "BGE Base EN v1.5 (BERTopic Optimized)" = "BAAI/bge-base-en-v1.5",
-                    "E5 Base v2 (Instructor-tuned)" = "intfloat/e5-base-v2",
-                    "Nomic Embed Text v2 (Multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
-                    "GTE Multilingual Base (Fast, Multilingual)" = "Alibaba-NLP/gte-multilingual-base"
+              tags$details(
+                class = "ai-provider",
+                tags$summary("AI provider", tags$span(class = "ai-provider-name")),
+                radioButtons(
+                  "embedding_provider",
+                  "AI Provider",
+                  choices = .embed_provider_choices,
+                  selected = .embed_provider_default,
+                  inline = FALSE
+                ),
+                conditionalPanel(
+                  condition = "input.embedding_provider == 'sentence-transformers'",
+                  selectizeInput(
+                    "embedding_st_model",
+                    "Model",
+                    choices = c(
+                      "all-MiniLM-L6-v2 (Fast)" = "all-MiniLM-L6-v2",
+                      "all-mpnet-base-v2 (Higher Quality)" = "all-mpnet-base-v2",
+                      "BGE Small EN v1.5 (Fast + Strong Retrieval)" = "BAAI/bge-small-en-v1.5",
+                      "BGE Base EN v1.5 (BERTopic Optimized)" = "BAAI/bge-base-en-v1.5",
+                      "E5 Base v2 (Instructor-tuned)" = "intfloat/e5-base-v2",
+                      "Nomic Embed Text v2 (Multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
+                      "GTE Multilingual Base (Fast, Multilingual)" = "Alibaba-NLP/gte-multilingual-base"
+                    ),
+                    selected = NULL,
+                    options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                   ),
-                  selected = NULL,
-                  options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  tags$p(
+                    class = "text-muted",
+                    style = "font-size: 16px;",
+                    "Requires Python + sentence-transformers."
+                  )
                 ),
-                tags$p(
-                  class = "text-muted",
-                  style = "font-size: 16px;",
-                  "Requires Python + sentence-transformers."
-                )
-              ),
-              conditionalPanel(
-                condition = "input.embedding_provider == 'openai'",
-                selectizeInput(
-                  "embedding_openai_model",
-                  "OpenAI Model:",
-                  choices = c("Text Embedding 3 Small (Default)" = "text-embedding-3-small", "Text Embedding 3 Large (Higher Quality)" = "text-embedding-3-large"),
-                  selected = NULL,
-                  options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
-                ),
-                .password_input("embedding_openai_api_key", "API Key:", placeholder = "sk-..."),
                 conditionalPanel(
-                  condition = "output.has_openai_key",
-                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                    icon("check-circle"), " Key stored. Enter new key to override.")
-                )
-              ),
-              conditionalPanel(
-                condition = "input.embedding_provider == 'gemini'",
-                selectizeInput(
-                  "embedding_gemini_model",
-                  "Gemini Model:",
-                  choices = c("Gemini Embedding 001" = "gemini-embedding-001", "Gemini Embedding 2 Preview" = "gemini-embedding-2-preview"),
-                  selected = NULL,
-                  options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  condition = "input.embedding_provider == 'openai'",
+                  selectizeInput(
+                    "embedding_openai_model",
+                    "OpenAI Model",
+                    choices = c("Text Embedding 3 Small (Default)" = "text-embedding-3-small", "Text Embedding 3 Large (Higher Quality)" = "text-embedding-3-large"),
+                    selected = NULL,
+                    options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  ),
+                  .password_input("embedding_openai_api_key", "API Key", placeholder = "sk-..."),
+                  conditionalPanel(
+                    condition = "output.has_openai_key",
+                    tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                      icon("check-circle"), " Key stored. Enter new key to override.")
+                  )
                 ),
-                .password_input("embedding_gemini_api_key", "API Key:", placeholder = "AIza..."),
                 conditionalPanel(
-                  condition = "output.has_gemini_key",
-                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                    icon("check-circle"), " Key stored. Enter new key to override.")
+                  condition = "input.embedding_provider == 'gemini'",
+                  selectizeInput(
+                    "embedding_gemini_model",
+                    "Gemini Model",
+                    choices = c("Gemini Embedding 001" = "gemini-embedding-001", "Gemini Embedding 2 Preview" = "gemini-embedding-2-preview"),
+                    selected = NULL,
+                    options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  ),
+                  .password_input("embedding_gemini_api_key", "API Key", placeholder = "AIza..."),
+                  conditionalPanel(
+                    condition = "output.has_gemini_key",
+                    tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                      icon("check-circle"), " Key stored. Enter new key to override.")
+                  )
                 )
               ),
               div(
@@ -2933,30 +2860,30 @@ semantic_analysis_ui_content <- function() {
               class = "status-sidebar-success",
               style = "display: none;",
               tags$i(class = "fa fa-check-circle status-icon status-icon-success"),
-              tags$span("Words similarity data calculated and ready")
+              tags$span("Words similarity ready.")
             ),
             tags$div(
               id = "ngrams_similarity_ready_status",
               class = "status-sidebar-success",
               style = "display: none;",
               tags$i(class = "fa fa-check-circle status-icon status-icon-success"),
-              tags$span("N-grams similarity data calculated and ready")
+              tags$span("N-grams similarity ready.")
             ),
             tags$div(
               id = "topics_similarity_ready_status",
               class = "status-sidebar-success",
               style = "display: none;",
               tags$i(class = "fa fa-check-circle status-icon status-icon-success"),
-              tags$span("Topics similarity data calculated and ready")
+              tags$span("Topics similarity ready.")
             ),
             tags$div(
               id = "embeddings_similarity_ready_status",
               class = "status-sidebar-success",
               style = "display: none;",
               tags$i(class = "fa fa-check-circle status-icon status-icon-success"),
-              tags$span("Embeddings similarity data calculated and ready")
+              tags$span("Embeddings similarity ready.")
             ),
-            actionButton("visualize_similarity", "Visualize Results", class = "btn-primary btn-block", icon = icon("chart-bar"))
+            actionButton("visualize_similarity", "Visualize", class = "btn-primary btn-block", icon = icon("chart-bar"))
           ),
 
           # Comparative Analysis Controls (new subtab)
@@ -2965,8 +2892,7 @@ semantic_analysis_ui_content <- function() {
             tags$label(HTML("<strong>Comparative Analysis</strong>"), style = "font-weight: 700; margin-bottom: 8px; display: block;"),
             tags$div(
               class = "status-main-info",
-              tags$i(class = "fas fa-info-circle status-icon status-icon-info"),
-              "Compare reference category against others to identify unique content, gaps, and cross-category opportunities."
+              "Compare one category with the others."
             ),
             uiOutput("gap_reference_category_ui"),
             sliderInput(
@@ -2979,22 +2905,22 @@ semantic_analysis_ui_content <- function() {
               "Cross-category max",
               min = 0.6, max = 1.0, value = 0.8, step = 0.05
             ),
-            actionButton("run_gap_analysis", "Run Comparative Analysis", class = "btn-info btn-block", icon = icon("search-minus")),
+            actionButton("run_gap_analysis", "Compare", class = "btn-info btn-block", icon = icon("search-minus")),
             tags$div(
               id = "gap_analysis_ready_status",
               class = "status-sidebar-success",
               style = "display: none; margin-top: 10px;",
               tags$i(class = "fa fa-check-circle status-icon status-icon-success"),
-              tags$span("Comparative analysis complete")
+              tags$span("Comparative analysis done.")
             )
           ),
 
           conditionalPanel(
             condition = "input.semantic_analysis_tabs == 'search'",
-            tags$p(class = "text-muted", style = "font-size: 16px; margin-bottom: 10px;", "Query-to-document retrieval across the corpus."),
+            tags$p(class = "text-muted", style = "font-size: 16px; margin-bottom: 10px;", "Finds documents that match a query."),
             selectInput(
               "search_method",
-              "Search method:",
+              "Search method",
               choices = c(
                 "Keyword" = "keyword",
                 "Words" = "words",
@@ -3010,109 +2936,117 @@ semantic_analysis_ui_content <- function() {
             ),
             conditionalPanel(
               condition = "input.search_method == 'embeddings'",
-              radioButtons(
-                "search_embedding_provider",
-                "AI Provider:",
-                choices = .embed_provider_choices,
-                selected = .embed_provider_default
-              ),
-              conditionalPanel(
-                condition = "input.search_embedding_provider == 'sentence-transformers'",
-                selectizeInput(
-                  "search_embedding_st_model",
-                  "Model:",
-                  choices = c(
-                    "all-MiniLM-L6-v2 (Fast)" = "all-MiniLM-L6-v2",
-                    "all-mpnet-base-v2 (Higher Quality)" = "all-mpnet-base-v2",
-                    "BGE Small EN v1.5 (Fast + Strong Retrieval)" = "BAAI/bge-small-en-v1.5",
-                    "BGE Base EN v1.5 (BERTopic Optimized)" = "BAAI/bge-base-en-v1.5",
-                    "E5 Base v2 (Instructor-tuned)" = "intfloat/e5-base-v2",
-                    "Nomic Embed Text v2 (Multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
-                    "GTE Multilingual Base (Fast, Multilingual)" = "Alibaba-NLP/gte-multilingual-base"
-                  ),
-                  selected = NULL,
-                  options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+              tags$details(
+                class = "ai-provider",
+                tags$summary("AI provider", tags$span(class = "ai-provider-name")),
+                radioButtons(
+                  "search_embedding_provider",
+                  "AI Provider",
+                  choices = .embed_provider_choices,
+                  selected = .embed_provider_default
                 ),
-                tags$p(
-                  class = "text-muted",
-                  style = "font-size: 16px;",
-                  "Requires Python + sentence-transformers."
-                )
-              ),
-              conditionalPanel(
-                condition = "input.search_embedding_provider == 'openai'",
-                selectizeInput(
-                  "search_embedding_openai_model",
-                  "OpenAI Model:",
-                  choices = c(
-                    "Text Embedding 3 Small (Default)" = "text-embedding-3-small",
-                    "Text Embedding 3 Large (Higher Quality)" = "text-embedding-3-large"
-                  ),
-                  selected = NULL,
-                  options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
-                ),
-                .password_input("search_embedding_openai_api_key", "API Key:", placeholder = "sk-..."),
                 conditionalPanel(
-                  condition = "output.has_openai_key",
-                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                    icon("check-circle"), " Key stored. Enter new key to override.")
-                )
-              ),
-              conditionalPanel(
-                condition = "input.search_embedding_provider == 'gemini'",
-                selectizeInput(
-                  "search_embedding_gemini_model",
-                  "Gemini Model:",
-                  choices = c("Gemini Embedding 001" = "gemini-embedding-001", "Gemini Embedding 2 Preview" = "gemini-embedding-2-preview"),
-                  selected = NULL,
-                  options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  condition = "input.search_embedding_provider == 'sentence-transformers'",
+                  selectizeInput(
+                    "search_embedding_st_model",
+                    "Model",
+                    choices = c(
+                      "all-MiniLM-L6-v2 (Fast)" = "all-MiniLM-L6-v2",
+                      "all-mpnet-base-v2 (Higher Quality)" = "all-mpnet-base-v2",
+                      "BGE Small EN v1.5 (Fast + Strong Retrieval)" = "BAAI/bge-small-en-v1.5",
+                      "BGE Base EN v1.5 (BERTopic Optimized)" = "BAAI/bge-base-en-v1.5",
+                      "E5 Base v2 (Instructor-tuned)" = "intfloat/e5-base-v2",
+                      "Nomic Embed Text v2 (Multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
+                      "GTE Multilingual Base (Fast, Multilingual)" = "Alibaba-NLP/gte-multilingual-base"
+                    ),
+                    selected = NULL,
+                    options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  ),
+                  tags$p(
+                    class = "text-muted",
+                    style = "font-size: 16px;",
+                    "Requires Python + sentence-transformers."
+                  )
                 ),
-                .password_input("search_embedding_gemini_api_key", "API Key:", placeholder = "AIza..."),
                 conditionalPanel(
-                  condition = "output.has_gemini_key",
-                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                    icon("check-circle"), " Key stored. Enter new key to override.")
+                  condition = "input.search_embedding_provider == 'openai'",
+                  selectizeInput(
+                    "search_embedding_openai_model",
+                    "OpenAI Model",
+                    choices = c(
+                      "Text Embedding 3 Small (Default)" = "text-embedding-3-small",
+                      "Text Embedding 3 Large (Higher Quality)" = "text-embedding-3-large"
+                    ),
+                    selected = NULL,
+                    options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  ),
+                  .password_input("search_embedding_openai_api_key", "API Key", placeholder = "sk-..."),
+                  conditionalPanel(
+                    condition = "output.has_openai_key",
+                    tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                      icon("check-circle"), " Key stored. Enter new key to override.")
+                  )
+                ),
+                conditionalPanel(
+                  condition = "input.search_embedding_provider == 'gemini'",
+                  selectizeInput(
+                    "search_embedding_gemini_model",
+                    "Gemini Model",
+                    choices = c("Gemini Embedding 001" = "gemini-embedding-001", "Gemini Embedding 2 Preview" = "gemini-embedding-2-preview"),
+                    selected = NULL,
+                    options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  ),
+                  .password_input("search_embedding_gemini_api_key", "API Key", placeholder = "AIza..."),
+                  conditionalPanel(
+                    condition = "output.has_gemini_key",
+                    tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                      icon("check-circle"), " Key stored. Enter new key to override.")
+                  )
                 )
               )
             ),
             conditionalPanel(
               condition = "input.search_method == 'rag'",
-              radioButtons(
-                "rag_provider",
-                "AI Provider:",
-                choices = .llm_provider_choices_local,
-                selected = .llm_provider_default
-              ),
-              conditionalPanel(
-                condition = "input.rag_provider == 'openai'",
-                selectizeInput(
-                  "rag_openai_model",
-                  "OpenAI Model:",
-                  choices = c("GPT-4.1 Mini (Default, fast)" = "gpt-4.1-mini", "GPT-4.1 (Accurate)" = "gpt-4.1"),
-                  selected = NULL,
-                  options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+              tags$details(
+                class = "ai-provider",
+                tags$summary("AI provider", tags$span(class = "ai-provider-name")),
+                radioButtons(
+                  "rag_provider",
+                  "AI Provider",
+                  choices = .llm_provider_choices_local,
+                  selected = .llm_provider_default
                 ),
-                .password_input("rag_openai_api_key", "API Key:", placeholder = "sk-..."),
                 conditionalPanel(
-                  condition = "output.has_openai_key",
-                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                    icon("check-circle"), " Key stored. Enter new key to override.")
-                )
-              ),
-              conditionalPanel(
-                condition = "input.rag_provider == 'gemini'",
-                selectizeInput(
-                  "rag_gemini_model",
-                  "Gemini Model:",
-                  choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
-                  selected = NULL,
-                  options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  condition = "input.rag_provider == 'openai'",
+                  selectizeInput(
+                    "rag_openai_model",
+                    "OpenAI Model",
+                    choices = c("GPT-6 Luna" = "gpt-6-luna"),
+                    selected = NULL,
+                    options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  ),
+                  .password_input("rag_openai_api_key", "API Key", placeholder = "sk-..."),
+                  conditionalPanel(
+                    condition = "output.has_openai_key",
+                    tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                      icon("check-circle"), " Key stored. Enter new key to override.")
+                  )
                 ),
-                .password_input("rag_gemini_api_key", "API Key:", placeholder = "AIza..."),
                 conditionalPanel(
-                  condition = "output.has_gemini_key",
-                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                    icon("check-circle"), " Key stored. Enter new key to override.")
+                  condition = "input.rag_provider == 'gemini'",
+                  selectizeInput(
+                    "rag_gemini_model",
+                    "Gemini Model",
+                    choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
+                    selected = NULL,
+                    options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                  ),
+                  .password_input("rag_gemini_api_key", "API Key", placeholder = "AIza..."),
+                  conditionalPanel(
+                    condition = "output.has_gemini_key",
+                    tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                      icon("check-circle"), " Key stored. Enter new key to override.")
+                  )
                 )
               )
             ),
@@ -3140,20 +3074,18 @@ semantic_analysis_ui_content <- function() {
               tags$h5(HTML("<strong>Find Document Groups</strong> <a href='https://scikit-learn.org/stable/modules/clustering.html' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showClusteringInfo", icon("info-circle"),
                         style = "color: #337ab7; font-size: 16px;",
-                        title = "Learn about document grouping")
+                        title = "Grouping guide")
             ),
 
 
-            wellPanel(
-              style = "padding: 15px; margin-bottom: 15px;",
-              tags$h5(strong("Configuration"), style = "color: #4269BF; margin-bottom: 10px;"),
+            div(
               radioButtons(
                 "clustering_approach",
-                "Discovery mode",
+                "Number of groups",
                 choices = list(
-                  "Automatic" = "auto",
-                  "Manual" = "manual",
-                  "Method" = "method"
+                  "Find automatically" = "auto",
+                  "Set it myself" = "manual",
+                  "Choose an algorithm" = "method"
                 ),
                 selected = "auto"
               ),
@@ -3162,7 +3094,7 @@ semantic_analysis_ui_content <- function() {
                 condition = "input.clustering_approach == 'manual'",
                 numericInput(
                   "manual_n_clusters",
-                  "Number of groups",
+                  "Groups",
                   value = 4,
                   min = 2,
                   max = 15
@@ -3182,16 +3114,14 @@ semantic_analysis_ui_content <- function() {
                   selected = "kmeans"
                 ),
                 tags$p(
-                  tags$i(class = "fa fa-info-circle", style = "margin-right: 5px;"),
-                  tags$strong("Note:"), " Clustering groups documents by similarity. For themes ",
-                  "described by keywords, use the Topic Modeling tab.",
+                  "For keyword themes, use Topic Modeling.",
                   style = "font-size: 16px; color: #6b7280; margin-top: 5px;"
                 ),
                 conditionalPanel(
                   condition = "input.semantic_cluster_method == 'kmeans'",
                   numericInput(
                     "kmeans_n_clusters",
-                    "Number of clusters",
+                    "Groups (0 = automatic)",
                     value = 0,
                     min = 0,
                     max = 20,
@@ -3202,11 +3132,8 @@ semantic_analysis_ui_content <- function() {
             ),
 
             tags$details(
-              style = "margin-top: 15px; margin-bottom: 15px;",
-              tags$summary(
-                style = "cursor: pointer; color: #596D80; font-weight: 600;",
-                "More Settings"
-              ),
+              class = "qc-options",
+              tags$summary("More settings"),
               div(
                 style = "margin-top: 10px; padding: 10px; border-radius: 4px;",
                 sliderInput(
@@ -3241,56 +3168,60 @@ semantic_analysis_ui_content <- function() {
           ),
             conditionalPanel(
               condition = "output.has_clustering_results && input.semantic_analysis_tabs == 'clustering'",
-            wellPanel(
-              style = "padding: 12px; margin-top: 15px; background-color: #f8f9fa;",
-            tags$h5(strong("AI-Powered Cluster Labels"), style = "color: #4269BF; margin-bottom: 15px;"),
+            div(
+              style = "margin-top: 15px;",
+            tags$h5(strong("Group Labels"), style = "color: #4269BF; margin-bottom: 15px;"),
             uiOutput("cluster_labeling_status"),
 
-            radioButtons(
-              "cluster_label_provider",
-              "AI Provider:",
-              choices = .llm_provider_choices_local,
-              selected = .llm_provider_default,
-              inline = FALSE
-            ),
-
-            conditionalPanel(
-              condition = "input.cluster_label_provider == 'openai'",
-              selectizeInput(
-                "cluster_openai_model",
-                "OpenAI Model:",
-                choices = c("GPT-4.1 Mini (Default, fast)" = "gpt-4.1-mini", "GPT-4.1 (Accurate)" = "gpt-4.1"),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+            tags$details(
+              class = "ai-provider",
+              tags$summary("AI provider", tags$span(class = "ai-provider-name")),
+              radioButtons(
+                "cluster_label_provider",
+                "AI Provider",
+                choices = .llm_provider_choices_local,
+                selected = .llm_provider_default,
+                inline = FALSE
               ),
-              .password_input("cluster_openai_api_key", "API Key:", placeholder = "sk-..."),
+  
               conditionalPanel(
-                condition = "output.has_openai_key",
-                tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                  icon("check-circle"), " Key stored. Enter new key to override.")
-              )
-            ),
-
-            conditionalPanel(
-              condition = "input.cluster_label_provider == 'gemini'",
-              selectizeInput(
-                "cluster_gemini_model",
-                "Gemini Model:",
-                choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
-                selected = NULL,
-                options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+                condition = "input.cluster_label_provider == 'openai'",
+                selectizeInput(
+                  "cluster_openai_model",
+                  "OpenAI Model",
+                  choices = c("GPT-6 Luna" = "gpt-6-luna"),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                .password_input("cluster_openai_api_key", "API Key", placeholder = "sk-..."),
+                conditionalPanel(
+                  condition = "output.has_openai_key",
+                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                    icon("check-circle"), " Key stored. Enter new key to override.")
+                )
               ),
-              .password_input("cluster_gemini_api_key", "API Key:", placeholder = "AIza..."),
+  
               conditionalPanel(
-                condition = "output.has_gemini_key",
-                tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-                  icon("check-circle"), " Key stored. Enter new key to override.")
+                condition = "input.cluster_label_provider == 'gemini'",
+                selectizeInput(
+                  "cluster_gemini_model",
+                  "Gemini Model",
+                  choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
+                  selected = NULL,
+                  options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+                ),
+                .password_input("cluster_gemini_api_key", "API Key", placeholder = "AIza..."),
+                conditionalPanel(
+                  condition = "output.has_gemini_key",
+                  tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                    icon("check-circle"), " Key stored. Enter new key to override.")
+                )
               )
             ),
 
             numericInput(
               "top_terms_for_labels",
-              "Top terms per cluster:",
+              "Top terms per group",
               value = 10,
               min = 5,
               max = 20,
@@ -3299,7 +3230,7 @@ semantic_analysis_ui_content <- function() {
 
             actionButton(
               "generate_cluster_labels",
-              "Generate Labels with AI",
+              "Generate Labels",
               class = "btn-primary btn-block",
               icon = .ai_mark()
             )
@@ -3314,33 +3245,26 @@ semantic_analysis_ui_content <- function() {
               condition = "input.semantic_analysis_tabs == 'sentiment'",
               radioButtons(
                 "sentiment_method",
-                "Analysis method",
+                tags$span("Analysis method", title = "Each method is domain-specific. Check it fits the text and spot-check results."),
                 choices = c(
-                  "Lexicon-based (Fast)" = "lexicon",
-                  "Pre-trained Classifier (Accurate)" = "neural",
-                  "LLM (with Explanations)" = "llm"
+                  "Lexicon (fast)" = "lexicon",
+                  "Classifier (accurate)" = "neural",
+                  "LLM (explains)" = "llm"
                 ),
                 selected = "lexicon",
                 inline = FALSE
-              ),
-              tags$small(
-                class = "text-muted",
-                style = "font-size: 16px; display: block; margin-bottom: 12px;",
-                "Each method is domain-specific — check it fits the text and spot-check results."
               ),
               conditionalPanel(
                 condition = "input.sentiment_method == 'lexicon'",
                 selectInput(
                   "sentiment_lexicon",
                   "Sentiment lexicon",
-                  choices = c(
-                    "Valence shifters (sentimentr)" = "sentimentr",
-                    "AFINN" = "afinn",
-                    "Bing" = "bing",
-                    "NRC" = "nrc"
-                  ),
+                  choices = sentiment_lexicons,
                   selected = "sentimentr"
                 ),
+                tags$details(
+                  class = "qc-options",
+                  tags$summary("Options"),
                 checkboxInput(
                   "sentiment_domain_neutral",
                   "Score subject terms as neutral",
@@ -3354,9 +3278,10 @@ semantic_analysis_ui_content <- function() {
                     HTML("Adjusts for negators and amplifiers. <a href='https://github.com/trinker/sentimentr' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;'>Source</a>")
                   )
                 ),
-                actionButton("run_sentiment_analysis", "Analyze Sentiment", class = "btn-primary btn-block"),
                 sliderInput("sentiment_top_words", "Words behind the scores",
                             min = 5, max = 40, value = 20, step = 5)
+                ),
+                actionButton("run_sentiment_analysis", "Analyze Sentiment", class = "btn-primary btn-block")
               ),
               conditionalPanel(
                 condition = "input.sentiment_method == 'neural'",
@@ -3374,14 +3299,21 @@ semantic_analysis_ui_content <- function() {
               ),
               conditionalPanel(
                 condition = "input.sentiment_method == 'llm'",
-                radioButtons(
-                  "llm_sentiment_provider",
-                  "AI Provider:",
-                  choices = .llm_provider_choices_local,
-                  selected = .llm_provider_default,
-                  inline = FALSE
+                tags$details(
+                  class = "ai-provider",
+                  tags$summary("AI provider", tags$span(class = "ai-provider-name")),
+                  radioButtons(
+                    "llm_sentiment_provider",
+                    "AI Provider",
+                    choices = .llm_provider_choices_local,
+                    selected = .llm_provider_default,
+                    inline = FALSE
+                  ),
+                  uiOutput("llm_sentiment_model_ui")
                 ),
-                uiOutput("llm_sentiment_model_ui"),
+                tags$details(
+                  class = "qc-options",
+                  tags$summary("Options"),
                 checkboxInput(
                   "llm_sentiment_explanation",
                   "Include sentiment explanations",
@@ -3394,8 +3326,9 @@ semantic_analysis_ui_content <- function() {
                   min = 1,
                   max = 20,
                   step = 1
+                )
                 ),
-                actionButton("run_llm_sentiment", "Analyze with LLM", class = "btn-primary btn-block", icon = .ai_mark())
+                actionButton("run_llm_sentiment", "Analyze Sentiment", class = "btn-primary btn-block", icon = .ai_mark())
               )
             ),
             conditionalPanel(
@@ -3483,35 +3416,39 @@ semantic_analysis_ui_content <- function() {
               "Minimum frequency",
               value = 1, min = 1, step = 1
             ),
-            if (requireNamespace("colourpicker", quietly = TRUE)) {
-              colourpicker::colourInput("wordcloud_color", "Color scale", value = "#4269BF")
-            } else {
-              textInput("wordcloud_color", "Color scale", value = "#4269BF")
-            },
-            selectInput(
-              "wordcloud_shape",
-              "Shape",
-              choices = c("Circle" = "circle", "Cardioid" = "cardioid",
-                          "Diamond" = "diamond", "Square" = "square",
-                          "Triangle" = "triangle-upright",
-                          "Triangle (rotated)" = "triangle-forward",
-                          "Pentagon" = "pentagon", "Star" = "star"),
-              selected = "circle"
-            ),
-            sliderInput(
-              "wordcloud_rotate",
-              "Words rotated",
-              value = 0, min = 0, max = 0.5, step = 0.05
-            ),
-            sliderInput(
-              "wordcloud_max_size",
-              "Largest word size",
-              value = 26, min = 8, max = 60, step = 2
-            ),
-            checkboxInput(
-              "wordcloud_area",
-              "Scale by area, not height",
-              value = FALSE
+            tags$details(
+              class = "qc-options",
+              tags$summary("Display options"),
+              if (requireNamespace("colourpicker", quietly = TRUE)) {
+                colourpicker::colourInput("wordcloud_color", "Color scale", value = "#4269BF")
+              } else {
+                textInput("wordcloud_color", "Color scale", value = "#4269BF")
+              },
+              selectInput(
+                "wordcloud_shape",
+                "Shape",
+                choices = c("Circle" = "circle", "Cardioid" = "cardioid",
+                            "Diamond" = "diamond", "Square" = "square",
+                            "Triangle" = "triangle-upright",
+                            "Triangle (rotated)" = "triangle-forward",
+                            "Pentagon" = "pentagon", "Star" = "star"),
+                selected = "circle"
+              ),
+              sliderInput(
+                "wordcloud_rotate",
+                "Words rotated",
+                value = 0, min = 0, max = 0.5, step = 0.05
+              ),
+              sliderInput(
+                "wordcloud_max_size",
+                "Largest word size",
+                value = 26, min = 8, max = 60, step = 2
+              ),
+              checkboxInput(
+                "wordcloud_area",
+                "Scale by area, not height",
+                value = FALSE
+              )
             ),
             actionButton("run_wordcloud", "Generate", class = "btn-primary btn-block",
                          icon = icon("cloud"))
@@ -3551,57 +3488,61 @@ semantic_analysis_ui_content <- function() {
                 max = 150,
                 step = 1
               ),
-              sliderInput(
-                "node_label_size_cooccur",
-                "Node label size (0 hides labels)",
-                value = 22,
-                min = 0,
-                max = 40,
-                step = 2
-              ),
-              selectInput(
-                "community_method_cooccur",
-                "Community detection",
-                choices = c("Leiden (recommended)" = "leiden",
-                            "Louvain" = "louvain"),
-                selected = "leiden"
-              ),
-              selectInput(
-                "node_size_cooccur",
-                "Node size by",
-                choices = c(
-                  "Degree (connections)" = "degree",
-                  "Betweenness (bridging)" = "betweenness",
-                  "Frequency (word count)" = "frequency"
+              tags$details(
+                class = "qc-options",
+                tags$summary("Display options"),
+                sliderInput(
+                  "node_label_size_cooccur",
+                  "Node label size (0 hides labels)",
+                  value = 22,
+                  min = 0,
+                  max = 40,
+                  step = 2
                 ),
-                selected = "degree"
-              ),
-              if (requireNamespace("colourpicker", quietly = TRUE)) {
-                colourpicker::colourInput("edge_color_cooccur", "Edge color", value = "#5C5CFF")
-              } else {
-                textInput("edge_color_cooccur", "Edge color", value = "#5C5CFF")
-              },
-              selectInput(
-                "node_color_cooccur",
-                "Node color by",
-                choices = c(
-                  "Community" = "community",
-                  "Frequency (word count)" = "frequency"
+                selectInput(
+                  "community_method_cooccur",
+                  "Community detection",
+                  choices = c("Leiden (recommended)" = "leiden",
+                              "Louvain" = "louvain"),
+                  selected = "leiden"
                 ),
-                selected = "community"
-              ),
-              sliderInput(
-                "nrows_co_occurrence",
-                "Row numbers",
-                value = 1,
-                min = 1,
-                max = 10,
-                step = 1
-              ),
-              numericInput(
-                "seed_cooccur",
-                "Layout seed",
-                value = 2026, min = 1, max = 999999, step = 1
+                selectInput(
+                  "node_size_cooccur",
+                  "Node size by",
+                  choices = c(
+                    "Degree (connections)" = "degree",
+                    "Betweenness (bridging)" = "betweenness",
+                    "Frequency (word count)" = "frequency"
+                  ),
+                  selected = "degree"
+                ),
+                if (requireNamespace("colourpicker", quietly = TRUE)) {
+                  colourpicker::colourInput("edge_color_cooccur", "Edge color", value = "#5C5CFF")
+                } else {
+                  textInput("edge_color_cooccur", "Edge color", value = "#5C5CFF")
+                },
+                selectInput(
+                  "node_color_cooccur",
+                  "Node color by",
+                  choices = c(
+                    "Community" = "community",
+                    "Frequency (word count)" = "frequency"
+                  ),
+                  selected = "community"
+                ),
+                sliderInput(
+                  "nrows_co_occurrence",
+                  "Row numbers",
+                  value = 1,
+                  min = 1,
+                  max = 10,
+                  step = 1
+                ),
+                numericInput(
+                  "seed_cooccur",
+                  "Layout seed",
+                  value = 2026, min = 1, max = 999999, step = 1
+                )
               ),
                 div(style = "font-size: 16px;",
                     checkboxInput("showlegend_cooccur", "Show legend", value = TRUE)),
@@ -3617,7 +3558,7 @@ semantic_analysis_ui_content <- function() {
               condition = "input.use_category_cooccur == true && input.doc_var_co_occurrence != 'None' && input.doc_var_co_occurrence != ''",
               tags$div(
                 class = "status-main-warning",
-                "Analyze top categories by document count for faster processing and clearer visualization."
+                "Uses the largest categories."
               ),
               uiOutput("top_n_selector_cooccur"),
               uiOutput("category_selector_cooccur"),
@@ -3670,57 +3611,61 @@ semantic_analysis_ui_content <- function() {
                 max = 150,
                 step = 1
               ),
-              sliderInput(
-                "node_label_size_corr",
-                "Node label size (0 hides labels)",
-                value = 22,
-                min = 0,
-                max = 40,
-                step = 2
-              ),
-              selectInput(
-                "community_method_corr",
-                "Community detection",
-                choices = c("Leiden (recommended)" = "leiden",
-                            "Louvain" = "louvain"),
-                selected = "leiden"
-              ),
-              selectInput(
-                "node_size_corr",
-                "Node size by",
-                choices = c(
-                  "Degree (connections)" = "degree",
-                  "Betweenness (bridging)" = "betweenness",
-                  "Frequency (word count)" = "frequency"
+              tags$details(
+                class = "qc-options",
+                tags$summary("Display options"),
+                sliderInput(
+                  "node_label_size_corr",
+                  "Node label size (0 hides labels)",
+                  value = 22,
+                  min = 0,
+                  max = 40,
+                  step = 2
                 ),
-                selected = "degree"
-              ),
-              if (requireNamespace("colourpicker", quietly = TRUE)) {
-                colourpicker::colourInput("edge_color_corr", "Edge color", value = "#5C5CFF")
-              } else {
-                textInput("edge_color_corr", "Edge color", value = "#5C5CFF")
-              },
-              selectInput(
-                "node_color_corr",
-                "Node color by",
-                choices = c(
-                  "Community" = "community",
-                  "Frequency (word count)" = "frequency"
+                selectInput(
+                  "community_method_corr",
+                  "Community detection",
+                  choices = c("Leiden (recommended)" = "leiden",
+                              "Louvain" = "louvain"),
+                  selected = "leiden"
                 ),
-                selected = "community"
-              ),
-              sliderInput(
-                "nrows_correlation",
-                "Row numbers",
-                value = 1,
-                min = 1,
-                max = 10,
-                step = 1
-              ),
-              numericInput(
-                "seed_corr",
-                "Layout seed",
-                value = 2026, min = 1, max = 999999, step = 1
+                selectInput(
+                  "node_size_corr",
+                  "Node size by",
+                  choices = c(
+                    "Degree (connections)" = "degree",
+                    "Betweenness (bridging)" = "betweenness",
+                    "Frequency (word count)" = "frequency"
+                  ),
+                  selected = "degree"
+                ),
+                if (requireNamespace("colourpicker", quietly = TRUE)) {
+                  colourpicker::colourInput("edge_color_corr", "Edge color", value = "#5C5CFF")
+                } else {
+                  textInput("edge_color_corr", "Edge color", value = "#5C5CFF")
+                },
+                selectInput(
+                  "node_color_corr",
+                  "Node color by",
+                  choices = c(
+                    "Community" = "community",
+                    "Frequency (word count)" = "frequency"
+                  ),
+                  selected = "community"
+                ),
+                sliderInput(
+                  "nrows_correlation",
+                  "Row numbers",
+                  value = 1,
+                  min = 1,
+                  max = 10,
+                  step = 1
+                ),
+                numericInput(
+                  "seed_corr",
+                  "Layout seed",
+                  value = 2026, min = 1, max = 999999, step = 1
+                )
               ),
                 div(style = "font-size: 16px;",
                     checkboxInput("showlegend_corr", "Show legend", value = TRUE)),
@@ -3736,8 +3681,8 @@ semantic_analysis_ui_content <- function() {
               condition = "input.use_category_corr == true && input.doc_var_correlation != 'None' && input.doc_var_correlation != ''",
               tags$div(
                 class = "status-main-warning",
-                tags$i(class = "fa fa-info-circle status-icon status-icon-warning"),
-                "Analyze top categories by document count for faster processing and clearer visualization."
+                tags$i(class = "fa fa-exclamation-triangle status-icon status-icon-warning"),
+                "Uses the largest categories."
               ),
               uiOutput("top_n_selector_corr"),
               uiOutput("category_selector_corr"),
@@ -3780,9 +3725,8 @@ semantic_analysis_ui_content <- function() {
               )
             ),
             tabPanel(
-              "Word cloud",
+              "Word Cloud",
               value = "wordcloud",
-              br(),
               conditionalPanel(
                 condition = "output.has_dfm_results == false",
                 .tab_placeholder("cloud", "Create a document-feature matrix in the ", .hl("Preprocess"), " tab first")
@@ -3807,41 +3751,6 @@ semantic_analysis_ui_content <- function() {
             tabPanel(
               "Co-occurrence",
               value = "cooccurrence",
-              bsCollapse(
-                open = 0,
-                bsCollapsePanel(
-                  p(strong("Click to set plot dimensions"),
-                    class = "plot-dimensions-text"
-                  ),
-                  value = 4,
-                  style = "success",
-                  p(strong("Dimensions of the plot")),
-                  div(
-                    style = "display:inline-block",
-                    sliderInput(
-                      inputId = "height_word_co_occurrence_network_plot",
-                      post = " px",
-                      label = "height",
-                      min = 200,
-                      max = 4000,
-                      step = 5,
-                      value = 700
-                    )
-                  ),
-                  div(
-                    style = "display:inline-block",
-                    sliderInput(
-                      inputId = "width_word_co_occurrence_network_plot",
-                      post = " px",
-                      label = "width",
-                      min = 500,
-                      max = 3000,
-                      step = 5,
-                      value = 1000
-                    )
-                  )
-                )
-              ),
               tags$style(
                 HTML(
                   ".plot-container {
@@ -3854,6 +3763,34 @@ semantic_analysis_ui_content <- function() {
                 id = "word_co_occur_subTab",
                 tabPanel(
                   "Plot",
+                  tags$details(
+                    class = "qc-options plot-size",
+                    tags$summary("Plot size"),
+                      div(
+                        style = "display:inline-block",
+                        sliderInput(
+                          inputId = "height_word_co_occurrence_network_plot",
+                          post = " px",
+                          label = "Height",
+                          min = 200,
+                          max = 4000,
+                          step = 5,
+                          value = 700
+                        )
+                      ),
+                      div(
+                        style = "display:inline-block",
+                        sliderInput(
+                          inputId = "width_word_co_occurrence_network_plot",
+                          post = " px",
+                          label = "Width",
+                          min = 500,
+                          max = 3000,
+                          step = 5,
+                          value = 1000
+                        )
+                      )
+                  ),
                   uiOutput("word_co_occurrence_network_plot_uiOutput")
                 ),
                 tabPanel(
@@ -3869,41 +3806,6 @@ semantic_analysis_ui_content <- function() {
             tabPanel(
               "Correlation",
               value = "correlation",
-              bsCollapse(
-                open = 0,
-                bsCollapsePanel(
-                  p(strong("Click to set plot dimensions"),
-                    class = "plot-dimensions-text"
-                  ),
-                  value = 4,
-                  style = "success",
-                  p(strong("Dimensions of the plot")),
-                  div(
-                    style = "display:inline-block",
-                    sliderInput(
-                      inputId = "height_word_correlation_network_plot",
-                      post = " px",
-                      label = "height",
-                      min = 200,
-                      max = 4000,
-                      step = 5,
-                      value = 700
-                    )
-                  ),
-                  div(
-                    style = "display:inline-block",
-                    sliderInput(
-                      inputId = "width_word_correlation_network_plot",
-                      post = " px",
-                      label = "width",
-                      min = 500,
-                      max = 3000,
-                      step = 5,
-                      value = 1000
-                    )
-                  )
-                )
-              ),
               tags$style(
                 HTML(
                   ".plot-container {
@@ -3916,6 +3818,34 @@ semantic_analysis_ui_content <- function() {
                 id = "word_correlation_subTab",
                 tabPanel(
                   "Plot",
+                  tags$details(
+                    class = "qc-options plot-size",
+                    tags$summary("Plot size"),
+                      div(
+                        style = "display:inline-block",
+                        sliderInput(
+                          inputId = "height_word_correlation_network_plot",
+                          post = " px",
+                          label = "Height",
+                          min = 200,
+                          max = 4000,
+                          step = 5,
+                          value = 700
+                        )
+                      ),
+                      div(
+                        style = "display:inline-block",
+                        sliderInput(
+                          inputId = "width_word_correlation_network_plot",
+                          post = " px",
+                          label = "Width",
+                          min = 500,
+                          max = 3000,
+                          step = 5,
+                          value = 1000
+                        )
+                      )
+                  ),
                   uiOutput("word_correlation_network_plot_uiOutput")
                 ),
                 tabPanel(
@@ -3939,9 +3869,9 @@ semantic_analysis_ui_content <- function() {
                 condition = "output.has_documents == true && output.has_similarity_calculation == false",
                 .tab_placeholder(
                   "calculator",
-                  "Configure settings and click ",
+                  "Click ",
                   .hl("'Calculate'"),
-                  " to begin analysis"
+                  " to see results"
                 )
               ),
               conditionalPanel(
@@ -3963,15 +3893,13 @@ semantic_analysis_ui_content <- function() {
               br(),
               conditionalPanel(
                 condition = "output.has_documents == false",
-                .tab_placeholder("balance-scale", "Upload data to enable Comparative Analysis", width = 500)
+                .tab_placeholder("balance-scale", "Process documents in the Setup tab first", width = 500)
               ),
               conditionalPanel(
                 condition = "output.has_documents == true && output.has_gap_analysis == false",
                 .tab_placeholder(
                   "balance-scale",
-                  "Run Comparative Analysis from the sidebar to compare categories and identify unique content,
-                  gaps,
-                  and cross-category opportunities.",
+                  "Click Compare to find what is unique to each category.",
                   width = 500
                 )
               ),
@@ -3991,7 +3919,7 @@ semantic_analysis_ui_content <- function() {
                     "Heatmap",
                     icon = icon("grip"),
                     br(),
-                    tags$p("Cross-category similarity heatmap comparing reference documents against other categories.",
+                    tags$p("Reference documents against the other categories.",
                            style = "color: #475569; font-size: 16px; margin-bottom: 10px;"),
                     plotly::plotlyOutput("gap_cross_category_heatmap", height = "600px")
                   ),
@@ -3999,7 +3927,7 @@ semantic_analysis_ui_content <- function() {
                     "Unique (Reference)",
                     icon = icon("circle-half-stroke"),
                     br(),
-                    tags$p("Reference items with low similarity to all comparison categories (distinctive content).",
+                    tags$p("Reference items unlike any other category.",
                            style = "color: #475569; font-size: 16px; margin-bottom: 10px;"),
                     DT::dataTableOutput("gap_unique_items")
                   ),
@@ -4007,7 +3935,7 @@ semantic_analysis_ui_content <- function() {
                     "Missing (Comparison)",
                     icon = icon("circle-minus"),
                     br(),
-                    tags$p("Comparison category items not well-covered by reference category (content gaps).",
+                    tags$p("Items in other categories that the reference does not cover.",
                            style = "color: #475569; font-size: 16px; margin-bottom: 10px;"),
                     DT::dataTableOutput("gap_missing_items")
                   ),
@@ -4015,7 +3943,7 @@ semantic_analysis_ui_content <- function() {
                     "Cross-Category",
                     icon = icon("shuffle"),
                     br(),
-                    tags$p("Items with moderate similarity - potential for cross-category learning or transfer.",
+                    tags$p("Items moderately similar across categories.",
                            style = "color: #475569; font-size: 16px; margin-bottom: 10px;"),
                     DT::dataTableOutput("gap_cross_policy")
                   )
@@ -4085,34 +4013,34 @@ semantic_analysis_ui_content <- function() {
                     condition = "output.has_clusters == false",
                     .cluster_placeholder(
                       "circle-nodes",
-                      "Documents that use similar language, placed near each other",
-                      "Run clustering in Semantic Analysis to draw the map.")
+                      "Similar documents sit near each other",
+                      "Click 'Discover' to draw the map.")
                   ),
                   plotly::plotlyOutput("semantic_cluster_plot", height = "600px"),
                   br(),
                   uiOutput("clustering_quality_metrics")
                 ),
                 tabPanel(
-                  "Groups Table",
+                  "Table",
                   br(),
                   conditionalPanel(
                     condition = "output.has_clusters == false",
                     .cluster_placeholder(
                       "table-list",
-                      "One row per group, with its size and defining terms",
-                      "Run clustering in Semantic Analysis to fill the table.")
+                      "Each group with its size and key terms",
+                      "Click 'Discover' to fill the table.")
                   ),
                   DT::dataTableOutput("semantic_cluster_table")
                 ),
                 tabPanel(
-                  "Group Details",
+                  "Details",
                   br(),
                   conditionalPanel(
                     condition = "output.has_clusters == false",
                     .cluster_placeholder(
                       "magnifying-glass-chart",
-                      "The terms and documents behind one group",
-                      "Run clustering in Semantic Analysis, then pick a group.")
+                      "Terms and documents of one group",
+                      "Click 'Discover', then pick a group.")
                   ),
                   conditionalPanel(
                     condition = "output.has_clusters == true",
@@ -4141,9 +4069,11 @@ qualitative_coding_ui_content <- function() {
         tags$span(class = "qc-save-status", role = "status", textOutput("qc_save_status", inline = TRUE))),
     div(class = "qc-project-actions",
         tags$label(`for` = "qc_project_file", class = "sr-only", "Open a saved coding project (.rds)"),
-        fileInput("qc_project_file", NULL, accept = ".rds", buttonLabel = "Open project",
-                  placeholder = "", width = "150px"),
-        downloadButton("qc_project_download", "Save project", class = "btn-default btn-sm"))
+        tags$span(title = "Open project",
+          fileInput("qc_project_file", NULL, accept = ".rds", buttonLabel = icon("folder-open"),
+                    placeholder = "", width = "48px")),
+        tags$span(title = "Save project",
+          downloadButton("qc_project_download", NULL, class = "btn-default icon-btn", `aria-label` = "Save project")))
   ),
   tags$p(class = "qc-autosave-note", textOutput("qc_autosave_note", inline = TRUE)),
   uiOutput("qc_file_banner"),
@@ -4157,140 +4087,148 @@ qualitative_coding_ui_content <- function() {
         condition = "input.qual_coding_tabs == 'qc_ruling'",
         tags$h5(strong("Rule on the groups"), style = "color: #4269BF; margin-bottom: 10px;"),
         uiOutput("qc_src_groups"),
-        tags$div(
-          class = "status-main-info",
-          tags$i(class = "fas fa-info-circle status-icon status-icon-info"),
-          "Optional. Needs an embedding topic model. Name each group first; AI labels show after."
+        conditionalPanel(
+          condition = "output.has_qc_groups == false",
+          NULL
         ),
         textAreaInput("qc_reflexivity", "Reflexivity statement", rows = 3, width = "100%",
                       placeholder = "Your background and expectations"),
-        actionButton("qc_reflexivity_save", "Save statement", class = "btn-default btn-sm"),
+        actionButton("qc_reflexivity_save", "Save", class = "btn-default btn-block"),
+        conditionalPanel(
+        condition = "output.has_qc_groups == true",
         hr(),
         uiOutput("qc_ruling_status"),
         textInput("qc_context", "Texts are", placeholder = "e.g., survey responses from teachers"),
-        actionButton("qc_show_ai_labels", "Show AI labels", class = "btn-default btn-block", icon = .ai_mark()),
-        actionButton("qc_close_round", "Close round", class = "btn-primary btn-block"),
-        tags$p("Splits re-run inside the group; merges join groups. The rounds end when one keeps every group and adds no new category.",
+        div(
+          class = "qc-btn-row",
+          actionButton("qc_show_ai_labels", "AI Labels", title = "Show AI labels for each group",
+                       class = "btn-default", icon = .ai_mark()),
+          actionButton("qc_close_round", "Close Round", class = "btn-primary")
+        ),
+        tags$p("Split re-runs a group; merge joins groups. Rounds end when every group is kept and none is added.",
                class = "qc-tip"),
         hr(),
         tags$h5(strong("New category"), style = "color: #4269BF; margin-bottom: 10px;"),
-        actionButton("qc_read_loose", "Read loose units", class = "btn-default btn-block"),
+        actionButton("qc_read_loose", "Read Loose Units", class = "btn-default btn-block"),
         textInput("qc_new_label", "Label"),
         textAreaInput("qc_new_definition", "Definition", rows = 2, width = "100%"),
         textAreaInput("qc_new_units", "Unit IDs", rows = 2, width = "100%", placeholder = "doc3.2, doc7.1"),
         textAreaInput("qc_new_memo", "Memo", rows = 2, width = "100%"),
-        actionButton("qc_new_add", "Add category", class = "btn-default btn-block"),
-        uiOutput("qc_new_list"),
-        hr(),
-        downloadButton("qc_download_rulings", "Download ruling log", class = "btn-default btn-block")
+        div(
+          class = "qc-btn-row",
+          actionButton("qc_new_add", "Add Category", class = "btn-default"),
+          downloadButton("qc_download_rulings", "Rulings", title = "Export rulings", class = "btn-default")
+        ),
+        uiOutput("qc_new_list")
+        )
       ),
       conditionalPanel(
         condition = "input.qual_coding_tabs == 'qc_annotate'",
         tags$h5(strong("Annotate units"), style = "color: #4269BF; margin-bottom: 10px;"),
-        selectInput("qc_ann_source", "Show units from",
-                    choices = c("Loose units (no group)" = "loose", "Blind holdout" = "holdout")),
-        tags$p("Groups are optional. Units in no group are loose.",
-               class = "qc-tip"),
+        tags$div(title = "Units in no group are loose",
+                 selectInput("qc_ann_source", "Show units from",
+                             choices = c("Loose units (no group)" = "loose", "Blind holdout" = "holdout"))),
         textAreaInput("qc_ann_memo", "Memo on this unit", rows = 3, width = "100%"),
-        actionButton("qc_ann_save_memo", "Save memo", class = "btn-default btn-sm"),
+        actionButton("qc_ann_save_memo", "Save", class = "btn-default btn-block"),
         uiOutput("qc_ann_memo_list")
       ),
       conditionalPanel(
         condition = "input.qual_coding_tabs == 'qc_codebook'",
         tags$h5(strong("Build the codebook"), style = "color: #4269BF; margin-bottom: 10px;"),
         uiOutput("qc_src_codebook"),
-        tags$div(
-          class = "status-main-info",
-          tags$i(class = "fas fa-info-circle status-icon status-icon-info"),
-          "Define codes with definitions, upload a CSV, or seed codes from topic labels."
-        ),
-        fileInput("qc_codebook_file", "Upload codebook (CSV)", accept = c(".csv")),
-        tags$p("Columns: code, definition, optional example and theme.",
-               style = "font-size: 16px; color: #475569; margin-top: -4px;"),
-        actionButton("qc_add_code", "Add Row", class = "btn-primary btn-block"),
-        br(),
+        tags$div(title = "Columns: code, definition, optional example and theme",
+                 fileInput("qc_codebook_file", "Upload codebook (CSV)", accept = c(".csv"))),
+        actionButton("qc_add_code", "Add Code", class = "btn-primary btn-block"),
         conditionalPanel(
           condition = "output.has_generated_labels == true",
-          actionButton("qc_seed_labels", "Seed from Topic Labels", class = "btn-primary btn-block")
+          actionButton("qc_seed_labels", "Use Topic Labels", class = "btn-primary btn-block")
+        ),
+
+        conditionalPanel(
+          condition = "output.has_qc_codebook == true",
+          tags$p(class = "qc-tip qc-export-links", "Export: ",
+                 downloadLink("qc_download_qdpx", "Project",
+                              title = "Export the whole project"))
+        ),
+        conditionalPanel(
+          condition = "output.has_stm_model == true",
+          tags$hr(),
+          tags$h5(strong("Name topics with two coders"), style = "color: #4269BF; margin-bottom: 10px;"),
+          tags$p("Each coder fills in the label column without seeing the other's.", class = "qc-tip"),
+          downloadButton("qc_label_sheet", "Labels", title = "Export label sheet", class = "btn-default btn-block"),
+          fileInput("qc_coder_labels", "Coder label sheets (CSV)", multiple = TRUE, accept = c(".csv"))
         ),
         tags$hr(),
         tags$h5(strong("Memo on a code"), style = "color: #4269BF; margin-bottom: 10px;"),
         selectInput("qc_cat_memo_code", "Code", choices = NULL),
+        radioButtons("qc_cat_action", NULL, choices = c("Note" = "note", "Merge" = "merge", "Split" = "split", "Drop" = "drop"),
+                     selected = "note", inline = TRUE),
+        conditionalPanel("input.qc_cat_action == 'merge'", selectInput("qc_cat_merge_into", "Merge into", choices = NULL)),
+        conditionalPanel("input.qc_cat_action == 'split'", textInput("qc_cat_split_name", "New code")),
         textAreaInput("qc_cat_memo", "Memo", rows = 3, width = "100%", placeholder = "Why this code, and what changed"),
-        actionButton("qc_cat_memo_save", "Save memo", class = "btn-default btn-sm"),
+        div(class = "qc-button-row",
+            actionButton("qc_cat_memo_save", "Save", class = "btn-default btn-sm"),
+            downloadButton("qc_download_memos", "Export", class = "btn-default btn-sm", icon = NULL, title = "Export all memos to a file")),
         uiOutput("qc_cat_memo_list")
       ),
       conditionalPanel(
         condition = "input.qual_coding_tabs == 'qc_ai'",
         tags$h5(strong("Configure AI coding"), style = "color: #4269BF; margin-bottom: 10px;"),
         uiOutput("qc_src_coding"),
-        tags$div(
-          class = "status-main-info",
-          tags$i(class = "fas fa-info-circle status-icon status-icon-info"),
-          "AI output is a suggestion. Each code needs review before export."
-        ),
-        tags$div(
-          class = "status-main-info",
-          tags$i(class = "fas fa-info-circle status-icon status-icon-info"),
-          "Unit of analysis: ",
-          tags$strong(textOutput("analysis_unit_label", inline = TRUE)),
-          ". Set it under Preprocess, Unite Texts."
-        ),
         sliderInput("qc_max_codes", "Max codes per unit", min = 1, max = 5, value = 3, step = 1),
         sliderInput("qc_n_docs", "Rows to code", min = 1, max = 500, value = 20, step = 1),
         conditionalPanel(
           condition = "output.has_topic_assignments == true",
-          checkboxInput("qc_stratify_by_topic",
-                        "Spread the sample across topics", value = TRUE),
-          tags$p("Draws proportionally from each topic instead of taking the first documents.",
-                 style = "font-size: var(--font-size-sm); color: #475569; margin-top: -8px;")
+          tags$div(title = "Draws proportionally from each topic instead of taking the first documents",
+                   checkboxInput("qc_stratify_by_topic", "Spread the sample across topics", value = TRUE))
         ),
-        radioButtons(
-          "qc_provider", "AI Provider:",
-          choices = .llm_provider_choices_local,
-          selected = .llm_provider_default,
-          inline = FALSE
-        ),
-        conditionalPanel(
-          condition = "input.qc_provider == 'openai'",
-          selectizeInput(
-            "qc_openai_model", "OpenAI Model:",
-            choices = c("GPT-4.1 Mini (Default, fast)" = "gpt-4.1-mini", "GPT-4.1 (Accurate)" = "gpt-4.1"),
-            selected = NULL,
-            options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+        tags$details(
+          class = "ai-provider",
+          tags$summary("AI provider", tags$span(class = "ai-provider-name")),
+          radioButtons(
+            "qc_provider", "AI Provider",
+            choices = .llm_provider_choices_local,
+            selected = .llm_provider_default,
+            inline = FALSE
           ),
-          .password_input("qc_openai_api_key", "API Key:", placeholder = "sk-..."),
           conditionalPanel(
-            condition = "output.has_openai_key",
-            tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-              icon("check-circle"), " Key stored. Enter new key to override.")
-          )
-        ),
-        conditionalPanel(
-          condition = "input.qc_provider == 'gemini'",
-          selectizeInput(
-            "qc_gemini_model", "Gemini Model:",
-            choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
-            selected = NULL,
-            options = list(create = TRUE, placeholder = "Type your model...", onInitialize = I("function() { this.setValue(\"\"); }"))
+            condition = "input.qc_provider == 'openai'",
+            selectizeInput(
+              "qc_openai_model", "OpenAI Model",
+              choices = c("GPT-6 Luna" = "gpt-6-luna"),
+              selected = NULL,
+              options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+            ),
+            .password_input("qc_openai_api_key", "API Key", placeholder = "sk-..."),
+            conditionalPanel(
+              condition = "output.has_openai_key",
+              tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                icon("check-circle"), " Key stored. Enter new key to override.")
+            )
           ),
-          .password_input("qc_gemini_api_key", "API Key:", placeholder = "AIza..."),
           conditionalPanel(
-            condition = "output.has_gemini_key",
-            tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
-              icon("check-circle"), " Key stored. Enter new key to override.")
+            condition = "input.qc_provider == 'gemini'",
+            selectizeInput(
+              "qc_gemini_model", "Gemini Model",
+              choices = c("Gemini 3.5 Flash Lite (Default, economy, lower agreement)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
+              selected = NULL,
+              options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
+            ),
+            .password_input("qc_gemini_api_key", "API Key", placeholder = "AIza..."),
+            conditionalPanel(
+              condition = "output.has_gemini_key",
+              tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
+                icon("check-circle"), " Key stored. Enter new key to override.")
+            )
           )
         ),
         actionButton("qc_suggest", "Suggest Codes", class = "btn-primary btn-block", icon = .ai_mark())
       ),
       conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_review'",
+        condition = "input.qual_coding_tabs == 'qc_ai' && output.has_qc_suggestions == true",
+        tags$hr(),
         tags$h5(strong("Review suggestions"), style = "color: #4269BF; margin-bottom: 10px;"),
-        tags$div(
-          class = "status-main-info",
-          tags$i(class = "fas fa-info-circle status-icon status-icon-info"),
-          "Select rows, then accept or reject. Double-click the code cell to correct it; edits count as confirmed."
-        ),
+        tags$p(class = "qc-tip", "Double-click a code to correct it."),
         tags$label("Selected rows", class = "control-label"),
         div(
           class = "qc-btn-row",
@@ -4298,16 +4236,16 @@ qualitative_coding_ui_content <- function() {
           actionButton("qc_reject_selected", "Reject", class = "btn-default"),
           actionButton("qc_reset_selected", "Reset", class = "btn-default")
         ),
-        actionButton("qc_accept_pending", "Accept all pending", class = "btn-default btn-block"),
+        actionButton("qc_accept_pending", "Accept All", title = "Accept all pending suggestions", class = "btn-default btn-block"),
         tags$hr(style = "margin: 16px 0 12px;"),
         conditionalPanel(
           condition = "output.has_uncoded_units == true",
           tags$label("Units the codebook did not reach", class = "control-label"),
           uiOutput("qc_uncoded_summary"),
-          actionButton("qc_cluster_uncoded", "Cluster uncoded units",
+          actionButton("qc_cluster_uncoded", "Cluster Uncoded Units",
                        class = "btn-warning btn-block"),
-          downloadButton("qc_download_uncoded", "Export uncoded", class = "btn-default btn-block"),
-          tags$p("Clustering sends the residue to Topic Modeling as the next round. Read these for content the codebook misses; recurring themes belong in a revision.",
+          downloadButton("qc_download_uncoded", "Uncoded", title = "Export uncoded units", class = "btn-default btn-block"),
+          tags$p("Read these for content the codebook misses. Clustering sends them to Topic Modeling for another round.",
                  style = "font-size: var(--font-size-sm); color: #475569; margin-top: 6px;"),
           tags$hr(style = "margin: 16px 0 12px;")
         ),
@@ -4316,52 +4254,66 @@ qualitative_coding_ui_content <- function() {
           class = "qc-btn-row",
           downloadButton("qc_download_accepted_csv", "CSV", class = "btn-default"),
           downloadButton("qc_download_accepted_xlsx", "Excel", class = "btn-default")
-        ),
-        downloadButton("qc_download_memos", "Export memos", class = "btn-default btn-block", style = "margin-top: 8px;")
+        )
       ),
       conditionalPanel(
         condition = "input.qual_coding_tabs == 'qc_agree'",
+        tags$h5(strong("Codebook"), style = "color: #4269BF; margin-bottom: 10px;"),
+        actionButton("qc_lock_codebook", "Lock", class = "btn-default btn-block",
+                     title = "Lock the codebook before confirmation coding"),
+        uiOutput("qc_lock_status"),
+        hr(),
         tags$h5(strong("Blind holdout"), style = "color: #4269BF; margin-bottom: 10px;"),
         uiOutput("qc_holdout_summary"),
-        numericInput("qc_holdout_n", "Holdout size", value = 50, min = 10, max = 500, step = 5),
-        selectInput("qc_holdout_strata", "Spread across", choices = c("None" = "")),
-        selectInput("qc_holdout_clusters", "Keep together", choices = c("None" = "")),
-        actionButton("qc_draw_holdout", "Draw holdout", class = "btn-default btn-block"),
-        tags$p("Drawn from units not opened yet.",
-               class = "qc-tip"),
+        div(class = "qc-button-row qc-align-end",
+            numericInput("qc_holdout_n", "Size", value = 50, min = 10, max = 500, step = 5),
+            actionButton("qc_draw_holdout", "Draw", class = "btn-default btn-sm",
+                         title = "Draw a holdout from units not opened yet")),
+        tags$details(
+          class = "qc-options",
+          tags$summary("Options"),
+          selectInput("qc_holdout_strata", "Spread across", choices = c("None" = "")),
+          selectInput("qc_holdout_clusters", "Keep together", choices = c("None" = ""))
+        ),
         hr(),
         tags$h5(strong("AI retest"), style = "color: #4269BF; margin-bottom: 10px;"),
-        numericInput("qc_retest_runs", "Runs", value = 2, min = 2, max = 5, step = 1),
-        numericInput("qc_retest_sample", if (is_remote) "Units (max 20)" else "Documents", value = 10, min = 2, max = if (is_remote) 20 else 100, step = 1),
+        div(class = "qc-button-row",
+            numericInput("qc_retest_runs", "Runs", value = 2, min = 2, max = 5, step = 1),
+            numericInput("qc_retest_sample", if (is_remote) "Units (max 20)" else "Documents", value = 10, min = 2, max = if (is_remote) 20 else 100, step = 1)),
         actionButton("qc_run_retest", "Run Retest", class = "btn-primary btn-block", icon = .ai_mark()),
         hr(),
         tags$h5(strong("Agreement"), style = "color: #4269BF; margin-bottom: 10px;"),
-        fileInput("qc_coder_files", "Coder files",
-                  accept = c(".csv", ".xlsx", ".xls", ".txt"), multiple = TRUE),
-        tags$p("One Review export (CSV or Excel) per coder.",
-               style = "font-size: var(--font-size-sm); color: #475569; margin-top: -8px;"),
-        checkboxInput("qc_include_own", "Include my codes", value = TRUE),
-        checkboxInput("qc_agree_holdout_only", "Holdout units only", value = TRUE),
-        radioButtons(
-          "qc_align", "Unit alignment",
-          choices = c("Several codes per unit" = "presence",
-                      "One code per unit" = "grid",
-                      "Span overlap" = "coverage"),
-          selected = "presence"
-        ),
-        conditionalPanel(
-          condition = "input.qc_align != 'coverage'",
+        tags$div(title = "One coded export (CSV or Excel) per coder",
+                 fileInput("qc_coder_files", "Coder files",
+                           accept = c(".csv", ".xlsx", ".xls", ".txt"), multiple = TRUE)),
+        actionButton("qc_run_agreement", "Compute Agreement", class = "btn-primary btn-block"),
+        tags$details(
+          class = "qc-options",
+          tags$summary("Options"),
+          checkboxInput("qc_include_own", "Include my codes", value = TRUE),
+          checkboxInput("qc_agree_holdout_only", "Holdout units only", value = TRUE),
+          checkboxInput("qc_include_ai", "Include AI codes on the holdout", value = FALSE),
           radioButtons(
-            "qc_agree_units", "Units",
-            choices = c("Coded by every coder" = "intersection", "Any coder" = "union"),
-            selected = "intersection"
+            "qc_align", "Unit alignment",
+            choices = c("Several codes per unit" = "presence",
+                        "One code per unit" = "grid",
+                        "Span overlap" = "coverage"),
+            selected = "presence"
+          ),
+          conditionalPanel(
+            condition = "input.qc_align != 'coverage'",
+            radioButtons(
+              "qc_agree_units", "Units",
+              choices = c("Coded by every coder" = "intersection", "Any coder" = "union"),
+              selected = "intersection"
+            )
           )
-        ),
-        actionButton("qc_run_agreement", "Compute Agreement", class = "btn-primary btn-block")
+        )
       )
     ),
     mainPanel(
       width = 9,
+      uiOutput("qc_progress"),
       tabsetPanel(
         id = "qual_coding_tabs",
         tabPanel(
@@ -4369,6 +4321,13 @@ qualitative_coding_ui_content <- function() {
           value = "qc_codebook",
           div(
             style = "padding: 20px;",
+            conditionalPanel(
+              condition = "output.has_qc_label_compare == true",
+              h4("Coder Labels"),
+              uiOutput("qc_label_compare_note"),
+              DT::dataTableOutput("qc_label_compare_table"),
+              actionButton("qc_use_agreed", "Use Agreed Labels", class = "btn-primary", style = "margin: 8px 0 20px;")
+            ),
             DT::dataTableOutput("qc_codebook_table"),
             conditionalPanel(
               condition = "output.has_qc_themes == true",
@@ -4377,26 +4336,25 @@ qualitative_coding_ui_content <- function() {
               DT::dataTableOutput("qc_themes_table")
             ),
             conditionalPanel(
-              condition = "output.has_qc_codebook == true",
-              tags$p("Double-click a cell to edit. Codes without definitions weaken AI suggestions.",
+              condition = "output.has_qc_codebook == true && output.qc_codebook_locked == false",
+              tags$p("Double-click a cell to edit; click a row to read its extracts. Codes without definitions weaken AI suggestions.",
                      style = "font-size: 16px; color: #475569; margin-top: 10px;")
             ),
+            uiOutput("qc_code_extracts"),
             conditionalPanel(
-              condition = "output.has_qc_codebook == false",
+              condition = "output.has_qc_codebook == false && output.has_qc_label_compare == false",
               .tab_placeholder(
                 tags$i(class = "fas fa-book", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
-                "Upload a codebook CSV,
-                click ",
-                .hl("'Add Row'"),
-                ",
-                or seed codes from AI topic labels generated in Topic Modeling.",
+                "Click ",
+                .hl("'Add Code'"),
+                " to start the codebook.",
                 width = NULL
               )
             )
           )
         ),
         tabPanel(
-          "Group Ruling",
+          "Groups",
           value = "qc_ruling",
           div(
             style = "padding: 20px;",
@@ -4415,9 +4373,7 @@ qualitative_coding_ui_content <- function() {
               condition = "output.has_qc_groups == false",
               .tab_placeholder(
                 tags$i(class = "fas fa-layer-group", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
-                "Optional. Needs an embedding topic model (not STM) from ",
-                .hl("Topic Modeling"),
-                ". To skip it, code in Annotate or AI Coding.",
+                "Optional. Needs a topic model from ", .hl("Topic Modeling"), ".",
                 width = NULL
               )
             )
@@ -4428,7 +4384,8 @@ qualitative_coding_ui_content <- function() {
           value = "qc_annotate",
           div(
             style = "padding: 20px;",
-            uiOutput("qc_ann_panel")
+            uiOutput("qc_ann_panel"),
+            uiOutput("qc_ann_doc")
           )
         ),
         tabPanel(
@@ -4439,83 +4396,112 @@ qualitative_coding_ui_content <- function() {
             conditionalPanel(
               condition = "output.has_qc_suggestions == true",
               uiOutput("qc_suggest_summary"),
-              DT::dataTableOutput("qc_suggest_preview")
+              DT::dataTableOutput("qc_suggest_preview"),
+              br(),
+              h4("Review"),
+              radioButtons("qc_review_view", NULL, choices = c("Table" = "table", "One Unit" = "card"),
+                           selected = "table", inline = TRUE),
+              conditionalPanel("input.qc_review_view == 'table'", DT::dataTableOutput("qc_review_table")),
+              conditionalPanel("input.qc_review_view == 'card'", uiOutput("qc_review_card"))
             ),
             conditionalPanel(
               condition = "output.has_qc_suggestions == false",
               .tab_placeholder(
                 tags$i("✦", class = "icon-ai", `aria-hidden` = "true", style = "font-style: normal; font-size: 48px; opacity: 0.35; margin-bottom: 20px; display: block;"),
-                "Build a codebook,
-                process documents (Semantic Analysis, Setup),
-                then click ",
-                .hl("'Suggest Codes'"),
-                " to draft code suggestions for review.",
+                "Click ", .hl("'Suggest Codes'"), " to code units with the codebook.",
                 width = NULL
               )
             )
           )
         ),
         tabPanel(
-          "Review",
-          value = "qc_review",
-          div(
-            style = "padding: 20px;",
-            DT::dataTableOutput("qc_review_table"),
-            conditionalPanel(
-              condition = "output.has_qc_suggestions == false",
-              .tab_placeholder(
-                tags$i(class = "fas fa-user-check", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
-                "Suggestions appear here after ",
-                .hl("'Suggest Codes'"),
-                " runs. Nothing exports without review.",
-                width = NULL
-              )
-            )
-          )
-        ),
-        tabPanel(
-          "Confirm",
+          "Check",
           value = "qc_agree",
           div(
             style = "padding: 20px;",
             conditionalPanel(
-              condition = "output.has_qc_saturation == true",
+              condition = "!(output.has_qc_agreement == false && output.has_qc_retest == false && output.has_qc_saturation == false && output.has_qc_cooccurrence == false)",
+              class = "qc-check-view",
+              radioButtons("qc_check_view", NULL, inline = TRUE,
+                           choices = c("Agreement" = "agreement", "Saturation" = "saturation",
+                                       "Co-occurrence" = "cooccurrence", "AI runs" = "ai"),
+                           selected = "saturation")
+            ),
+            conditionalPanel(
+              condition = "input.qc_check_view == 'agreement' && output.has_qc_agreement == false",
+              tags$p(class = "qc-tip", "Combine coder files, then click 'Compute Agreement'.")
+            ),
+            conditionalPanel(
+              condition = "input.qc_check_view == 'saturation' && output.has_qc_saturation == true",
               h4("Code Saturation"),
               uiOutput("qc_saturation_note"),
               plotly::plotlyOutput("qc_saturation_plot", height = "260px"),
               br()
             ),
             conditionalPanel(
-              condition = "output.has_qc_agreement == true",
-              h4("Overall")
+              condition = "input.qc_check_view == 'cooccurrence' && output.has_qc_cooccurrence == true",
+              h4("Code Co-occurrence"),
+              tags$p(class = "qc-tip", "Units with both codes; c runs from 0 (never) to 1 (always)."),
+              DT::dataTableOutput("qc_cooccurrence_table"),
+              h4("Code Map"),
+              tags$p(class = "qc-tip", "Bigger dots have more units; thicker lines mean higher c."),
+              plotly::plotlyOutput("qc_code_map", height = "420px"),
+              br()
             ),
-            DT::dataTableOutput("qc_agreement_overall"),
             conditionalPanel(
-              condition = "output.has_qc_agreement == true",
-              br(),
-              h4("By Code")
+              condition = "input.qc_check_view == 'cooccurrence' && output.has_qc_topic_by_code == true",
+              h4("Topics by Code"),
+              tags$p(class = "qc-tip", "Coded units by topic. Reread spread-out topics or codes."),
+              DT::dataTableOutput("qc_topic_by_code_table"),
+              br()
             ),
-            DT::dataTableOutput("qc_agreement_by_code"),
             conditionalPanel(
-              condition = "output.has_qc_agreement == true",
-              br(),
-              h4("Disagreements")
+              condition = "input.qc_check_view == 'agreement'",
+              conditionalPanel(
+                condition = "output.has_qc_agreement == true",
+                h4("Overall"),
+                conditionalPanel(
+                  condition = "input.qc_align == 'presence'",
+                  tags$p("Each value is the mean across codes; Same set of codes is the share of units with identical code sets.",
+                         class = "qc-tip")
+                )
+              ),
+              DT::dataTableOutput("qc_agreement_overall"),
+              conditionalPanel(
+                condition = "output.has_qc_agreement == true",
+                br(),
+                h4("By Code")
+              ),
+              DT::dataTableOutput("qc_agreement_by_code"),
+              conditionalPanel(
+                condition = "output.has_qc_agreement == true",
+                br(),
+                h4("Disagreements")
+              ),
+              DT::dataTableOutput("qc_agreement_disagree")
             ),
-            DT::dataTableOutput("qc_agreement_disagree"),
             conditionalPanel(
-              condition = "output.has_qc_retest == true",
-              br(),
-              h4("AI Retest Stability")
+              condition = "input.qc_check_view == 'ai'",
+              conditionalPanel(
+                condition = "output.has_qc_retest == true",
+                br(),
+                h4("AI Retest Stability")
+              ),
+              DT::dataTableOutput("qc_retest_table"),
+              conditionalPanel(
+                condition = "output.has_qc_ai_runs == true",
+                br(),
+                h4("AI Runs")
+              ),
+              DT::dataTableOutput("qc_ai_runs_table")
             ),
-            DT::dataTableOutput("qc_retest_table"),
             conditionalPanel(
-              condition = "output.has_qc_agreement == false && output.has_qc_retest == false && output.has_qc_saturation == false",
+              condition = "output.has_qc_agreement == false && output.has_qc_retest == false && output.has_qc_saturation == false && output.has_qc_cooccurrence == false",
               .tab_placeholder(
                 tags$i(class = "fas fa-balance-scale", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
-                "Combine coder files and click ",
+                "Combine coder files, then click ",
                 .hl("'Compute Agreement'"),
-                ",
-                or run the AI retest to measure suggestion stability.",
+                ".",
                 width = NULL
               )
             )
@@ -4534,7 +4520,7 @@ if (is_remote || nzchar(Sys.getenv("TEXTANALYSISR_WARM"))) {
     "Lexical Analysis" = lexical_analysis_ui_content,
     "Semantic Analysis" = semantic_analysis_ui_content,
     "Topic Modeling" = topic_modeling_ui_content,
-    "Qualitative Coding" = qualitative_coding_ui_content
+    "Qualitative Analysis" = qualitative_coding_ui_content
   )
   for (nm in names(tabs)) tryCatch(cached_ui(nm, tabs[[nm]]), error = function(e) NULL)
   for (pkg in c("quanteda", "stm", "plotly", "DT", "igraph", "visNetwork", "ggraph", "tidytext", "dplyr", "ggplot2")) {

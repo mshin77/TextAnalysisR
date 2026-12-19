@@ -31,7 +31,7 @@ generate_cluster_labels(
 
 - model:
 
-  Model name. If NULL, uses provider defaults: "gpt-4.1-mini" (OpenAI),
+  Model name. If NULL, uses provider defaults: "gpt-6-luna" (OpenAI),
   "gemini-3.5-flash-lite" (Gemini).
 
 - temperature:

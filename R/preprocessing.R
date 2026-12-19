@@ -702,7 +702,7 @@ render_pdf_pages_to_base64 <- function(file_path, dpi = 150, pages = NULL) {
                                     describe_images) {
   if (is.null(vision_model)) {
     vision_model <- switch(vision_provider,
-      "openai" = "gpt-4.1",
+      "openai" = "gpt-6-luna",
       "gemini" = "gemini-3.8-flash",
       "gemini-3.8-flash"
     )
@@ -1726,7 +1726,7 @@ check_multimodal_prerequisites <- function(
 #' @param file_path Character string path to PDF file
 #' @param vision_provider Character: "openai" or "gemini" (default)
 #' @param vision_model Character: Model name
-#'   - For OpenAI: "gpt-4.1", "gpt-4.1-mini"
+#'   - For OpenAI: "gpt-6-luna"
 #'   - For Gemini: "gemini-3.8-flash", "gemini-3.5-flash-lite"
 #' @param api_key Character: API key (required for openai/gemini providers)
 #' @param describe_images Logical: Convert page images to text descriptions (default: TRUE)
@@ -1765,7 +1765,7 @@ extract_pdf_multimodal <- function(
 
   if (is.null(vision_model)) {
     vision_model <- switch(vision_provider,
-      "openai" = "gpt-4.1",
+      "openai" = "gpt-6-luna",
       "gemini" = "gemini-3.8-flash",
       "gemini-3.8-flash"
     )
@@ -2016,7 +2016,7 @@ detect_language_llm <- function(texts,
 
   setup <- .resolve_llm_setup(
     provider, model, api_key,
-    defaults = list(openai = "gpt-4.1-mini", gemini = "gemini-3.5-flash-lite"),
+    defaults = list(openai = "gpt-6-luna", gemini = "gemini-3.5-flash-lite"),
     strict_validate = TRUE
   )
   if (is.null(setup)) return(NULL)

@@ -30,19 +30,19 @@ analyze_similarity_gaps(
 
   ref_var
 
-  :   Reference item identifier
+  : Reference item identifier
 
   other_var
 
-  :   Comparison item identifier
+  : Comparison item identifier
 
   similarity_var
 
-  :   Similarity score
+  : Similarity score
 
   category_var
 
-  :   Category of comparison item
+  : Category of comparison item
 
 - ref_var:
 

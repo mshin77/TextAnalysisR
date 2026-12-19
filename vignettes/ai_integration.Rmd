@@ -37,13 +37,13 @@ On the hosted web app, Gemini usage is free, supported by the Google Cloud Resea
 
 ## Setup
 
-Set keys via `.Renviron` (persistent) or `Sys.setenv()` (session). The cloud chat, embedding, and RAG functions (`call_llm_api()`, `call_openai_chat()`, `call_gemini_chat()`, `get_api_embeddings()`, `run_rag_search()`) require an API key and network access; see their reference pages for usage.
+Set keys via `.Renviron` (persistent) or `Sys.setenv()` (session). The cloud chat, embedding, and RAG functions (`call_llm_api()`, `get_best_embeddings()`, `run_rag_search()`) require an API key and network access; see their reference pages for usage.
 
 ## Default Models
 
 | Provider | Chat Model | Embedding Model |
 |----------|------------|-----------------|
-| OpenAI | gpt-4.1-mini | text-embedding-3-small |
+| OpenAI | gpt-6-luna | text-embedding-3-small |
 | Gemini | gemini-3.8-flash | gemini-embedding-001 |
 | Local | - | all-MiniLM-L6-v2 |
 

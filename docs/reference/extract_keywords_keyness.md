@@ -62,15 +62,6 @@ ratio of normalized frequencies; zero counts set to 0.5), and P_Adjusted
 [`plot_keyness_keywords()`](https://mshin77.github.io/TextAnalysisR/reference/plot_keyness_keywords.md)
 reads for its labels.
 
-## References
-
-Hardie, A. (2014). Log Ratio: an informal introduction. ESRC Centre for
-Corpus Approaches to Social Science (CASS), Lancaster University.
-
-Gabrielatos, C. (2018). Keyness analysis: nature, metrics and
-techniques. In C. Taylor & A. Marchi (Eds.), Corpus Approaches to
-Discourse (pp. 225-258). Routledge.
-
 ## Examples
 
 ``` r

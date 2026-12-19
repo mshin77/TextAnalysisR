@@ -27,7 +27,8 @@ call_gemini_chat(
 \item{api_key}{Character string with Gemini API key}
 }
 \value{
-Character string with the model's response
+Character string with the model's response. Its \code{served_model}
+attribute is the model version Gemini reports.
 }
 \description{
 Makes a chat completion request to Google's Gemini API.

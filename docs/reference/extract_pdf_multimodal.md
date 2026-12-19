@@ -36,7 +36,7 @@ extract_pdf_multimodal(
 
   Character: Model name
 
-  - For OpenAI: "gpt-4.1", "gpt-4.1-mini"
+  - For OpenAI: "gpt-6-luna"
 
   - For Gemini: "gemini-3.8-flash", "gemini-3.5-flash-lite"
 

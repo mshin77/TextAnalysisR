@@ -18,12 +18,12 @@ No return value, called for side effects (launching Shiny app).
 Launch the TextAnalysisR Shiny application.
 }
 \details{
-The Qualitative Coding tab autosaves its project file
+The Qualitative Analysis tab autosaves its project file
 (\verb{coding-project-<coder>.rds}) to \code{tools::R_user_dir("TextAnalysisR", "data")}.
 Set
 \code{options(TextAnalysisR.project_dir = "<path>")} before launching to keep the
 file next to an analysis project instead. The hosted app does not autosave to disk; there
-the project is kept on the device and downloaded with "Save project".
+the project is kept on the device and downloaded with "Save".
 
 API keys (\code{OPENAI_API_KEY}, \code{GEMINI_API_KEY}) in a \code{.env} file in the
 working directory are read for the app session only; variables already set

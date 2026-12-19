@@ -1034,7 +1034,7 @@ generate_embeddings <- function(texts, model = "all-MiniLM-L6-v2", verbose = TRU
     }
     embedding_model <- .st_model_cache[[model]]
     n_long <- tryCatch({
-      ids <- reticulate::py_to_r(embedding_model$tokenizer(as.list(texts))[["input_ids"]])
+      ids <- reticulate::py_to_r(embedding_model$tokenizer(as.list(unname(texts)))[["input_ids"]])
       sum(lengths(ids) > embedding_model$max_seq_length)
     }, error = function(e) 0L)
     if (n_long > 0) {
@@ -1042,7 +1042,7 @@ generate_embeddings <- function(texts, model = "all-MiniLM-L6-v2", verbose = TRU
               " word pieces; text past that point is not embedded.")
     }
     # a list keeps a single text as one row; a bare string comes back as a 1-D vector
-    embeddings <- embedding_model$encode(as.list(texts), show_progress_bar = verbose, normalize_embeddings = TRUE)
+    embeddings <- embedding_model$encode(as.list(unname(texts)), show_progress_bar = verbose, normalize_embeddings = TRUE)
 
     if (verbose) message("Embeddings generated successfully")
 
@@ -1205,7 +1205,7 @@ generate_cluster_labels_auto <- function(feature_matrix,
 #' @param cluster_keywords List of keywords for each cluster.
 #' @param provider AI provider to use: "auto" (default), "openai", "gemini", or "ollama" (local).
 #'   "auto" picks the first provider with an available API key.
-#' @param model Model name. If NULL, uses provider defaults: "gpt-4.1-mini" (OpenAI),
+#' @param model Model name. If NULL, uses provider defaults: "gpt-6-luna" (OpenAI),
 #'   "gemini-3.5-flash-lite" (Gemini).
 #' @param temperature Temperature parameter (default: 0.3).
 #' @param max_tokens Maximum tokens for response (default: 50).
@@ -1250,7 +1250,7 @@ generate_cluster_labels <- function(cluster_keywords,
 
   setup <- .resolve_llm_setup(
     provider, model, api_key,
-    defaults = list(openai = "gpt-4.1-mini", gemini = "gemini-3.5-flash-lite"),
+    defaults = list(openai = "gpt-6-luna", gemini = "gemini-3.5-flash-lite"),
     strict_validate = TRUE
   )
   if (is.null(setup)) return(invisible(NULL))
@@ -2986,7 +2986,7 @@ sentiment_embedding_analysis <- function(texts,
 #' @param texts Character vector of texts to analyze.
 #' @param doc_names Optional character vector of document names (default: text1, text2, ...).
 #' @param provider AI provider to use: "openai" (default), "gemini", or "ollama" (local).
-#' @param model Model name. If NULL, uses provider defaults: "gpt-4.1-mini" (OpenAI),
+#' @param model Model name. If NULL, uses provider defaults: "gpt-6-luna" (OpenAI),
 #'   "gemini-3.5-flash-lite" (Gemini).
 #' @param api_key API key for OpenAI or Gemini. If NULL, uses environment variable.
 #' @param batch_size Number of texts to process per API call (default: 5).
@@ -3048,7 +3048,7 @@ analyze_sentiment_llm <- function(texts,
   # Resolve provider, model, and API key
   setup <- .resolve_llm_setup(
     provider, model, api_key,
-    defaults = list(openai = "gpt-4.1-mini", gemini = "gemini-3.5-flash-lite")
+    defaults = list(openai = "gpt-6-luna", gemini = "gemini-3.5-flash-lite")
   )
   if (is.null(setup)) return(invisible(NULL))
   model <- setup$model
@@ -4018,7 +4018,10 @@ plot_similarity_heatmap <- function(similarity_matrix,
     ggplot2::scale_fill_viridis_c(name = "Similarity\nScore", option = feature_config$viridis_option) +
     ggplot2::labs(title = title, x = "Documents", y = "Documents") +
     ggplot2::theme_minimal(base_size = 11) +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1))
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1)) +
+    if (n_docs > 40) {
+      ggplot2::theme(axis.text.x = ggplot2::element_blank(), axis.text.y = ggplot2::element_blank(), axis.ticks = ggplot2::element_blank())
+    }
 }
 
 
@@ -4039,7 +4042,7 @@ plot_similarity_heatmap <- function(similarity_matrix,
 #'   "text-embedding-3-small" (openai), "gemini-embedding-001" (gemini),
 #'   "all-MiniLM-L6-v2" (ollama, local sentence-transformers)
 #' @param chat_model Character string, chat model. Defaults:
-#'   "gpt-4.1-mini" (openai), "gemini-3.5-flash-lite" (gemini), "llama3.2" (ollama)
+#'   "gpt-6-luna" (openai), "gemini-3.5-flash-lite" (gemini), "llama3.2" (ollama)
 #' @param top_k Integer, number of documents to retrieve (default: 5)
 #'
 #' @return List with:
@@ -4131,7 +4134,7 @@ run_rag_search <- function(
 
   if (is.null(chat_model)) {
     chat_model <- switch(provider,
-      "openai" = "gpt-4.1-mini",
+      "openai" = "gpt-6-luna",
       "gemini" = "gemini-3.5-flash-lite",
       "ollama" = "llama3.2"
     )

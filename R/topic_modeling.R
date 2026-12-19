@@ -583,7 +583,7 @@ extract_topic_terms_df <- function(model, n = 7) {
 #' @param provider AI provider to use: "auto" (default), "openai", "gemini", or "ollama" (local).
 #'   "auto" picks the first provider with an available API key.
 #' @param model A character string specifying which model to use. If NULL, uses
-#'   provider defaults: "gpt-4.1-mini" (OpenAI), "gemini-3.5-flash-lite" (Gemini).
+#'   provider defaults: "gpt-6-luna" (OpenAI), "gemini-3.5-flash-lite" (Gemini).
 #' @param system A character string containing the system prompt for the API.
 #'   If NULL, the function uses the default system prompt.
 #' @param user A character string containing the user prompt for the API.
@@ -645,7 +645,7 @@ generate_topic_labels <- function(top_topic_terms,
 
   setup <- .resolve_llm_setup(
     provider, model, api_key,
-    defaults = list(openai = "gpt-4.1-mini", gemini = "gemini-3.5-flash-lite"),
+    defaults = list(openai = "gpt-6-luna", gemini = "gemini-3.5-flash-lite"),
     strict_validate = TRUE
   )
   if (is.null(setup)) return(invisible(NULL))
@@ -3378,10 +3378,10 @@ plot_word_probability <- function(top_topic_terms,
         size = base_font_size,
         color = "#0c1f4a",
         lineheight = ifelse(width > 1000, 1.1, 1.2),
-        margin = ggplot2::margin(l = 10, r = 10)
+        margin = ggplot2::margin(b = 2, l = 10, r = 10)
       ),
       panel.spacing.x = ggplot2::unit(ifelse(width > 1000, 2.2, 1.6), "lines"),
-      panel.spacing.y = ggplot2::unit(ifelse(width > 1000, 2.2, 1.6), "lines"),
+      panel.spacing.y = ggplot2::unit(ifelse(width > 1000, 1.2, 1), "lines"),
       axis.text.x = ggplot2::element_text(size = base_font_size, color = "#3B3B3B", hjust = 1, margin = ggplot2::margin(r = 20)),
       axis.text.y = ggplot2::element_text(size = base_font_size, color = "#3B3B3B", margin = ggplot2::margin(t = 20)),
       axis.title = ggplot2::element_text(size = base_font_size, color = "#0c1f4a"),
@@ -3456,7 +3456,7 @@ plot_topic_probability <- function(gamma_data,
 
     ggplot_obj <- ggplot2::ggplot(gamma_terms, ggplot2::aes(x = topic_display, y = gamma, fill = topic_display,
                                           text = hover_text)) +
-      ggplot2::geom_col(alpha = 0.8, width = 0.6) +
+      ggplot2::geom_col(alpha = 0.8, width = 0.8) +
       ggplot2::coord_flip() +
       ggplot2::scale_y_continuous(labels = .number_labeller(2)) +
       ggplot2::xlab("") +
@@ -3875,7 +3875,7 @@ Content:"
 #' @param term_var Name of the column containing terms (default: "term").
 #' @param weight_var Name of the column containing term weights (default: "beta").
 #' @param provider LLM provider: "openai" (default), "gemini", or "ollama" (local).
-#' @param model Model name. For OpenAI: "gpt-4.1-mini", "gpt-4.1", etc.
+#' @param model Model name. For OpenAI: "gpt-6-luna", etc.
 #'   For Gemini: "gemini-3.5-flash-lite", "gemini-3.8-flash", etc.
 #' @param temperature Sampling temperature (0-2). Lower = more deterministic (default: 0).
 #' @param system_prompt Custom system prompt. If NULL, uses default for content_type.
@@ -3907,7 +3907,7 @@ Content:"
 #'   topic_terms_df = top_terms,
 #'   content_type = "survey_item",
 #'   provider = "openai",
-#'   model = "gpt-4.1-mini"
+#'   model = "gpt-6-luna"
 #' )
 #'
 #' # Generate research questions
@@ -3994,7 +3994,7 @@ generate_topic_content <- function(topic_terms_df,
   unique_topics[[output_var]] <- NA_character_
 
   setup <- .resolve_llm_setup(provider, model, api_key,
-                              defaults = list(openai = "gpt-4.1-mini", gemini = "gemini-3.5-flash-lite"))
+                              defaults = list(openai = "gpt-6-luna", gemini = "gemini-3.5-flash-lite"))
   if (is.null(setup)) return(invisible(NULL))
   model <- setup$model
   api_key <- setup$api_key

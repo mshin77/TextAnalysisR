@@ -479,8 +479,7 @@ extract_named_entities <- function(tokens,
 #' @description
 #' Calculates multiple lexical diversity metrics for a document-feature matrix (DFM)
 #' or tokens object. Supports all quanteda.textstats measures plus MTLD
-#' (Measure of Textual Lexical Diversity), which is the most recommended measure
-#' according to McCarthy & Jarvis (2010) for being independent of text length.
+#' (Measure of Textual Lexical Diversity), which does not depend on text length.
 #'
 #' @param x A quanteda DFM or tokens object. Tokens object is preferred for
 #'   accurate MTLD calculation since it preserves token order.
@@ -503,14 +502,12 @@ extract_named_entities <- function(tokens,
 #' }
 #'
 #' @details
-#' MTLD (Measure of Textual Lexical Diversity) is calculated using the algorithm
-
-#' from McCarthy & Jarvis (2010). It counts the number of "factors" needed to
+#' MTLD (Measure of Textual Lexical Diversity) counts the number of "factors" needed to
 #' reduce TTR below 0.72, then divides the number of tokens by the number of factors.
 #' This provides a length-independent measure of lexical diversity. A factor
 #' closes only once it spans at least 10 tokens, so early TTR dips in the first
 #' few tokens do not count; this floor is a package choice, not part of the
-#' original McCarthy and Jarvis (2010) algorithm.
+#' original MTLD algorithm.
 #' Documents under 10 tokens, or where no factor completes in either
 #' direction, return \code{NA}.
 #'
@@ -525,15 +522,6 @@ extract_named_entities <- function(tokens,
 #'   \item MTLD and MATTR are most reliable at 100+ tokens per document
 #'   \item Results are cached when cache_key is provided for repeated analysis
 #' }
-#'
-#' @references
-#' McCarthy, P. M., & Jarvis, S. (2010). MTLD, vocd-D, and HD-D: A validation study
-#' of sophisticated approaches to lexical diversity assessment.
-#' Behavior Research Methods, 42(2), 381-392.
-#'
-#' Covington, M. A., & McFall, J. D. (2010). Cutting the Gordian knot: The
-#' moving-average type-token ratio (MATTR). Journal of Quantitative Linguistics,
-#' 17(2), 94-100.
 #'
 #' @concept lexical
 #' @seealso [calculate_text_readability()] for grade-level / Flesch metrics on the same input; [calculate_lexical_dispersion()] for term spread across documents; [plot_lexical_diversity_distribution()] to visualize
@@ -1209,14 +1197,6 @@ extract_keywords_tfidf <- function(dfm,
 #'   measure in `attr(, "measure")`, which [plot_keyness_keywords()] reads for
 #'   its labels.
 #'
-#' @references
-#' Hardie, A. (2014). Log Ratio: an informal introduction. ESRC Centre for
-#' Corpus Approaches to Social Science (CASS), Lancaster University.
-#'
-#' Gabrielatos, C. (2018). Keyness analysis: nature, metrics and techniques.
-#' In C. Taylor & A. Marchi (Eds.), Corpus Approaches to Discourse (pp. 225-258).
-#' Routledge.
-#'
 #' @concept lexical
 #' @export
 #'
@@ -1270,7 +1250,6 @@ extract_keywords_keyness <- function(dfm,
     Reference_Count = keyness$n_reference,
     Target_per_10k = keyness$n_target / target_total * 1e4,
     Reference_per_10k = keyness$n_reference / reference_total * 1e4,
-    # Hardie (2014) substitutes 0.5 for zero frequencies only
     Log_Ratio = log2((pmax(keyness$n_target, 0.5) / target_total) / (pmax(keyness$n_reference, 0.5) / reference_total)),
     # quanteda's pmi p-value treats PMI as a chi-square statistic, which is not a valid test
     P_Adjusted = if (is.null(keyness$p) || measure == "pmi") NA_real_ else stats::p.adjust(keyness$p, method = "BH"),
@@ -2924,14 +2903,14 @@ calculate_log_odds_ratio <- function(dfm_object,
 #' Calculate Weighted Log Odds Ratio
 #'
 #' @description
-#' Computes weighted log odds ratios using the method from Monroe, Colaresi,
-#' and Quinn (2008) "Fightin' Words" via the tidylo package. This method
-#' weights log odds by variance (z-score) to identify words that reliably
-#' distinguish between groups, accounting for sampling variability.
+#' Computes weighted log odds ratios with the "Fightin' Words" method via the
+#' tidylo package. This method weights log odds by variance (z-score) to
+#' identify words that reliably distinguish between groups, accounting for
+#' sampling variability.
 #'
 #' tidylo estimates the informative Dirichlet prior from the pooled corpus
 #' counts and compares each group with the pooled corpus, so the z-scores are
-#' not directly comparable with a background-corpus prior as in Monroe et al.
+#' not directly comparable with a background-corpus prior.
 #'
 #' @param dfm_object A quanteda dfm object
 #' @param group_var Character, name of the document variable to group by
@@ -2941,14 +2920,6 @@ calculate_log_odds_ratio <- function(dfm_object,
 #' @return A data frame with the grouping variable, feature, n,
 #'   log_odds_weighted (from tidylo::bind_log_odds), and significant
 #'   (TRUE when the Benjamini-Hochberg adjusted two-sided p-value of the z-score is below 0.05)
-#'
-#' @references
-#' Monroe, B. L., Colaresi, M. P., & Quinn, K. M. (2008). Fightin' words:
-#' Lexical feature selection and evaluation for identifying the content of
-#' political conflict. Political Analysis, 16(4), 372-403.
-#'
-#' Silge, J., & Robinson, D. (2017). Text mining with R: A tidy approach.
-#' O'Reilly Media. https://www.tidytextmining.com/
 #'
 #' @concept lexical
 #' @export
@@ -3125,7 +3096,7 @@ plot_log_odds_ratio <- function(log_odds_data,
 #'
 #' @description
 #' Creates a faceted horizontal bar plot showing weighted log odds for comparing
-#' word usage across categories using the Fightin' Words method (Monroe et al. 2008).
+#' word usage across categories using the Fightin' Words method.
 #' Each group is displayed in a separate facet showing its most distinctive terms.
 #'
 #' @param weighted_data Data frame from calculate_weighted_log_odds()

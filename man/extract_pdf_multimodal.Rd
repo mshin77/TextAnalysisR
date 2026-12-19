@@ -20,7 +20,7 @@ extract_pdf_multimodal(
 
 \item{vision_model}{Character: Model name
 \itemize{
-\item For OpenAI: "gpt-4.1", "gpt-4.1-mini"
+\item For OpenAI: "gpt-6-luna"
 \item For Gemini: "gemini-3.8-flash", "gemini-3.5-flash-lite"
 }}
 

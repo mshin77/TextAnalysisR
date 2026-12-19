@@ -1,8 +1,8 @@
 ---
-title: "Qualitative Coding"
+title: "Qualitative Analysis"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Qualitative Coding}
+  %\VignetteIndexEntry{Qualitative Analysis}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -201,4 +201,10 @@ span was matched, so 1.00. Both directions are reported.
 ```{r eval = FALSE}
 combined <- merge_codes(c("coder1.csv", "coder2.xlsx"))
 code_agreement(combined)$overall
+```
+
+## Export
+
+```{r eval = FALSE}
+export_project(read_coding_project("coder1.rds"), texts, "project.qdpx", unit = "paragraph")
 ```

@@ -30,7 +30,7 @@ OPENAI_API_KEY/GEMINI_API_KEY env); not used for ollama.}
 "all-MiniLM-L6-v2" (ollama, local sentence-transformers)}
 
 \item{chat_model}{Character string, chat model. Defaults:
-"gpt-4.1-mini" (openai), "gemini-3.5-flash-lite" (gemini), "llama3.2" (ollama)}
+"gpt-6-luna" (openai), "gemini-3.5-flash-lite" (gemini), "llama3.2" (ollama)}
 
 \item{top_k}{Integer, number of documents to retrieve (default: 5)}
 }

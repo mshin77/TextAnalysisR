@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Qualitative Coding • TextAnalysisR</title>
+<title>Qualitative Analysis • TextAnalysisR</title>
 <!-- favicons --><link rel="icon" type="image/png" sizes="96x96" href="../favicon-96x96.png">
 <link rel="icon" type="”image/svg+xml”" href="../favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
@@ -16,7 +16,7 @@
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
-<meta property="og:title" content="Qualitative Coding">
+<meta property="og:title" content="Qualitative Analysis">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -51,7 +51,7 @@
     <li><a class="dropdown-item" href="../articles/lexical_analysis.html">Lexical Analysis</a></li>
     <li><a class="dropdown-item" href="../articles/semantic_analysis.html">Semantic Analysis</a></li>
     <li><a class="dropdown-item" href="../articles/topic_modeling.html">Topic Modeling</a></li>
-    <li><a class="dropdown-item" href="../articles/qualitative_coding.html">Qualitative Coding</a></li>
+    <li><a class="dropdown-item" href="../articles/qualitative_coding.html">Qualitative Analysis</a></li>
   </ul>
 </li>
 <li class="nav-item dropdown">
@@ -59,8 +59,8 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-extensions">
 <li><a class="dropdown-item" href="../articles/ai_integration.html">AI Integration</a></li>
     <li><a class="dropdown-item" href="../articles/multimodal_analysis.html">Multimodal Analysis</a></li>
-    <li><a class="dropdown-item" href="../articles/cybersecurity.html">Cybersecurity</a></li>
-    <li><a class="dropdown-item" href="../articles/web_accessibility.html">Web Accessibility</a></li>
+    <li><a class="dropdown-item" href="../articles/cybersecurity.html">Security</a></li>
+    <li><a class="dropdown-item" href="../articles/web_accessibility.html">Accessibility</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -82,7 +82,7 @@
 
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.png" class="logo" alt=""><h1>Qualitative Coding</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>Qualitative Analysis</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/mshin77/TextAnalysisR/blob/HEAD/vignettes/qualitative_coding.Rmd" class="external-link"><code>vignettes/qualitative_coding.Rmd</code></a></small>
@@ -364,6 +364,12 @@ only span was matched, so 1.00. Both directions are reported.</p>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">combined</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/merge_codes.html">merge_codes</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"coder1.csv"</span>, <span class="st">"coder2.xlsx"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/code_agreement.html">code_agreement</a></span><span class="op">(</span><span class="va">combined</span><span class="op">)</span><span class="op">$</span><span class="va">overall</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="export">Export<a class="anchor" aria-label="anchor" href="#export"></a>
+</h2>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/export_project.html">export_project</a></span><span class="op">(</span><span class="fu"><a href="../reference/read_coding_project.html">read_coding_project</a></span><span class="op">(</span><span class="st">"coder1.rds"</span><span class="op">)</span>, <span class="va">texts</span>, <span class="st">"project.qdpx"</span>, unit <span class="op">=</span> <span class="st">"paragraph"</span><span class="op">)</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

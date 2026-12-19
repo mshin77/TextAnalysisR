@@ -17,8 +17,9 @@ A list of class \code{coding_project}.
 \description{
 Creates the project record one coder works in: the codebook, code
 assignments, memos, positionality, the refinement rounds and the verdict on
-every group, the units read during refinement, and the holdout drawn for
-confirmation. One coder per project; \code{\link[=merge_codes]{merge_codes()}} combines coders.
+every group, the units read during refinement, the holdout drawn for
+confirmation, and the settings of each AI coding run (\code{\link[=code_provenance]{code_provenance()}}).
+One coder per project; \code{\link[=merge_codes]{merge_codes()}} combines coders.
 }
 \seealso{
 \code{\link[=save_coding_project]{save_coding_project()}}, \code{\link[=read_coding_project]{read_coding_project()}}.

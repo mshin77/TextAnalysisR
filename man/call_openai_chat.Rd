@@ -7,7 +7,7 @@
 call_openai_chat(
   system_prompt,
   user_prompt,
-  model = "gpt-4.1-mini",
+  model = "gpt-6-luna",
   temperature = 0,
   max_tokens = 150,
   api_key,
@@ -19,7 +19,7 @@ call_openai_chat(
 
 \item{user_prompt}{Character string with user message}
 
-\item{model}{Character string specifying the model (default: "gpt-4.1-mini")}
+\item{model}{Character string specifying the model (default: "gpt-6-luna")}
 
 \item{temperature}{Numeric temperature for response randomness (default: 0)}
 

@@ -54,12 +54,4 @@ keywords <- extract_keywords_keyness(dfm_object, target = 1)
 print(keywords)
 }
 }
-\references{
-Hardie, A. (2014). Log Ratio: an informal introduction. ESRC Centre for
-Corpus Approaches to Social Science (CASS), Lancaster University.
-
-Gabrielatos, C. (2018). Keyness analysis: nature, metrics and techniques.
-In C. Taylor & A. Marchi (Eds.), Corpus Approaches to Discourse (pp. 225-258).
-Routledge.
-}
 \concept{lexical}

@@ -3,7 +3,7 @@ template:
   bootstrap: 5
 
 reference:
-- title: "Getting Started"
+- title: "Quickstart"
   desc: "Launch the app, import data, and configure Python"
   contents:
   - run_app
@@ -161,7 +161,9 @@ reference:
   - log_round
   - round_summary
   - code_saturation
+  - code_cooccurrence
   - code_themes
+  - export_project
   - group_evidence
   - suggest_group_labels
   - check_ruling
@@ -227,7 +229,6 @@ reference:
   - calculate_keyword_stability
   - starts_with("show_")
   - remove_notification_by_id
-  - get_dfm_setup_instructions
   - check_web_deployment
   - check_feature
   - get_feature_status
@@ -331,7 +332,7 @@ navbar:
         href: articles/semantic_analysis.html
       - text: Topic Modeling
         href: articles/topic_modeling.html
-      - text: Qualitative Coding
+      - text: Qualitative Analysis
         href: articles/qualitative_coding.html
     extensions:
       text: Extensions
@@ -340,7 +341,7 @@ navbar:
         href: articles/ai_integration.html
       - text: Multimodal Analysis
         href: articles/multimodal_analysis.html
-      - text: Cybersecurity
+      - text: Security
         href: articles/cybersecurity.html
-      - text: Web Accessibility
+      - text: Accessibility
         href: articles/web_accessibility.html

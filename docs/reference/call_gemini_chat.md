@@ -44,4 +44,5 @@ call_gemini_chat(
 
 ## Value
 
-Character string with the model's response
+Character string with the model's response. Its `served_model` attribute
+is the model version Gemini reports.

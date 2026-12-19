@@ -21,7 +21,9 @@ and \code{summary} (\code{n_units}, \code{n_codes}, \code{last_new_step}, \code{
 \description{
 Counts distinct codes after each unit is coded, in coding order. A curve with
 no new code in the last \code{window} units is evidence the codebook stopped
-learning; a rising curve means new codes still appear.
+learning; a rising curve means new codes still appear. This is code
+saturation; it does not show meaning saturation, when each code's dimensions
+are fully understood.
 }
 \seealso{
 \code{\link[=round_summary]{round_summary()}} for the uncoded share across rounds.

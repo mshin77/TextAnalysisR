@@ -3,7 +3,9 @@
 #' @description
 #' Counts distinct codes after each unit is coded, in coding order. A curve with
 #' no new code in the last `window` units is evidence the codebook stopped
-#' learning; a rising curve means new codes still appear.
+#' learning; a rising curve means new codes still appear. This is code
+#' saturation; it does not show meaning saturation, when each code's dimensions
+#' are fully understood.
 #'
 #' @param assignments Table with `unit_id`, `code`, `status`, and `timestamp`,
 #'   such as `project$assignments`. Rows with status "human", "human-none", or

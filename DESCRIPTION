@@ -102,7 +102,8 @@ Suggests:
     RColorBrewer,
     readr,
     stringi,
-    widyr
+    widyr,
+    zip
 Depends: R (>= 4.0)
 SystemRequirements: Python (>= 3.8; >= 3.10 for BERTopic 0.17+),
     optional. Lightweight tier: spaCy (>= 3.5), pandas (>= 1.5),

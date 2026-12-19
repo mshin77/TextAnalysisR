@@ -22,7 +22,8 @@ code_retest(texts, codebook, n_runs = 2, sample_n = 50, seed = 123, ...)
 }
 \value{
 A list with \code{summary} (tibble of metric, estimate, n_units,
-n_runs) and \code{runs} (all assignments, with a \code{run} column), or
+n_runs), \code{runs} (all assignments, with a \code{run} column), and
+\code{provenance} (one \code{\link[=code_provenance]{code_provenance()}} row per run), or
 \code{invisible(NULL)} when fewer than two runs complete.
 }
 \description{

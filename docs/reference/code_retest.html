@@ -32,14 +32,14 @@ does not guarantee stable output, so stability is measured, not assumed."><meta 
     <li><a class="dropdown-item" href="../articles/lexical_analysis.html">Lexical Analysis</a></li>
     <li><a class="dropdown-item" href="../articles/semantic_analysis.html">Semantic Analysis</a></li>
     <li><a class="dropdown-item" href="../articles/topic_modeling.html">Topic Modeling</a></li>
-    <li><a class="dropdown-item" href="../articles/qualitative_coding.html">Qualitative Coding</a></li>
+    <li><a class="dropdown-item" href="../articles/qualitative_coding.html">Qualitative Analysis</a></li>
   </ul></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-extensions" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Extensions</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-extensions"><li><a class="dropdown-item" href="../articles/ai_integration.html">AI Integration</a></li>
     <li><a class="dropdown-item" href="../articles/multimodal_analysis.html">Multimodal Analysis</a></li>
-    <li><a class="dropdown-item" href="../articles/cybersecurity.html">Cybersecurity</a></li>
-    <li><a class="dropdown-item" href="../articles/web_accessibility.html">Web Accessibility</a></li>
+    <li><a class="dropdown-item" href="../articles/cybersecurity.html">Security</a></li>
+    <li><a class="dropdown-item" href="../articles/web_accessibility.html">Accessibility</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
@@ -100,7 +100,8 @@ does not guarantee stable output, so stability is measured, not assumed.</p>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with <code>summary</code> (tibble of metric, estimate, n_units,
-n_runs) and <code>runs</code> (all assignments, with a <code>run</code> column), or
+n_runs), <code>runs</code> (all assignments, with a <code>run</code> column), and
+<code>provenance</code> (one <code><a href="code_provenance.html">code_provenance()</a></code> row per run), or
 <code>invisible(NULL)</code> when fewer than two runs complete.</p>
     </div>
     <div class="section level2">

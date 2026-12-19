@@ -33,7 +33,7 @@ generate_topic_labels(
 - model:
 
   A character string specifying which model to use. If NULL, uses
-  provider defaults: "gpt-4.1-mini" (OpenAI), "gemini-3.5-flash-lite"
+  provider defaults: "gpt-6-luna" (OpenAI), "gemini-3.5-flash-lite"
   (Gemini).
 
 - system:

@@ -22,7 +22,7 @@ analyze_sentiment_llm(
 
 \item{provider}{AI provider to use: "openai" (default), "gemini", or "ollama" (local).}
 
-\item{model}{Model name. If NULL, uses provider defaults: "gpt-4.1-mini" (OpenAI),
+\item{model}{Model name. If NULL, uses provider defaults: "gpt-6-luna" (OpenAI),
 "gemini-3.5-flash-lite" (Gemini).}
 
 \item{api_key}{API key for OpenAI or Gemini. If NULL, uses environment variable.}

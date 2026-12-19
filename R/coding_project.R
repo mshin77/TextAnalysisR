@@ -52,7 +52,14 @@
     rounds = .round_columns(),
     rulings = .ruling_columns(),
     units_read = .read_columns(),
-    holdout = tibble::tibble(unit_id = character(0))))
+    holdout = tibble::tibble(unit_id = character(0)),
+    ai_runs = tibble::tibble(step = character(0), run_time = character(0), provider = character(0),
+                             model = character(0), served_model = character(0),
+                             system_fingerprint = character(0), temperature = numeric(0),
+                             seed = numeric(0), prompt_hash = character(0),
+                             codebook_hash = character(0), unit = character(0),
+                             max_codes = integer(0), n_units = integer(0),
+                             package_version = character(0))))
 }
 
 #' @title Start a Qualitative Coding Project
@@ -60,8 +67,9 @@
 #' @description
 #' Creates the project record one coder works in: the codebook, code
 #' assignments, memos, positionality, the refinement rounds and the verdict on
-#' every group, the units read during refinement, and the holdout drawn for
-#' confirmation. One coder per project; [merge_codes()] combines coders.
+#' every group, the units read during refinement, the holdout drawn for
+#' confirmation, and the settings of each AI coding run ([code_provenance()]).
+#' One coder per project; [merge_codes()] combines coders.
 #'
 #' @param coder Coder name, recorded on every assignment and verdict.
 #' @param context Free-text note on the sample and setting. Optional.

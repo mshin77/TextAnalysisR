@@ -152,7 +152,7 @@ log_odds <- calculate_log_odds_ratio(
 plot_log_odds_ratio(log_odds)
 ```
 
-`calculate_weighted_log_odds()` weights the ratio by a z-score (Monroe et al.), so reliably distinctive
+`calculate_weighted_log_odds()` weights the ratio by a z-score, so reliably distinctive
 terms rank above rare terms with extreme ratios (uses the tidylo package).
 
 ```{r, eval = requireNamespace("tidylo", quietly = TRUE)}

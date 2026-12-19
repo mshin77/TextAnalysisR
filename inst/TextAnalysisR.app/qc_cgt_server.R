@@ -19,7 +19,9 @@ qc_rulings_rv <- reactiveVal(isolate(qc_project())$rulings)
 qc_new_units_rv <- reactiveVal(isolate(qc_project())$new_units)
 qc_holdout_rv <- reactiveVal(isolate(qc_project())$holdout)
 qc_detection_rv <- reactiveVal(NULL)
+qc_residue_round <- reactiveVal(1L)
 qc_colors_rv <- reactiveVal(character(0))
+qc_locked_rv <- reactiveVal(FALSE)
 qc_ai_drafts <- reactiveVal(NULL)
 qc_opened <- reactiveVal(0L)
 qc_new_groups <- reactiveVal(tibble::tibble(label = character(0), definition = character(0),
@@ -28,14 +30,36 @@ qc_new_groups <- reactiveVal(tibble::tibble(label = character(0), definition = c
 qc_set_project <- function(p) {
   qc_project(p)
   qc_rulings_rv(p$rulings)
+  qc_residue_round(1L)
   qc_new_units_rv(p$new_units)
   qc_holdout_rv(p$holdout)
   qc_detection_rv(p$detection)
   cb <- p$codebook[!is.na(p$codebook$code) & nzchar(p$codebook$code), , drop = FALSE]
   qc_colors_rv(stats::setNames(cb$color, cb$code))
+  qc_locked_rv(!is.null(p$codebook_locked))
 }
 
 qc_edit_project <- function(fn) qc_set_project(fn(isolate(qc_project())))
+
+qc_log_ai_run <- function(step, runs) {
+  p <- isolate(qc_project())
+  runs$step <- step
+  p$ai_runs <- dplyr::bind_rows(p$ai_runs, runs[names(p$ai_runs)])
+  qc_set_project(p)
+}
+
+qc_block_locked <- function() {
+  if (!isolate(qc_locked_rv())) return(FALSE)
+  showNotification("The codebook is locked. Unlock it in Confirm to edit.", type = "warning", duration = 7)
+  TRUE
+}
+
+qc_block_holdout <- function(id) {
+  p <- isolate(qc_project())
+  if (!(id %in% p$holdout$unit_id) || !any(p$ai_runs$step == "holdout")) return(FALSE)
+  showNotification("Holdout codes are locked after AI codes were added in Agreement.", type = "warning", duration = 7)
+  TRUE
+}
 
 qc_color <- function(colors, code) {
   col <- unname(colors[code])
@@ -99,9 +123,9 @@ output$qc_file_banner <- renderUI({
   saved <- tryCatch(format(file.info(path)$mtime, "%Y-%m-%d %H:%M"), error = function(e) "earlier")
   div(class = "qc-restore-banner", role = "status",
       tags$i(class = "fa fa-folder-open", `aria-hidden` = "true"),
-      tags$span(class = "qc-msg-text", sprintf("Saved project for %s found (%s). Autosave paused.", qc_coder(), saved)),
-      actionButton("qc_open_saved", "Open", class = "btn-default btn-sm"),
-      actionButton("qc_start_new", "Start new", class = "btn-link btn-sm"))
+      tags$span(class = "qc-msg-text", sprintf("Saved project for %s (%s).", qc_coder(), saved)),
+      actionLink("qc_open_saved", "Open"),
+      actionLink("qc_start_new", "Start new"))
 })
 
 observeEvent(input$qc_open_saved, {
@@ -132,8 +156,9 @@ qc_device_payload <- function(p) {
        memos = keep(p$memos[, setdiff(names(p$memos), "text")]),
        rulings = keep(p$rulings[, setdiff(names(p$rulings), c("own_definition", "draft_definition"))]),
        new_units = keep(p$new_units %||% list()),
-       units_read = keep(p$units_read), holdout = keep(p$holdout),
-       detection = p$detection)
+       units_read = keep(p$units_read), holdout = keep(p$holdout), ai_runs = keep(p$ai_runs),
+       detection = p$detection,
+       codebook_locked = if (is.null(p$codebook_locked)) NA else format(p$codebook_locked, "%Y-%m-%dT%H:%M:%S", tz = "UTC"))
 }
 
 observeEvent(qc_project_debounced(), {
@@ -145,7 +170,7 @@ observeEvent(qc_project_debounced(), {
     return()
   }
   if (!qc_autosave_ok()) {
-    qc_save_status("Autosave paused · choose Open or Start new")
+    qc_save_status("Not saved yet")
     return()
   }
   path <- qc_autosave_path()
@@ -211,15 +236,15 @@ observeEvent(input$qc_device_copy, {
 
 output$qc_restore_banner <- renderUI({
   copy <- qc_device_copy()
-  if (is.null(copy)) return(NULL)
+  if (is.null(copy) || !is_remote) return(NULL)
   n <- length(copy$rulings$group %||% list()) + length(copy$assignments$unit_id %||% list())
   if (n == 0) return(NULL)
   div(class = "qc-restore-banner", role = "status",
       tags$i(class = "fa fa-history", `aria-hidden` = "true"),
-      tags$span(class = "qc-msg-text", sprintf("Unsaved work from %s UTC kept on this device (%d entries, no memo text).",
+      tags$span(class = "qc-msg-text", sprintf("Unsaved work from %s UTC (%d entries).",
               sub("T", " ", copy$saved %||% "an earlier session"), n)),
-      actionButton("qc_restore_device", "Restore", class = "btn-default btn-sm"),
-      actionButton("qc_discard_device", "Discard", class = "btn-link btn-sm"))
+      actionLink("qc_restore_device", "Restore"),
+      actionLink("qc_discard_device", "Discard"))
 })
 
 qc_coerce_like <- function(col, template) {
@@ -246,7 +271,7 @@ qc_from_device <- function(copy) {
     d[shared] <- Map(qc_coerce_like, d[shared], template[shared])
     dplyr::bind_rows(template, d)
   }
-  tbls <- c("codebook", "assignments", "memos", "rulings", "units_read", "holdout")
+  tbls <- c("codebook", "assignments", "memos", "rulings", "units_read", "holdout", "ai_runs")
   p[tbls] <- Map(to_tbl, copy[tbls], p[tbls])
   new_units_template <- tibble::tibble(round = integer(0), group = character(0), unit_id = character(0))
   p$new_units <- to_tbl(copy$new_units, new_units_template)
@@ -254,6 +279,8 @@ qc_from_device <- function(copy) {
     p$detection <- list(unit_ids = as.character(unlist(copy$detection$unit_ids)),
                         groups = as.character(unlist(copy$detection$groups)))
   }
+  locked <- copy$codebook_locked %||% NA
+  if (!is.na(locked)) p$codebook_locked <- qc_coerce_like(locked, Sys.time())
   p
 }
 
@@ -312,8 +339,22 @@ observeEvent(qc_suggestions(), {
 
 # units, detected groups, and replayed rounds
 
+qc_stm_units <- reactive({
+  texts <- analysis_texts()
+  ids <- names(texts)
+  doc_index <- as.integer(sub("^doc", "", sub("\\..*$", "", ids)))
+  row <- match(paste0("text", doc_index), names(out()$documents))
+  theta <- topic_model_result()$theta[row, , drop = FALSE]
+  groups0 <- as.character(max.col(theta, ties.method = "first"))
+  groups0[is.na(row)] <- "0"
+  theta[is.na(row), ] <- 1 / ncol(theta)
+  clean <- gsub("\r\n?", "\n", unname(as.character(texts)))
+  list(ids = ids, texts = stats::setNames(clean, ids), emb = theta, groups0 = groups0)
+})
+
 qc_units <- reactive({
   model <- topic_model_result()
+  if (!is.null(model) && identical(topic_model_type(), "stm")) return(qc_stm_units())
   emb <- model$embeddings %||% embeddings_cache$embeddings
   if (is.null(model) || is.null(model$topic_assignments) || is.null(emb)) return(NULL)
   texts <- residue_texts() %||% analysis_texts()
@@ -351,8 +392,9 @@ qc_replay <- reactive({
 qc_groups <- reactive(dplyr::coalesce(qc_replay()$groups, "0"))
 
 qc_round <- reactive({
-  r <- qc_rulings_rv()
-  if (nrow(r) == 0) 1L else max(r$round) + 1L
+  ruled <- qc_rulings_rv()$round + 1L
+  memo_rounds <- qc_project()$memos$round
+  as.integer(max(c(1L, ruled, memo_rounds, qc_residue_round()), na.rm = TRUE))
 })
 
 qc_settled <- reactive(TextAnalysisR::ruling_settled(qc_rulings_rv()))
@@ -368,7 +410,7 @@ qc_codebook_line <- reactive({
   if (is.null(cb) || nrow(cb) == 0) return(tagList(qc_tag("None", "qc-tag-plain")))
   tagList(lapply(if (length(src)) src else "Project file",
                  function(x) qc_tag(x, if (grepl("^Topic labels", x)) "qc-tag-topic" else "qc-tag-plain")),
-          sprintf("%d codes", nrow(cb)))
+          sprintf("%d codes", sum(nzchar(cb$code))))
 })
 
 output$qc_src_codebook <- renderUI(div(class = "qc-route", qc_src_row("Source", qc_codebook_line())))
@@ -376,23 +418,21 @@ output$qc_src_codebook <- renderUI(div(class = "qc-route", qc_src_row("Source", 
 output$qc_src_groups <- renderUI({
   u <- qc_units()
   div(class = "qc-route", qc_src_row("Groups",
-    if (is.null(u)) tagList(qc_tag("None", "qc-tag-plain"), "no embedding model") else
-      tagList(qc_tag("Embedding model", "qc-tag-topic"),
-              sprintf("%d groups, round %d", length(unique(setdiff(qc_detection()$groups, "0"))), qc_round()))))
+    if (is.null(u)) qc_tag("None", "qc-tag-plain") else
+      tagList(qc_tag(if (identical(topic_model_type(), "stm")) "STM" else "Embedding model", "qc-tag-topic"),
+              sprintf("%d groups, round %d%s", length(unique(setdiff(qc_groups(), "0"))), qc_round(),
+                      if (is.null(residue_texts())) "" else sprintf(" from %d uncoded units", length(residue_texts()))))))
 })
 
 output$qc_src_coding <- renderUI({
   cb <- qc_codebook()
   s <- qc_suggestions()
-  model <- switch(input$qc_provider %||% "", openai = input$qc_openai_model, gemini = input$qc_gemini_model, NULL)
   with_examples <- !is.null(cb) && "example" %in% names(cb) && any(!is.na(cb$example) & nzchar(cb$example))
-  who <- paste(c(input$qc_provider, model)[nzchar(c(input$qc_provider, model))], collapse = " ")
   div(class = "qc-route",
       qc_src_row("Codebook", qc_codebook_line()),
-      qc_src_row("Mode", qc_tag(if (with_examples) "AI with examples" else "AI zero-shot", "qc-tag-ai"),
-                 if (nzchar(who)) who),
-      qc_src_row("Groups", if (is.null(qc_units())) tagList(qc_tag("None", "qc-tag-plain"), "not used") else
-        tagList(qc_tag("Embedding model", "qc-tag-topic"), "not used for coding")))
+      qc_src_row("Unit", qc_tag(switch(input$analysis_unit %||% "paragraph", sentence = "Sentence",
+                                       paragraph = "Paragraph", "Whole document"), "qc-tag-plain")),
+      qc_src_row("Mode", qc_tag(if (with_examples) "AI with examples" else "AI zero-shot", "qc-tag-ai")))
 })
 
 # stepper
@@ -402,7 +442,7 @@ output$qc_holdout_notice <- renderUI({
   if (is.null(qc_units()) || nrow(p$holdout) > 0) return(NULL)
   tags$p(class = "qc-tip",
     "Draw the blind holdout before ruling or annotating; units opened first cannot be held out. ",
-    actionLink("qc_go_agree_first", "Draw holdout"))
+    actionLink("qc_go_agree_first", "Draw a holdout"))
 })
 
 observeEvent(input$qc_go_agree_first, if (input$qc_go_agree_first > 0) updateTabsetPanel(session, "qual_coding_tabs", selected = "qc_agree"), ignoreInit = TRUE)
@@ -449,7 +489,7 @@ qc_log_read <- function(ids, step) {
 
 observeEvent(list(qc_evidence(), input$qual_coding_tabs, input$main_navbar), {
   ev <- qc_evidence()
-  shown <- identical(input$main_navbar, "Qualitative Coding") && identical(input$qual_coding_tabs, "qc_ruling")
+  shown <- identical(input$main_navbar, "Qualitative Analysis") && identical(input$qual_coding_tabs, "qc_ruling")
   if (is.null(ev) || !shown || qc_settled()) return()
   if (!is.null(qc_replay()$error)) return()
   qc_log_read(unique(unlist(c(ev$random_units, ev$boundary_unit, ev$neighbor_units))), "ruling")
@@ -594,11 +634,12 @@ observeEvent(input$qc_show_ai_labels, {
     return()
   }
   if (any(!nzchar(own$label))) {
-    showNotification("Name every group first.", type = "warning", duration = 7)
+    showNotification(sprintf("Name every group first (%d left).", sum(!nzchar(own$label))), type = "warning", duration = 7)
     return()
   }
   if (any(needs_memo & !nzchar(own$memo))) {
-    showNotification("Write a memo for each new group first.", type = "warning", duration = 7)
+    showNotification(sprintf("Write a memo for each new group first (%d left).", sum(needs_memo & !nzchar(own$memo))),
+                     type = "warning", duration = 7)
     return()
   }
   context <- trimws(input$qc_context %||% "")
@@ -694,7 +735,8 @@ observeEvent(input$qc_new_add, {
   updateTextAreaInput(session, "qc_new_definition", value = "")
   updateTextAreaInput(session, "qc_new_units", value = "")
   updateTextAreaInput(session, "qc_new_memo", value = "")
-  showNotification(sprintf("New category added with %d units.", length(ids)), type = "message", duration = 5)
+  showNotification(sprintf("New category added with %d %s.", length(ids), if (length(ids) == 1) "unit" else "units"),
+                   type = "message", duration = 5)
 })
 
 output$qc_new_list <- renderUI({
@@ -705,6 +747,7 @@ output$qc_new_list <- renderUI({
 })
 
 observeEvent(input$qc_close_round, {
+  if (qc_block_locked()) return()
   if (qc_settled()) {
     showNotification("Refinement has settled; there is no open round.", type = "message", duration = 6)
     return()
@@ -715,7 +758,7 @@ observeEvent(input$qc_close_round, {
   round <- qc_round()
   drafts <- qc_ai_drafts()
   if (!identical(drafts$round[1], round) || !setequal(drafts$group, ev$group)) {
-    showNotification("Click Show AI labels first.", type = "warning", duration = 7)
+    showNotification("Click AI Labels first.", type = "warning", duration = 7)
     return()
   }
   final <- qc_round_inputs(ev, round)
@@ -817,7 +860,9 @@ observe({
   input$qual_coding_tabs
   u <- qc_units()
   groups <- if (is.null(u)) character(0) else sort(unique(setdiff(qc_groups(), "0")))
-  n_loose <- if (is.null(u)) length(tryCatch(analysis_texts(), error = function(e) NULL)) else sum(qc_groups() == "0")
+  hidden <- qc_holdout_rv()$unit_id
+  n_loose <- if (is.null(u)) length(setdiff(names(tryCatch(analysis_texts(), error = function(e) NULL)), hidden))
+             else sum(qc_groups() == "0" & !u$ids %in% hidden)
   choices <- c(stats::setNames("loose", sprintf("Loose units (%d)", n_loose)), "Blind holdout" = "holdout",
                if (length(groups)) stats::setNames(paste0("group:", groups), paste("Group", qc_group_key(groups))))
   current <- isolate(input$qc_ann_source)
@@ -842,7 +887,7 @@ qc_ann_current <- reactive({
 observeEvent(list(qc_ann_current()$id, input$qual_coding_tabs, input$main_navbar), {
   cur <- qc_ann_current()
   req(cur)
-  shown <- identical(input$main_navbar, "Qualitative Coding") && identical(input$qual_coding_tabs, "qc_annotate")
+  shown <- identical(input$main_navbar, "Qualitative Analysis") && identical(input$qual_coding_tabs, "qc_annotate")
   if (shown) qc_log_read(cur$id, if (identical(isolate(input$qc_ann_source), "holdout")) "holdout" else "annotate")
 })
 
@@ -893,7 +938,7 @@ output$qc_ann_panel <- renderUI({
   if (is.null(cur)) {
     return(div(class = "qc-empty",
                if (length(qc_ann_units()$texts) == 0) "Upload and unite texts first (Upload, then Preprocess)."
-               else if ((input$qc_ann_source %||% "loose") == "holdout") "Draw the blind holdout in the Confirm tab first."
+               else if ((input$qc_ann_source %||% "loose") == "holdout") "Draw the blind holdout in the Check tab first."
                else "No units to show for this source."))
   }
   p <- qc_project()
@@ -905,19 +950,22 @@ output$qc_ann_panel <- renderUI({
     div(class = "qc-ann-nav",
         tags$span(sprintf("Unit %d of %d · %s", cur$i, cur$n, cur$id)),
         div(actionButton("qc_ann_prev", NULL, icon = icon("arrow-left"), class = "btn-default btn-sm",
-                         `aria-label` = "Previous unit"),
+                         title = "Previous unit", `aria-label` = "Previous unit"),
             actionButton("qc_ann_next", NULL, icon = icon("arrow-right"), class = "btn-default btn-sm",
-                         `aria-label` = "Next unit"))),
+                         title = "Next unit", `aria-label` = "Next unit"))),
     div(class = "qc-ann-unit",
         div(id = "qc_ann_text", class = "qc-ann-text", `data-unit` = cur$id, HTML(qc_highlight(cur$text, spans, colors))),
-        if (none) tags$p(class = "qc-hint", "Marked: no code fits this unit.")),
+        if (none) tags$p(class = "qc-hint", "Marked: no code fits this unit."),
+        if (cur$id %in% p$holdout$unit_id && any(p$ai_runs$step == "holdout"))
+          tags$p(class = "qc-hint", "Locked: AI codes were added for the holdout.")),
     div(class = "qc-chips",
         tags$span(class = "qc-chip-label", "Select a phrase, then a code:"),
         lapply(names(colors), function(k) {
           tags$button(type = "button", class = "qc-chip", style = sprintf("--qc-color:%s", qc_color(colors, k)),
                       `data-code` = k, k)
         }),
-        actionButton("qc_ann_none", "No code fits", class = "btn-default btn-sm")),
+        tags$button(id = "qc_ann_none", type = "button", class = "action-button qc-chip qc-chip-none",
+                    title = "No code fits this unit", "None")),
     if (nrow(coded) > 0) {
       div(class = "qc-span-list",
           tags$span(class = "qc-chip-label", "Codes on this unit:"),
@@ -927,17 +975,37 @@ output$qc_ann_panel <- renderUI({
                         style = sprintf("--qc-color:%s", qc_color(colors, coded$code[i])),
                         `data-code` = coded$code[i], `data-start` = coded$start[i], `data-end` = coded$end[i],
                         `aria-label` = sprintf("Remove %s from \"%s\"", coded$code[i], phrase),
-                        sprintf("%s: “%s”", coded$code[i], strtrim(phrase, 40)),
+                        sprintf("%s: “%s”", coded$code[i], if (nchar(phrase) > 40) paste0(strtrim(phrase, 39), "…") else phrase),
                         tags$i(class = "fa fa-times", `aria-hidden` = "true"))
           }))
     },
     tags$p(class = "qc-tip",
-           "Remove a code with ×. Overlaps show as stacked bands. A chip with no phrase selected codes the whole unit."))
+           "Remove a code with ×. With no phrase selected, a chip codes the whole unit."))
+})
+
+output$qc_ann_doc <- renderUI({
+  cur <- qc_ann_current()
+  unit <- input$analysis_unit %||% "paragraph"
+  req(cur, unit != "document")
+  doc_id <- qc_doc_id(cur$id)
+  united <- united_tbl()$united_texts
+  doc <- gsub("\r\n?", "\n", united[[as.integer(sub("^doc", "", doc_id))]])
+  units <- TextAnalysisR::split_texts(stats::setNames(doc, doc_id), unit)
+  hit <- units[units$unit_id == cur$id, , drop = FALSE]
+  req(nrow(hit) == 1)
+  tags$details(class = "qc-ann-doc", open = if (isTRUE(isolate(input$qc_doc_open))) NA,
+               ontoggle = "Shiny.setInputValue('qc_doc_open', this.open)",
+               tags$summary(sprintf("Full document · %s", doc_id)),
+               div(class = "qc-ann-doc-text",
+                   substr(doc, 1, hit$start - 1),
+                   tags$mark(class = "qc-doc-current", substr(doc, hit$start, hit$end)),
+                   substr(doc, hit$end + 1, nchar(doc))))
 })
 
 observeEvent(input$qc_ann_apply, {
   cur <- qc_ann_current()
   req(cur)
+  if (qc_block_holdout(cur$id)) return()
   code <- as.character(input$qc_ann_apply$code)
   sel <- input$qc_ann_apply$selection
   start <- 1L
@@ -957,6 +1025,7 @@ observeEvent(input$qc_ann_apply, {
 observeEvent(input$qc_ann_remove, {
   cur <- qc_ann_current()
   req(cur)
+  if (qc_block_holdout(cur$id)) return()
   r <- input$qc_ann_remove
   qc_edit_project(function(p) {
     a <- p$assignments
@@ -970,6 +1039,7 @@ observeEvent(input$qc_ann_remove, {
 observeEvent(input$qc_ann_none, {
   cur <- qc_ann_current()
   req(cur)
+  if (qc_block_holdout(cur$id)) return()
   row <- qc_unit_row(cur, 1L, nchar(cur$text), NA_character_, "human-none")
   qc_edit_project(function(p) {
     mine <- p$assignments$unit_id == cur$id & p$assignments$coder == p$coder &
@@ -1036,7 +1106,8 @@ outputOptions(output, "has_qc_saturation", suspendWhenHidden = FALSE)
 output$qc_saturation_note <- renderUI({
   s <- qc_saturation()$summary
   msg <- if (s$saturated) {
-    sprintf("No new code in the last %d units (%d codes after %d units).", s$window, s$n_codes, s$n_units)
+    sprintf("No new code in the last %d units (%d codes after %d units). Meaning saturation is not measured.",
+            s$window, s$n_codes, s$n_units)
   } else if (is.na(s$last_new_step)) {
     sprintf("%d units coded, no codes yet.", s$n_units)
   } else {
@@ -1077,6 +1148,11 @@ observe({
   updateSelectInput(session, "qc_cat_memo_code", choices = codes, selected = intersect(c(current, codes), codes)[1])
 })
 
+observe({
+  codes <- qc_codebook()$code
+  updateSelectInput(session, "qc_cat_merge_into", choices = setdiff(codes, input$qc_cat_memo_code))
+})
+
 output$qc_cat_memo_list <- renderUI({
   req(input$qc_cat_memo_code)
   qc_memo_list(TextAnalysisR::get_memos(qc_project()$memos, "category", input$qc_cat_memo_code))
@@ -1088,15 +1164,56 @@ output$qc_ann_memo_list <- renderUI({
   qc_memo_list(TextAnalysisR::get_memos(qc_project()$memos, "unit", cur$id))
 })
 
+qc_change_code <- function(action, code, target, txt) {
+  memo_on <- if (action == "merge") target else code
+  memo_text <- switch(action, note = txt,
+                      merge = sprintf("Merged in %s. %s", code, txt),
+                      split = sprintf("Split off %s. %s", target, txt),
+                      drop = sprintf("Dropped. %s", txt))
+  cb <- qc_codebook()
+  if (action == "split") cb <- dplyr::bind_rows(cb, tibble::tibble(code = target, definition = ""))
+  if (action %in% c("merge", "drop")) cb <- cb[cb$code != code, , drop = FALSE]
+  s <- qc_suggestions()
+  if (!is.null(s) && action == "merge") s$code[s$code %in% code] <- target
+  if (!is.null(s) && action == "drop") s <- s[!s$code %in% code, , drop = FALSE]
+  qc_edit_project(function(p) {
+    p$memos <- TextAnalysisR::add_memo(p$memos, "category", memo_on, memo_text, round = qc_round(), stage = "refine")
+    if (action == "merge") p$assignments$code[p$assignments$code %in% code] <- target
+    if (action == "drop") p$assignments <- p$assignments[!p$assignments$code %in% code, , drop = FALSE]
+    p$assignments <- dplyr::distinct(p$assignments, doc_id, unit_id, start, end, code, coder, .keep_all = TRUE)
+    p
+  })
+  if (action != "note") qc_codebook(cb)
+  if (action != "note" && !is.null(s)) qc_suggestions(s)
+  if (action %in% c("merge", "split")) session$onFlushed(function() updateSelectInput(session, "qc_cat_memo_code", selected = memo_on))
+  updateTextAreaInput(session, "qc_cat_memo", value = "")
+  updateTextInput(session, "qc_cat_split_name", value = "")
+  updateRadioButtons(session, "qc_cat_action", selected = "note")
+  if (action == "drop") showNotification("Code dropped. The reason is kept in the memo export.", type = "message", duration = 6)
+}
+
 observeEvent(input$qc_cat_memo_save, {
   code <- input$qc_cat_memo_code
   txt <- trimws(input$qc_cat_memo %||% "")
-  req(nzchar(code %||% ""), nzchar(txt))
-  qc_edit_project(function(p) {
-    p$memos <- TextAnalysisR::add_memo(p$memos, "category", code, txt, round = qc_round(), stage = "refine")
-    p
-  })
-  updateTextAreaInput(session, "qc_cat_memo", value = "")
+  action <- input$qc_cat_action %||% "note"
+  target <- switch(action, merge = input$qc_cat_merge_into %||% "", split = trimws(input$qc_cat_split_name %||% ""), "")
+  req(nzchar(code %||% ""))
+  if (!nzchar(txt)) return(showNotification("Write the reason in the memo first.", type = "warning", duration = 5))
+  if (action %in% c("merge", "split") && !nzchar(target)) {
+    return(showNotification(if (action == "merge") "Choose the code to merge into." else "Name the new code.",
+                            type = "warning", duration = 5))
+  }
+  if (action == "split" && target %in% qc_codebook()$code) return(showNotification("That code already exists.", type = "warning", duration = 5))
+  if (action != "note" && qc_block_locked()) return()
+  if (action != "drop") return(qc_change_code(action, code, target, txt))
+  n_coded <- sum(qc_project()$assignments$code %in% code)
+  showModal(modalDialog(sprintf("Drop %s? %d coded %s will lose this code.", code, n_coded, if (n_coded == 1) "unit" else "units"),
+    footer = tagList(modalButton("Cancel"), actionButton("qc_cat_drop_confirm", "Drop", class = "btn-primary"))))
+})
+
+observeEvent(input$qc_cat_drop_confirm, {
+  removeModal()
+  qc_change_code("drop", input$qc_cat_memo_code, "", trimws(input$qc_cat_memo %||% ""))
 })
 
 output$qc_download_memos <- downloadHandler(
@@ -1107,12 +1224,57 @@ output$qc_download_memos <- downloadHandler(
 observeEvent(input$qc_ann_save_memo, {
   cur <- qc_ann_current()
   txt <- trimws(input$qc_ann_memo %||% "")
-  req(cur, nzchar(txt))
+  req(cur)
+  if (!nzchar(txt)) return(showNotification("Write a memo first.", type = "warning", duration = 5))
   qc_edit_project(function(p) {
     p$memos <- TextAnalysisR::add_memo(p$memos, "unit", cur$id, txt, round = qc_round(), stage = qc_stage_of(cur$id))
     p
   })
   showNotification("Memo saved.", type = "message", duration = 3)
+})
+
+# codebook lock for confirmation
+
+output$qc_lock_status <- renderUI({
+  locked <- qc_project()$codebook_locked
+  if (is.null(locked)) return(NULL)
+  tags$p(class = "qc-tip", title = format(locked, "Locked %Y-%m-%d %H:%M"),
+            icon("lock"), sprintf(" Locked · %d codes", sum(nzchar(qc_project()$codebook$code))))
+})
+
+output$qc_codebook_locked <- reactive(qc_locked_rv())
+outputOptions(output, "qc_codebook_locked", suspendWhenHidden = FALSE)
+
+observeEvent(qc_locked_rv(), {
+  updateActionButton(session, "qc_lock_codebook", label = if (qc_locked_rv()) "Unlock" else "Lock")
+})
+
+observeEvent(input$qc_lock_codebook, {
+  if (qc_locked_rv()) {
+    showModal(modalDialog(
+      "Unlocking lets the codes change after confirmation coding has started.",
+      footer = tagList(modalButton("Cancel"), actionButton("qc_unlock_confirm", "Unlock", class = "btn-primary"))))
+    return()
+  }
+  cb <- qc_codebook()
+  if (is.null(cb) || !any(nzchar(cb$code))) {
+    showNotification("Build a codebook first (Codebook tab).", type = "warning", duration = 7)
+    return()
+  }
+  qc_edit_project(function(p) {
+    p$codebook_locked <- Sys.time()
+    p
+  })
+  showNotification("Codebook locked.", type = "message", duration = 5)
+})
+
+observeEvent(input$qc_unlock_confirm, {
+  removeModal()
+  qc_edit_project(function(p) {
+    p$codebook_locked <- NULL
+    p
+  })
+  showNotification("Codebook unlocked.", type = "message", duration = 5)
 })
 
 # blind holdout
@@ -1123,8 +1285,8 @@ output$qc_holdout_summary <- renderUI({
   total <- if (is.null(u)) length(analysis_texts()) else length(u$ids)
   read <- length(unique(p$units_read$unit_id[p$units_read$step != "holdout"]))
   tags$p(class = "qc-tip",
-         if (nrow(p$holdout) > 0) sprintf("Holdout: %d units, none read during refinement; they are hidden from ruling and annotation.", nrow(p$holdout))
-         else sprintf("%d of %d units are unread and eligible.", total - read, total))
+         if (nrow(p$holdout) > 0) sprintf("Holdout: %d units, hidden from coding.", nrow(p$holdout))
+         else sprintf("%d of %d units unread.", total - read, total))
 })
 
 observe({

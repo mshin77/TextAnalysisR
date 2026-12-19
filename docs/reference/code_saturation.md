@@ -2,7 +2,9 @@
 
 Counts distinct codes after each unit is coded, in coding order. A curve
 with no new code in the last `window` units is evidence the codebook
-stopped learning; a rising curve means new codes still appear.
+stopped learning; a rising curve means new codes still appear. This is
+code saturation; it does not show meaning saturation, when each code's
+dimensions are fully understood.
 
 ## Usage
 

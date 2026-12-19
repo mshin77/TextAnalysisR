@@ -51,7 +51,7 @@
     <li><a class="dropdown-item" href="../articles/lexical_analysis.html">Lexical Analysis</a></li>
     <li><a class="dropdown-item" href="../articles/semantic_analysis.html">Semantic Analysis</a></li>
     <li><a class="dropdown-item" href="../articles/topic_modeling.html">Topic Modeling</a></li>
-    <li><a class="dropdown-item" href="../articles/qualitative_coding.html">Qualitative Coding</a></li>
+    <li><a class="dropdown-item" href="../articles/qualitative_coding.html">Qualitative Analysis</a></li>
   </ul>
 </li>
 <li class="active nav-item dropdown">
@@ -59,8 +59,8 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-extensions">
 <li><a class="dropdown-item" href="../articles/ai_integration.html">AI Integration</a></li>
     <li><a class="dropdown-item" href="../articles/multimodal_analysis.html">Multimodal Analysis</a></li>
-    <li><a class="dropdown-item" href="../articles/cybersecurity.html">Cybersecurity</a></li>
-    <li><a class="dropdown-item" href="../articles/web_accessibility.html">Web Accessibility</a></li>
+    <li><a class="dropdown-item" href="../articles/cybersecurity.html">Security</a></li>
+    <li><a class="dropdown-item" href="../articles/web_accessibility.html">Accessibility</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -164,10 +164,10 @@ Cloud Research program. OpenAI calls require a personal API key.</p>
 </h2>
 <p>Set keys via <code>.Renviron</code> (persistent) or
 <code><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv()</a></code> (session). The cloud chat, embedding, and RAG
-functions (<code><a href="../reference/call_llm_api.html">call_llm_api()</a></code>, <code><a href="../reference/call_openai_chat.html">call_openai_chat()</a></code>,
-<code><a href="../reference/call_gemini_chat.html">call_gemini_chat()</a></code>, <code><a href="../reference/get_api_embeddings.html">get_api_embeddings()</a></code>,
-<code><a href="../reference/run_rag_search.html">run_rag_search()</a></code>) require an API key and network access;
-see their reference pages for usage.</p>
+functions (<code><a href="../reference/call_llm_api.html">call_llm_api()</a></code>,
+<code><a href="../reference/get_best_embeddings.html">get_best_embeddings()</a></code>, <code><a href="../reference/run_rag_search.html">run_rag_search()</a></code>)
+require an API key and network access; see their reference pages for
+usage.</p>
 </div>
 <div class="section level2">
 <h2 id="default-models">Default Models<a class="anchor" aria-label="anchor" href="#default-models"></a>
@@ -181,7 +181,7 @@ see their reference pages for usage.</p>
 <tbody>
 <tr class="odd">
 <td>OpenAI</td>
-<td>gpt-4.1-mini</td>
+<td>gpt-6-luna</td>
 <td>text-embedding-3-small</td>
 </tr>
 <tr class="even">

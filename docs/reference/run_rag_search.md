@@ -47,7 +47,7 @@ run_rag_search(
 
 - chat_model:
 
-  Character string, chat model. Defaults: "gpt-4.1-mini" (openai),
+  Character string, chat model. Defaults: "gpt-6-luna" (openai),
   "gemini-3.5-flash-lite" (gemini), "llama3.2" (ollama)
 
 - top_k:

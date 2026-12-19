@@ -186,6 +186,28 @@ test_that("code_saturation handles no coded units and bad input", {
                                               timestamp = Sys.time()), window = 0), "window")
 })
 
+test_that("code_cooccurrence counts units shared by each pair of codes", {
+  a <- tibble::tibble(
+    unit_id = c("u1", "u1", "u1", "u2", "u2", "u3", "u4", "u5", "u5"),
+    code = c("a", "b", "b", "a", "c", "a", NA, "b", "c"),
+    status = c("human", "human", "human", "ai-confirmed", "ai-confirmed", "human", "human-none",
+               "pending", "pending"))
+  out <- code_cooccurrence(a)
+  expect_equal(out$code_a, c("a", "a"))
+  expect_equal(out$code_b, c("b", "c"))
+  expect_equal(out$n_both, c(1L, 1L))
+  expect_equal(out$n_a, c(3L, 3L))
+  expect_equal(out$n_b, c(1L, 1L))
+  expect_equal(out$c_coefficient, c(1 / 3, 1 / 3))
+})
+
+test_that("code_cooccurrence handles no pairs and bad input", {
+  single <- tibble::tibble(unit_id = c("u1", "u2"), code = c("a", "b"), status = "human")
+  expect_equal(nrow(code_cooccurrence(single)), 0)
+  expect_named(code_cooccurrence(single), c("code_a", "code_b", "n_both", "n_a", "n_b", "c_coefficient"))
+  expect_error(code_cooccurrence(data.frame(x = 1)), "assignments is missing column")
+})
+
 test_that("code_themes counts units and documents per theme", {
   cb <- tibble::tibble(code = c("a", "b", "c", "d"), theme = c("Access", "Access", "Cost", NA))
   a <- tibble::tibble(

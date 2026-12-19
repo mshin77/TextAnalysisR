@@ -39,27 +39,27 @@ generate_topic_content(
 
   "survey_item"
 
-  :   Likert-scale survey items for scale development
+  : Likert-scale survey items for scale development
 
   "research_question"
 
-  :   Research questions for literature review
+  : Research questions for literature review
 
   "theme_description"
 
-  :   Theme descriptions for qualitative analysis
+  : Theme descriptions for qualitative analysis
 
   "policy_recommendation"
 
-  :   Policy recommendations for policy analysis
+  : Policy recommendations for policy analysis
 
   "interview_question"
 
-  :   Interview questions for qualitative research
+  : Interview questions for qualitative research
 
   "custom"
 
-  :   Custom content using user-provided prompts
+  : Custom content using user-provided prompts
 
 - topic_var:
 
@@ -79,7 +79,7 @@ generate_topic_content(
 
 - model:
 
-  Model name. For OpenAI: "gpt-4.1-mini", "gpt-4.1", etc. For Gemini:
+  Model name. For OpenAI: "gpt-6-luna", etc. For Gemini:
   "gemini-3.5-flash-lite", "gemini-3.8-flash", etc.
 
 - temperature:
@@ -143,7 +143,7 @@ survey_items <- generate_topic_content(
   topic_terms_df = top_terms,
   content_type = "survey_item",
   provider = "openai",
-  model = "gpt-4.1-mini"
+  model = "gpt-6-luna"
 )
 
 # Generate research questions

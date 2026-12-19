@@ -8,7 +8,7 @@ Makes a chat completion request to OpenAI's API.
 call_openai_chat(
   system_prompt,
   user_prompt,
-  model = "gpt-4.1-mini",
+  model = "gpt-6-luna",
   temperature = 0,
   max_tokens = 150,
   api_key,
@@ -28,7 +28,7 @@ call_openai_chat(
 
 - model:
 
-  Character string specifying the model (default: "gpt-4.1-mini")
+  Character string specifying the model (default: "gpt-6-luna")
 
 - temperature:
 

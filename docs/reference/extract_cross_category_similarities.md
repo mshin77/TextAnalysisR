@@ -30,11 +30,11 @@ extract_cross_category_similarities(
 
   category_var
 
-  :   Column indicating category membership
+  : Column indicating category membership
 
   id_var
 
-  :   Column with unique document identifiers
+  : Column with unique document identifiers
 
 - reference_category:
 

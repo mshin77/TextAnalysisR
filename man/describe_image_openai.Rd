@@ -8,7 +8,7 @@ describe_image_openai(
   image_base64,
   prompt =
     "Describe this image: charts, diagrams, tables, and text. Extract visible text.",
-  model = "gpt-4.1",
+  model = "gpt-6-luna",
   max_tokens = 500,
   api_key,
   mime_type = "image/png",
@@ -20,7 +20,7 @@ describe_image_openai(
 
 \item{prompt}{Character string describing what to extract}
 
-\item{model}{Character string, OpenAI model name (default: "gpt-4.1")}
+\item{model}{Character string, OpenAI model name (default: "gpt-6-luna")}
 
 \item{max_tokens}{Integer, maximum tokens in response (default: 500)}
 

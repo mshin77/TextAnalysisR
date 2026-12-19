@@ -1,4 +1,4 @@
-# Getting Started
+# Quickstart
 
 TextAnalysisR provides text analysis through an interactive Shiny app or
 R code.

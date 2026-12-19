@@ -36,7 +36,8 @@ globalVariables(names = c(
   "Percentage", "Score", "TF_IDF_Score", "Value", "collocation_ordered",
   "direction", "doc_ordered", "entity_ordered", "feature_ordered", "k",
   "log_odds_ratio", "log_odds_weighted", "metric_val", "pos_ordered",
-  "position", "term_ordered", "count", "term_num", "unit_id", "doc_id"
+  "position", "term_ordered", "count", "term_num", "unit_id", "doc_id",
+  "start", "end", "coder"
 ))
 
 
@@ -1071,7 +1072,7 @@ check_python_env <- function(envname = "textanalysisr-env") {
 #'
 #' @param system_prompt Character string with system instructions
 #' @param user_prompt Character string with user message
-#' @param model Character string specifying the model (default: "gpt-4.1-mini")
+#' @param model Character string specifying the model (default: "gpt-6-luna")
 #' @param temperature Numeric temperature for response randomness (default: 0)
 #' @param max_tokens Maximum number of tokens to generate (default: 150)
 #' @param api_key Character string with OpenAI API key
@@ -1085,7 +1086,7 @@ check_python_env <- function(envname = "textanalysisr-env") {
 #'
 call_openai_chat <- function(system_prompt,
                               user_prompt,
-                              model = "gpt-4.1-mini",
+                              model = "gpt-6-luna",
                               temperature = 0,
                               max_tokens = 150,
                               api_key,
@@ -1105,8 +1106,9 @@ call_openai_chat <- function(system_prompt,
       list(role = "user", content = user_prompt)
     ),
     temperature = temperature,
-    max_tokens = max_tokens
+    max_completion_tokens = max_tokens
   )
+  if (identical(model, "gpt-6-luna")) body_list$reasoning_effort <- "none"
   if (!is.null(seed)) body_list$seed <- as.integer(seed)
 
   response <- .http_post(
@@ -1148,7 +1150,8 @@ call_openai_chat <- function(system_prompt,
 #' @param max_tokens Maximum number of tokens to generate (default: 150)
 #' @param api_key Character string with Gemini API key
 #'
-#' @return Character string with the model's response
+#' @return Character string with the model's response. Its `served_model`
+#'   attribute is the model version Gemini reports.
 #'
 #' @concept ai
 #' @keywords internal
@@ -1235,10 +1238,9 @@ call_gemini_chat <- function(system_prompt,
           answer_texts <- c(answer_texts, part$text)
         }
       }
-      if (length(answer_texts) > 0) {
-        return(paste(answer_texts, collapse = "\n"))
-      }
-      return(parts[[length(parts)]]$text)
+      out <- if (length(answer_texts) > 0) paste(answer_texts, collapse = "\n") else parts[[length(parts)]]$text
+      attr(out, "served_model") <- res_json$modelVersion
+      return(out)
     }
   }
 
@@ -1360,7 +1362,7 @@ call_llm_api <- function(provider = c("openai", "gemini", "ollama"),
   # Set default models based on provider
   if (is.null(model) || !nzchar(model)) {
     model <- switch(provider,
-      "openai" = "gpt-4.1-mini",
+      "openai" = "gpt-6-luna",
       "gemini" = "gemini-3.8-flash",
       "ollama" = "llama3.2"
     )
@@ -1418,7 +1420,7 @@ Use US English spelling in any free-text output.")
 #'
 #' @param image_base64 Character string of base64-encoded PNG image
 #' @param prompt Character string describing what to extract
-#' @param model Character string, OpenAI model name (default: "gpt-4.1")
+#' @param model Character string, OpenAI model name (default: "gpt-6-luna")
 #' @param max_tokens Integer, maximum tokens in response (default: 500)
 #' @param api_key Character string, OpenAI API key
 #' @param mime_type Image media type (default: "image/png")
@@ -1428,7 +1430,7 @@ Use US English spelling in any free-text output.")
 #' @keywords internal
 describe_image_openai <- function(image_base64,
                                   prompt = "Describe this image: charts, diagrams, tables, and text. Extract visible text.",
-                                  model = "gpt-4.1",
+                                  model = "gpt-6-luna",
                                   max_tokens = 500,
                                   api_key,
                                   mime_type = "image/png",
@@ -1455,8 +1457,9 @@ describe_image_openai <- function(image_base64,
           )
         )
       ),
-      max_tokens = max_tokens
+      max_completion_tokens = max_tokens
     )
+    if (identical(model, "gpt-6-luna")) body$reasoning_effort <- "none"
 
     response <- .http_post(
       url = "https://api.openai.com/v1/chat/completions",
@@ -1606,7 +1609,7 @@ describe_image <- function(image_base64,
                            mime_type = "image/png") {
   if (is.null(model) || !nzchar(model)) {
     model <- switch(provider,
-      "openai" = "gpt-4.1",
+      "openai" = "gpt-6-luna",
       "gemini" = "gemini-3.8-flash",
       "gemini-3.8-flash"
     )
@@ -1768,7 +1771,10 @@ get_gemini_embeddings <- function(texts, model, api_key) {
       `x-goog-api-key` = api_key
     ),
     body = jsonlite::toJSON(list(requests = requests), auto_unbox = TRUE),
-    encode = "json"
+    encode = "json",
+    times = 5,
+    pause_base = 15,
+    pause_min = 15
   )
 
   if (httr::status_code(response) != 200) {
@@ -2145,8 +2151,8 @@ log_security_event <- function(event_type, details, session_info, level = "info"
   switch(provider, openai = "OpenAI", gemini = "Gemini", ollama = "Ollama", provider)
 }
 
-.http_post <- function(url, ..., timeout = 60, times = 3) {
-  httr::RETRY("POST", url = url, ..., httr::timeout(timeout), times = times, pause_base = 2,
+.http_post <- function(url, ..., timeout = 60, times = 3, pause_base = 2) {
+  httr::RETRY("POST", url = url, ..., httr::timeout(timeout), times = times, pause_base = pause_base,
               terminate_on = c(400, 401, 403, 404), quiet = TRUE)
 }
 
@@ -2966,10 +2972,7 @@ show_no_dfm_notification <- function(feature_name = "this feature", duration = 7
     stop("The 'shiny' package is required for this function.")
   }
 
-  message <- paste0(
-    "No document-feature matrix available. ",
-    "Please complete preprocessing (at least Step 5: DFM) first."
-  )
+  message <- "Create a DFM in the Preprocess tab first."
 
   shiny::showNotification(
     message,
@@ -3008,7 +3011,7 @@ show_unite_texts_required_notification <- function(duration = 5) {
   }
 
   shiny::showNotification(
-    "Please create united texts first in the preprocessing steps (Step 1: Unite texts).",
+    "Click Apply in Unite Texts first.",
     type = "error",
     duration = duration
   )
@@ -3079,58 +3082,6 @@ show_guide_modal <- function(guide_name, title, size = "l") {
   invisible(NULL)
 }
 
-#' Show DFM-required modal
-#' @param feature_name Feature description in the message.
-#' @param additional_message Optional extra context appended to the body.
-#' @return Invisibly `NULL`.
-#' @keywords internal
-show_dfm_required_modal <- function(feature_name = "this feature", additional_message = NULL) {
-  if (!requireNamespace("shiny", quietly = TRUE)) {
-    stop("The 'shiny' package is required for this function.")
-  }
-
-  message_content <- list(
-    shiny::p("No document-feature matrix (DFM) found."),
-    shiny::p("Please complete the required preprocessing steps:")
-  )
-
-  if (!is.null(additional_message)) {
-    message_content <- c(message_content, list(shiny::p(additional_message)))
-  }
-
-  message_content <- c(
-    message_content,
-    list(
-      shiny::tags$div(
-        style = "margin-left: 20px; margin-top: 10px;",
-        shiny::tags$p(
-          shiny::tags$strong(style = "color: #DC2626;", "Required:"),
-          style = "margin-bottom: 5px;"
-        ),
-        shiny::tags$ul(
-          shiny::tags$li(shiny::tags$strong("Step 1:"), " Unite Texts"),
-          shiny::tags$li(shiny::tags$strong("Step 5:"), " Document-Feature Matrix (DFM)")
-        ),
-        shiny::tags$p(
-          shiny::tags$strong(style = "color: #6B7280;", "Optional:"),
-          " Steps 2-4",
-          style = "margin-top: 10px; font-size: 12px;"
-        )
-      )
-    )
-  )
-
-  shiny::showModal(
-    shiny::modalDialog(
-      title = "Preprocessing Required",
-      message_content,
-      easyClose = TRUE,
-      footer = shiny::modalButton("OK")
-    )
-  )
-
-  invisible(NULL)
-}
 
 #' Show preprocessing-steps modal
 #' @param title Modal title.
@@ -3185,56 +3136,6 @@ show_preprocessing_steps_modal <- function(title = "Preprocessing Required",
       content,
       easyClose = TRUE,
       footer = shiny::modalButton("OK")
-    )
-  )
-
-  invisible(NULL)
-}
-
-#' Generate DFM Setup Instructions Text
-#'
-#' @description
-#' Generates standardized text instructions for creating a DFM.
-#' Used in console output or verbatim text displays.
-#'
-#' @param feature_name Name of the feature requiring DFM (default: "this feature")
-#'
-#' @return Character vector of instruction lines
-#'
-#' @keywords internal
-#'
-get_dfm_setup_instructions <- function(feature_name = "this feature") {
-  c(
-    "Warning: DFM Processing Required\n",
-    "Please complete the following steps first:\n",
-    "1. Go to the 'Preprocess' tab",
-    "2. Navigate to Step 5: Document-Feature Matrix",
-    "3. Click the 'Process' button\n",
-    paste0("Once the DFM is created, you can return here to use ", feature_name, ".")
-  )
-}
-
-#' Show DFM instructions modal
-#' @param output_id Output id to reset after modal closes.
-#' @param feature_name Feature description in the instructions.
-#' @param session Shiny session.
-#' @return Invisibly `NULL`.
-#' @keywords internal
-show_dfm_instructions_modal <- function(output_id, feature_name = "this feature", session = NULL) {
-  if (!requireNamespace("shiny", quietly = TRUE)) {
-    stop("The 'shiny' package is required for this function.")
-  }
-
-  if (is.null(session)) {
-    session <- shiny::getDefaultReactiveDomain()
-  }
-
-  shiny::showModal(
-    shiny::modalDialog(
-      title = "DFM Required",
-      shiny::verbatimTextOutput(output_id),
-      easyClose = TRUE,
-      footer = shiny::modalButton("Close")
     )
   )
 

@@ -192,7 +192,7 @@ test_that("get_best_embeddings embeds ollama locally and treats a blank model as
 
 test_that("a blank api_key falls back to the environment variable", {
   withr::local_envvar(OPENAI_API_KEY = "sk-from-env")
-  setup <- TextAnalysisR:::.resolve_llm_setup("openai", NULL, "", defaults = list(openai = "gpt-4.1-mini"))
+  setup <- TextAnalysisR:::.resolve_llm_setup("openai", NULL, "", defaults = list(openai = "gpt-6-luna"))
   expect_equal(setup$api_key, "sk-from-env")
   expect_equal(TextAnalysisR:::.resolve_provider("openai", "")$api_key, "sk-from-env")
 })

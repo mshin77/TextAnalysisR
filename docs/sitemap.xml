@@ -73,6 +73,7 @@
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/cluster_embeddings.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/cluster_embedding_topics.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/code_agreement.html</loc></url>
+<url><loc>https://mshin77.github.io/TextAnalysisR/reference/code_cooccurrence.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/code_provenance.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/code_retest.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/code_saturation.html</loc></url>
@@ -96,6 +97,7 @@
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/drop_duplicate_articles.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/estimate_topic_effects.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/export_document_clustering.html</loc></url>
+<url><loc>https://mshin77.github.io/TextAnalysisR/reference/export_project.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/extract_cross_category_similarities.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/extract_keywords_keyness.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/extract_keywords_tfidf.html</loc></url>
@@ -130,7 +132,6 @@
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/get_best_embeddings.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/get_content_type_prompt.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/get_content_type_user_template.html</loc></url>
-<url><loc>https://mshin77.github.io/TextAnalysisR/reference/get_dfm_setup_instructions.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/get_dt_options.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/get_feature_status.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/get_gemini_embeddings.html</loc></url>
@@ -235,8 +236,6 @@
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/sentiment_valence_analysis.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/setup_python_env.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/show_completion_notification.html</loc></url>
-<url><loc>https://mshin77.github.io/TextAnalysisR/reference/show_dfm_instructions_modal.html</loc></url>
-<url><loc>https://mshin77.github.io/TextAnalysisR/reference/show_dfm_required_modal.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/show_error_notification.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/show_guide_modal.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/show_loading_notification.html</loc></url>

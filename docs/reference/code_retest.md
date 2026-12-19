@@ -41,9 +41,10 @@ code_retest(texts, codebook, n_runs = 2, sample_n = 50, seed = 123, ...)
 
 ## Value
 
-A list with `summary` (tibble of metric, estimate, n_units, n_runs) and
-`runs` (all assignments, with a `run` column), or `invisible(NULL)` when
-fewer than two runs complete.
+A list with `summary` (tibble of metric, estimate, n_units, n_runs),
+`runs` (all assignments, with a `run` column), and `provenance` (one
+[`code_provenance()`](https://mshin77.github.io/TextAnalysisR/reference/code_provenance.md)
+row per run), or `invisible(NULL)` when fewer than two runs complete.
 
 ## See also
 

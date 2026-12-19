@@ -1,4 +1,4 @@
-# Qualitative Coding
+# Qualitative Analysis
 
 Codes from a codebook are assigned to units of text, then inter-coder
 agreement is measured. AI supplies suggestions; a human confirms,
@@ -275,4 +275,11 @@ are reported.
 
 combined <- merge_codes(c("coder1.csv", "coder2.xlsx"))
 code_agreement(combined)$overall
+```
+
+## Export
+
+``` r
+
+export_project(read_coding_project("coder1.rds"), texts, "project.qdpx", unit = "paragraph")
 ```

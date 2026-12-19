@@ -735,9 +735,13 @@ test_that("code_retest drops units whose call failed in any run", {
     tibble::tibble(doc_id = "d", unit_id = c("u1", "u2"), code = c("a", NA), status = c("ok", "error")),
     tibble::tibble(doc_id = "d", unit_id = c("u1", "u2"), code = c("a", NA), status = c("ok", "error")))
   i <- 0
-  local_mocked_bindings(apply_codes = function(...) { i <<- i + 1; runs[[i]] })
+  local_mocked_bindings(apply_codes = function(...) {
+    i <<- i + 1
+    structure(runs[[i]], llm = list(provider = "openai", model = "m"))
+  })
   res <- code_retest(c(d = "text"), tibble::tibble(code = "a", definition = "x"), n_runs = 2, sample_n = 1)
   expect_equal(res$summary$n_units[1], 1L)
+  expect_equal(nrow(res$provenance), 2L)
   expect_equal(res$summary$estimate[res$summary$metric == "retest_agreement"], 1)
 })
 

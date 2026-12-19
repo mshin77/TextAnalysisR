@@ -306,7 +306,8 @@ code_provenance <- function(x) {
 #'   `api_key`, `delay`, ...).
 #'
 #' @return A list with `summary` (tibble of metric, estimate, n_units,
-#'   n_runs) and `runs` (all assignments, with a `run` column), or
+#'   n_runs), `runs` (all assignments, with a `run` column), and
+#'   `provenance` (one [code_provenance()] row per run), or
 #'   `invisible(NULL)` when fewer than two runs complete.
 #'
 #' @seealso [apply_codes()]; [code_agreement()] for human inter-coder
@@ -355,7 +356,8 @@ code_retest <- function(texts, codebook, n_runs = 2, sample_n = 50, seed = 123, 
       estimate = c(mean(pair_stats["retest", ]), mean(pair_stats["baseline", ])),
       n_units = as.integer(round(mean(pair_stats["n", ]))),
       n_runs = length(runs)),
-    runs = dplyr::bind_rows(runs)
+    runs = dplyr::bind_rows(runs),
+    provenance = dplyr::bind_rows(lapply(runs, code_provenance))
   ))
 }
 

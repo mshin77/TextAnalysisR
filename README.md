@@ -57,7 +57,7 @@ Launch and browse the app on the local computer:
 
     run_app()
 
-## Getting Started
+## Quickstart
 
 See [Quick
 Start](https://mshin77.github.io/TextAnalysisR/articles/quickstart.html)

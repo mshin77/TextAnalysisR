@@ -21,14 +21,14 @@ log_odds_weighted (from tidylo::bind_log_odds), and significant
 (TRUE when the Benjamini-Hochberg adjusted two-sided p-value of the z-score is below 0.05)
 }
 \description{
-Computes weighted log odds ratios using the method from Monroe, Colaresi,
-and Quinn (2008) "Fightin' Words" via the tidylo package. This method
-weights log odds by variance (z-score) to identify words that reliably
-distinguish between groups, accounting for sampling variability.
+Computes weighted log odds ratios with the "Fightin' Words" method via the
+tidylo package. This method weights log odds by variance (z-score) to
+identify words that reliably distinguish between groups, accounting for
+sampling variability.
 
 tidylo estimates the informative Dirichlet prior from the pooled corpus
 counts and compares each group with the pooled corpus, so the z-scores are
-not directly comparable with a background-corpus prior as in Monroe et al.
+not directly comparable with a background-corpus prior.
 }
 \examples{
 \donttest{
@@ -40,13 +40,5 @@ if (requireNamespace("tidylo", quietly = TRUE)) {
                                                 top_n = 5)
 }
 }
-}
-\references{
-Monroe, B. L., Colaresi, M. P., & Quinn, K. M. (2008). Fightin' words:
-Lexical feature selection and evaluation for identifying the content of
-political conflict. Political Analysis, 16(4), 372-403.
-
-Silge, J., & Robinson, D. (2017). Text mining with R: A tidy approach.
-O'Reilly Media. https://www.tidytextmining.com/
 }
 \concept{lexical}

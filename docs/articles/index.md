@@ -5,8 +5,7 @@
 - [Installation](https://mshin77.github.io/TextAnalysisR/articles/installation.md):
 - [Python
   Environment](https://mshin77.github.io/TextAnalysisR/articles/python_environment.md):
-- [Getting
-  Started](https://mshin77.github.io/TextAnalysisR/articles/quickstart.md):
+- [Quickstart](https://mshin77.github.io/TextAnalysisR/articles/quickstart.md):
 
 ### Workflow
 
@@ -18,7 +17,7 @@
 - [Topic
   Modeling](https://mshin77.github.io/TextAnalysisR/articles/topic_modeling.md):
 - [Qualitative
-  Coding](https://mshin77.github.io/TextAnalysisR/articles/qualitative_coding.md):
+  Analysis](https://mshin77.github.io/TextAnalysisR/articles/qualitative_coding.md):
 
 ### Extensions
 

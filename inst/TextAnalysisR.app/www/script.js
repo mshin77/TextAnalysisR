@@ -362,18 +362,24 @@ $(document).on('click', '#entity_table .entity-badge', function(e) {
 
 // native titles cannot be repositioned and clip at the right edge, so header controls use data-tip
 $(document).ready(function() {
-    var controls = document.querySelector('.top-right-controls');
-    if (!controls) return;
     var moveTitle = function(el) {
         var title = el.getAttribute('title');
         if (!title) return;
         el.setAttribute('data-tip', title);
         el.removeAttribute('title');
     };
-    controls.querySelectorAll('a[title]').forEach(moveTitle);
-    new MutationObserver(function(mutations) {
-        mutations.forEach(function(m) { moveTitle(m.target); });
-    }).observe(controls, { subtree: true, attributes: true, attributeFilter: ['title'] });
+    var controls = document.querySelector('.top-right-controls');
+    if (controls) {
+        controls.querySelectorAll('a[title]').forEach(moveTitle);
+        new MutationObserver(function(mutations) {
+            mutations.forEach(function(m) { moveTitle(m.target); });
+        }).observe(controls, { subtree: true, attributes: true, attributeFilter: ['title'] });
+    }
+    $(document).on('shiny:value', function() {
+        setTimeout(function() {
+            document.querySelectorAll('.qc-project-actions > [title]').forEach(moveTitle);
+        }, 0);
+    });
 });
 
 $(document).ready(function() {
@@ -867,3 +873,15 @@ $(document).ready(function() {
   $(document).on('shiny:connected shown.bs.tab shiny:value', function() { setTimeout(thinGrid, 400); });
 })();
 
+
+$(function () {
+  var showProvider = function () {
+    $('.ai-provider').each(function () {
+      var label = $(this).find('input[type=radio]:checked').parent().text().trim().split(' (')[0];
+      $(this).find('.ai-provider-name').text(label);
+    });
+  };
+  $(document).on('change', '.ai-provider input[type=radio]', showProvider);
+  $(document).on('shiny:connected shiny:inputchanged', showProvider);
+  showProvider();
+});

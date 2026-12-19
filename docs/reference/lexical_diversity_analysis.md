@@ -2,9 +2,8 @@
 
 Calculates multiple lexical diversity metrics for a document-feature
 matrix (DFM) or tokens object. Supports all quanteda.textstats measures
-plus MTLD (Measure of Textual Lexical Diversity), which is the most
-recommended measure according to McCarthy & Jarvis (2010) for being
-independent of text length.
+plus MTLD (Measure of Textual Lexical Diversity), which does not depend
+on text length.
 
 ## Usage
 
@@ -60,15 +59,14 @@ A list containing:
 
 ## Details
 
-MTLD (Measure of Textual Lexical Diversity) is calculated using the
-algorithm from McCarthy & Jarvis (2010). It counts the number of
+MTLD (Measure of Textual Lexical Diversity) counts the number of
 "factors" needed to reduce TTR below 0.72, then divides the number of
 tokens by the number of factors. This provides a length-independent
 measure of lexical diversity. A factor closes only once it spans at
 least 10 tokens, so early TTR dips in the first few tokens do not count;
-this floor is a package choice, not part of the original McCarthy and
-Jarvis (2010) algorithm. Documents under 10 tokens, or where no factor
-completes in either direction, return `NA`.
+this floor is a package choice, not part of the original MTLD algorithm.
+Documents under 10 tokens, or where no factor completes in either
+direction, return `NA`.
 
 Important notes:
 
@@ -86,16 +84,6 @@ Important notes:
 - MTLD and MATTR are most reliable at 100+ tokens per document
 
 - Results are cached when cache_key is provided for repeated analysis
-
-## References
-
-McCarthy, P. M., & Jarvis, S. (2010). MTLD, vocd-D, and HD-D: A
-validation study of sophisticated approaches to lexical diversity
-assessment. Behavior Research Methods, 42(2), 381-392.
-
-Covington, M. A., & McFall, J. D. (2010). Cutting the Gordian knot: The
-moving-average type-token ratio (MATTR). Journal of Quantitative
-Linguistics, 17(2), 94-100.
 
 ## See also
 

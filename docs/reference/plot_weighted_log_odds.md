@@ -1,9 +1,9 @@
 # Plot Weighted Log Odds
 
 Creates a faceted horizontal bar plot showing weighted log odds for
-comparing word usage across categories using the Fightin' Words method
-(Monroe et al. 2008). Each group is displayed in a separate facet
-showing its most distinctive terms.
+comparing word usage across categories using the Fightin' Words method.
+Each group is displayed in a separate facet showing its most distinctive
+terms.
 
 ## Usage
 

@@ -44,7 +44,7 @@ topic identifier, term, and optionally term weight (beta).}
 
 \item{provider}{LLM provider: "openai" (default), "gemini", or "ollama" (local).}
 
-\item{model}{Model name. For OpenAI: "gpt-4.1-mini", "gpt-4.1", etc.
+\item{model}{Model name. For OpenAI: "gpt-6-luna", etc.
 For Gemini: "gemini-3.5-flash-lite", "gemini-3.8-flash", etc.}
 
 \item{temperature}{Sampling temperature (0-2). Lower = more deterministic (default: 0).}
@@ -85,7 +85,7 @@ survey_items <- generate_topic_content(
   topic_terms_df = top_terms,
   content_type = "survey_item",
   provider = "openai",
-  model = "gpt-4.1-mini"
+  model = "gpt-6-luna"
 )
 
 # Generate research questions

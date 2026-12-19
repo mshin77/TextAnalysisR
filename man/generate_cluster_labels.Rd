@@ -20,7 +20,7 @@ generate_cluster_labels(
 \item{provider}{AI provider to use: "auto" (default), "openai", "gemini", or "ollama" (local).
 "auto" picks the first provider with an available API key.}
 
-\item{model}{Model name. If NULL, uses provider defaults: "gpt-4.1-mini" (OpenAI),
+\item{model}{Model name. If NULL, uses provider defaults: "gpt-6-luna" (OpenAI),
 "gemini-3.5-flash-lite" (Gemini).}
 
 \item{temperature}{Temperature parameter (default: 0.3).}

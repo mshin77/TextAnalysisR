@@ -1,6 +1,6 @@
 # Package index
 
-## Getting Started
+## Quickstart
 
 Launch the app, import data, and configure Python
 
@@ -310,8 +310,12 @@ confirmation
   : Coverage Trend Across Refinement Rounds
 - [`code_saturation()`](https://mshin77.github.io/TextAnalysisR/reference/code_saturation.md)
   : Code Saturation Curve
+- [`code_cooccurrence()`](https://mshin77.github.io/TextAnalysisR/reference/code_cooccurrence.md)
+  : Code Co-occurrence
 - [`code_themes()`](https://mshin77.github.io/TextAnalysisR/reference/code_themes.md)
   : Themes From Coded Units
+- [`export_project()`](https://mshin77.github.io/TextAnalysisR/reference/export_project.md)
+  : Export a Coding Project for Other Coding Software
 - [`group_evidence()`](https://mshin77.github.io/TextAnalysisR/reference/group_evidence.md)
   : Evidence for Ruling on Each Group
 - [`suggest_group_labels()`](https://mshin77.github.io/TextAnalysisR/reference/suggest_group_labels.md)

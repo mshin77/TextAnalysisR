@@ -181,9 +181,8 @@ plot_log_odds_ratio(log_odds)
 ![](lexical_analysis_files/figure-html/unnamed-chunk-11-1.png)
 
 [`calculate_weighted_log_odds()`](https://mshin77.github.io/TextAnalysisR/reference/calculate_weighted_log_odds.md)
-weights the ratio by a z-score (Monroe et al.), so reliably distinctive
-terms rank above rare terms with extreme ratios (uses the tidylo
-package).
+weights the ratio by a z-score, so reliably distinctive terms rank above
+rare terms with extreme ratios (uses the tidylo package).
 
 ``` r
 

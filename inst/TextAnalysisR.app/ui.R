@@ -314,17 +314,17 @@ ui <- fluidPage(
             tags$span("OPTIONAL", style = "display: inline-block; background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin: 4px 0 6px 8px;"),
             style = "color: #4269BF; margin-bottom: 10px;"
           ),
-          tags$p(class = "text-muted", style = "font-size: 16px;", "API keys entered here apply to all AI features. You can also enter keys per-feature."),
-          .password_input("global_openai_api_key", "OpenAI API Key:", placeholder = "sk-..."),
-          .password_input("global_gemini_api_key", "Gemini API Key:", placeholder = "AIza..."),
-          tags$p(class = "text-muted", style = "font-size: 16px;", "Text sent to OpenAI or Gemini leaves this computer; Ollama keeps it local. For IRB or consent-limited data, confirm the provider is allowed."),
+          tags$p(class = "text-muted", style = "font-size: 16px;", "Keys here apply to all AI features."),
+          .password_input("global_openai_api_key", "OpenAI API Key", placeholder = "sk-..."),
+          .password_input("global_gemini_api_key", "Gemini API Key", placeholder = "AIza..."),
+          tags$p(class = "text-muted", style = "font-size: 16px;", "OpenAI and Gemini receive your text; Ollama stays local."),
           tags$hr(),
           tags$h5(
             HTML("<strong>Usage Log</strong>"),
             style = "color: #4269BF; margin-bottom: 10px;"
           ),
-          tags$p(class = "text-muted", style = "font-size: 16px;", "Track which AI models were used (for reproducibility reporting)."),
-          downloadButton("download_ai_log", "Download Log as CSV", class = "btn-secondary btn-block")
+          tags$p(class = "text-muted", style = "font-size: 16px;", "Models used, for your methods section."),
+          downloadButton("download_ai_log", "Download", title = "Download AI log (CSV)", class = "btn-secondary btn-block")
         ),
         mainPanel(
           width = 9,
@@ -338,7 +338,7 @@ ui <- fluidPage(
               style = "padding: 30px 20px;",
               tags$h5(HTML("<strong>AI Features Overview</strong>"), style = "color: #4269BF; margin-bottom: 16px;"),
               tags$p(style = "font-size: 16px; color: #475569; margin-bottom: 20px;",
-                "Configure API keys in the sidebar, then use AI features across the app. Usage is logged here for reproducibility."),
+                "Add keys in the sidebar. AI use is logged here."),
               tags$table(
                 class = "table table-bordered",
                 style = "font-size: 16px;",
@@ -403,27 +403,27 @@ ui <- fluidPage(
                   tags$tr(
                     tags$td("Qualitative Coding Suggestions"),
                     tags$td("OpenAI, Gemini"),
-                    tags$td("Qualitative Coding")
+                    tags$td("Qualitative Analysis")
                   ),
                   tags$tr(
                     tags$td("Qualitative Coding Retest"),
                     tags$td("OpenAI, Gemini"),
-                    tags$td("Qualitative Coding")
+                    tags$td("Qualitative Analysis")
                   )
                 )
               ),
               tags$div(
                 style = "margin-top: 20px; padding: 12px 16px; background-color: #F1F5F9; border-radius: 6px;",
                 tags$p(style = "margin: 0 0 6px 0; font-size: 16px; color: #5C6E88;",
-                  tags$strong("Sentence Transformers"), " \u2014 Free, runs locally. Requires Python + sentence-transformers."),
+                  tags$strong("Sentence Transformers"), ": free and local (needs Python)."),
                 tags$p(style = "margin: 0 0 6px 0; font-size: 16px; color: #5C6E88;",
-                  tags$strong("OpenAI"), " \u2014 Cloud API. Enter key above or set ", tags$code("OPENAI_API_KEY"), " in .Renviron."),
+                  tags$strong("OpenAI"), ": key above or ", tags$code("OPENAI_API_KEY"), "."),
                 tags$p(style = "margin: 0; font-size: 16px; color: #5C6E88;",
                   tags$strong("Gemini"),
                   if (has_server_gemini) {
-                    " \u2014 Cloud API. Google Cloud Research credits \u2014 no key needed here."
+                    ": no key needed here."
                   } else {
-                    list(" \u2014 Cloud API. Enter key above or set ", tags$code("GEMINI_API_KEY"), " in .Renviron.")
+                    list(": key above or ", tags$code("GEMINI_API_KEY"), ".")
                   })
               )
             )
@@ -456,7 +456,7 @@ ui <- fluidPage(
           ),
           conditionalPanel(
             condition = "input.dataset_choice != 'Upload Your File'",
-            tags$p("Browse is enabled when Dataset is set to Upload Your File.",
+            tags$p("Choose Upload Your File to browse.",
                    style = "font-size: var(--font-size-sm); color: #475569; margin-top: -8px;")
           ),
           conditionalPanel(
@@ -464,15 +464,11 @@ ui <- fluidPage(
             uiOutput("upload_manifest"),
             selectInput(
               "pdf_unit",
-              "Rows per PDF",
+              tags$span("Rows per PDF", title = "Set before uploading. Every row keeps its page range (page, page_end)."),
               choices = c("One per file" = "document", "One per page" = "page",
                           "One per line" = "line"),
               selected = "document"
             ),
-            tags$p("Set before uploading. Every row keeps its PDF page range (page, page_end).",
-                   style = "font-size: var(--font-size-sm); color: #475569; margin-top: -8px;"),
-            tags$p("Please check that imported files have no participant names or other private information.",
-                   style = "font-size: var(--font-size-sm); color: #475569;"),
             checkboxInput(
               "remove_metadata",
               "Remove database metadata lines",
@@ -517,13 +513,10 @@ Supports:
             uiOutput("paste_manifest")
           ),
           tags$div(
-            class = "limits-info-box status-step-purple",
-            style = "margin-top: 0;",
-            tags$i(class = "fa fa-info-circle limits-icon status-icon status-icon-purple"),
-            tags$strong("Limits:", class = "limits-title"), if (is_remote) " Max 100MB file upload, 50MB paste. Up to 3,000 documents for similarity and clustering." else " Max 100MB file upload, 50MB paste. Optimal: 1K-5K rows",
+            class = "status-sidebar-info",
+            if (is_remote) "Up to 100 MB per file and 3,000 documents." else "Up to 100 MB per file; 1K-5K rows work best.",
             tags$br(),
-            tags$strong("Unit of analysis:", class = "limits-title"),
-            " One row is one document. Split rows into sentences under Preprocess, Unite Texts."
+            "One row is one document. Remove names and private details first."
           )
         ),
         mainPanel(
@@ -549,7 +542,11 @@ Supports:
               label = tags$span(class = "sr-only", "Text columns to unite"),
               choices = NULL
             )),
-            checkboxInput("mask_personal", "Mask names and contact details", value = FALSE),
+            div(
+              class = "privacy-box",
+              tags$span(class = "privacy-title", "Privacy (optional)"),
+              checkboxInput("mask_personal", "Mask names, emails, phones and IDs", value = FALSE)
+            ),
             actionButton("apply", "Apply", class = "btn-primary btn-block"),
             tags$hr(style = "margin: 16px 0 12px;"),
             tags$h5(
@@ -574,16 +571,12 @@ Supports:
               tags$span("OPTIONAL", style = "display: inline-block; background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin: 4px 0 6px 8px;"),
               style = "color: #4269BF; margin-bottom: 10px;"
             ),
-            tags$div(
-              class = "warning-box status-sidebar-warning",
-              style = "padding: 0 12px; margin-top: 0;",
-              tags$div(
-                style = "margin: 0; padding: 0;",
-                checkboxInput("math_mode",
-                  HTML("<strong>Math Mode:</strong> Keep numbers, symbols, and punctuation"),
-                  value = FALSE)
-              )
-            ),
+            checkboxInput("math_mode",
+              "Math mode: keep numbers and symbols",
+              value = FALSE),
+            tags$details(
+              class = "qc-options",
+              tags$summary("Options"),
             div(class = "checkbox-margin", checkboxGroupInput("segment_options",
               label = tags$span(class = "sr-only", "Tokenization options"),
               choices = list(
@@ -607,7 +600,8 @@ Supports:
               value = 2,
               min = 1,
               max = 10,
-              step = 1),
+              step = 1)
+            ),
             div(
               style = "display: flex; gap: 10px; margin-bottom: 15px;",
               div(
@@ -638,6 +632,9 @@ Supports:
               ),
               selected = c("2", "3")
             ),
+            tags$details(
+              class = "qc-options",
+              tags$summary("Options"),
             sliderInput(
               "ngram_min_count",
               "Minimum frequency",
@@ -653,6 +650,7 @@ Supports:
               max = 10,
               value = 3,
               step = 0.5
+            )
             ),
             div(
               style = "display: flex; gap: 10px; margin-bottom: 15px;",
@@ -677,6 +675,9 @@ Supports:
                 placeholder = "Select from detected n-grams"
               )
             ),
+            tags$details(
+              class = "qc-options",
+              tags$summary("Options"),
             div(class = "checkbox-margin", checkboxGroupInput("stopword_options",
               label = "Clean stopwords from compound edges",
               choices = list(
@@ -684,7 +685,8 @@ Supports:
                 "Remove trailing stopwords" = "trailing_stopwords"
               ),
               selected = c("leading_stopwords", "trailing_stopwords")
-            )),
+            ))
+            ),
             div(
               style = "display: flex; gap: 10px; margin-bottom: 15px;",
               div(
@@ -708,7 +710,7 @@ Supports:
               ),
               actionLink("showDFMInfo", tags$i(class = "fas fa-info-circle"),
                         style = "color: #337ab7; font-size: 16px;",
-                        title = "Click for DFM guide")
+                        title = "DFM guide")
             ),
             div(
               style = "display: flex; gap: 10px; margin-bottom: 15px;",
@@ -739,7 +741,7 @@ Supports:
                 placeholder = "None selected; type or suggest"
               )
             ),
-            actionButton("suggest_common_words", "Suggest top terms", class = "btn-sm", style = "margin-top: -6px; margin-bottom: 12px;"),
+            actionButton("suggest_common_words", "Suggest", title = "Suggest the most frequent terms", class = "btn-default btn-block", style = "margin-top: -6px; margin-bottom: 12px;"),
             selectInput(
               "stopwords_language",
               "Stopword language",
@@ -751,6 +753,9 @@ Supports:
               actionLink("detect_stopwords_language", "Detect from corpus", icon = .ai_mark(),
                          style = "font-size: 16px;")
             ),
+            tags$details(
+              class = "qc-options",
+              tags$summary("Predefined stopwords"),
             div(
               class = "stopwords-container",
               style = "max-height: 400px; overflow-y: auto;",
@@ -762,8 +767,8 @@ Supports:
                 multiple = TRUE,
                 options = list(create = TRUE)
               )
+            )
             ),
-            br(),
             div(
               style = "display: flex; gap: 10px; margin-bottom: 15px;",
               div(
@@ -778,7 +783,7 @@ Supports:
           ),
           conditionalPanel(
             condition = "input.conditioned > 1",
-            actionButton("reset_pipeline", "Reset steps 2-5",
+            actionButton("reset_pipeline", "Reset steps",
               class = "btn-warning btn-block", icon = icon("rotate-left"))
           )
         ),
@@ -787,7 +792,7 @@ Supports:
           tabsetPanel(
             id = "conditioned",
             tabPanel(
-              "1. Unite Texts",
+              "Unite Texts",
               value = 1,
               conditionalPanel(
                 condition = "output.has_united_table_results",
@@ -805,7 +810,7 @@ Supports:
               )
             ),
             tabPanel(
-              "2. Segment Texts",
+              "Segment Texts",
               value = 2,
               conditionalPanel(
                 condition = "output.has_preprocess_results",
@@ -817,7 +822,7 @@ Supports:
               )
             ),
             tabPanel(
-              "3. Remove Stopwords",
+              "Stopwords",
               value = 3,
               conditionalPanel(
                 condition = "output.step_3_outdated == true",
@@ -825,10 +830,7 @@ Supports:
                   class = "status-outdated",
                   tags$i(class = "fa fa-exclamation-triangle status-icon-lg status-icon-warning"),
                   tags$span(
-                    tags$strong("Outdated Results: "),
-                    "Based on previous Step 2 settings. Click ",
-                    tags$strong("Apply"),
-                    " to update with latest Step 2 output."
+                    "Results are from earlier Segment Texts settings. Click Apply to update."
                   )
                 )
               ),
@@ -853,9 +855,8 @@ Supports:
               )
             ),
             tabPanel(
-              "4. Multi-Word Dictionary",
+              "Multi-Words",
               value = 4,
-              br(),
               tabsetPanel(
                 id = "multiword_subtabs",
                 tabPanel(
@@ -885,10 +886,7 @@ Supports:
                       class = "status-outdated",
                       tags$i(class = "fa fa-exclamation-triangle status-icon-lg status-icon-warning"),
                       tags$span(
-                        tags$strong("Outdated Results: "),
-                        "Based on previous Step 3 settings. Click ",
-                        tags$strong("Apply"),
-                        " to update with latest Step 3 output."
+                        "Results are from earlier Stopwords settings. Click Apply to update."
                       )
                     )
                   ),
@@ -916,7 +914,7 @@ Supports:
               )
             ),
             tabPanel(
-              "5. Document-Feature Matrix",
+              "DFM",
               value = 5,
               conditionalPanel(
                 condition = "output.step_5_outdated == true",
@@ -924,10 +922,7 @@ Supports:
                   class = "status-outdated",
                   tags$i(class = "fa fa-exclamation-triangle status-icon-lg status-icon-warning"),
                   tags$span(
-                    tags$strong("Outdated Results: "),
-                    "Based on previous Step 4 settings. Click ",
-                    tags$strong("Process"),
-                    " to update with latest Step 4 output."
+                    "Results are from earlier Multi-Words settings. Click Process to update."
                   )
                 )
               ),
@@ -943,7 +938,7 @@ Supports:
               ),
               conditionalPanel(
                 condition = "!output.has_dfm_results",
-                .tab_placeholder("table", "Click ", .hl("'Process'"), " to create document-feature matrix")
+                .tab_placeholder("table", "Click ", .hl("'Process'"), " to create the DFM")
               )
             )
           )
@@ -963,7 +958,7 @@ Supports:
       uiOutput("topic_modeling_ui")
     ),
     tabPanel(
-      "Qualitative Coding",
+      "Qualitative Analysis",
       uiOutput("qualitative_coding_ui")
     )
   )

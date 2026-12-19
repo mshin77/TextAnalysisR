@@ -49,9 +49,7 @@ Set keys via `.Renviron` (persistent) or
 [`Sys.setenv()`](https://rdrr.io/r/base/Sys.setenv.html) (session). The
 cloud chat, embedding, and RAG functions
 ([`call_llm_api()`](https://mshin77.github.io/TextAnalysisR/reference/call_llm_api.md),
-[`call_openai_chat()`](https://mshin77.github.io/TextAnalysisR/reference/call_openai_chat.md),
-[`call_gemini_chat()`](https://mshin77.github.io/TextAnalysisR/reference/call_gemini_chat.md),
-[`get_api_embeddings()`](https://mshin77.github.io/TextAnalysisR/reference/get_api_embeddings.md),
+[`get_best_embeddings()`](https://mshin77.github.io/TextAnalysisR/reference/get_best_embeddings.md),
 [`run_rag_search()`](https://mshin77.github.io/TextAnalysisR/reference/run_rag_search.md))
 require an API key and network access; see their reference pages for
 usage.
@@ -60,7 +58,7 @@ usage.
 
 | Provider | Chat Model       | Embedding Model        |
 |----------|------------------|------------------------|
-| OpenAI   | gpt-4.1-mini     | text-embedding-3-small |
+| OpenAI   | gpt-6-luna       | text-embedding-3-small |
 | Gemini   | gemini-3.8-flash | gemini-embedding-001   |
 | Local    | \-               | all-MiniLM-L6-v2       |
 
