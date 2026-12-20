@@ -550,33 +550,29 @@ a.action-link .fa-circle-info {
 }
 
 .btn:hover,
-.btn:focus,
+.btn:focus-visible,
 .btn:active {
   color: #ffffff !important;
   background-color: #337ab7;
   border-color: #337ab7;
 }
 
-.btn-default:focus,
-.btn-default.focus,
+.btn-default:focus-visible,
 .btn-default:hover,
 .btn-primary:hover,
-.btn-primary:focus,
-.btn-primary.focus,
+.btn-primary:focus-visible,
 .btn-primary:active,
 .btn-primary.active,
 .btn-secondary:hover,
-.btn-secondary:focus,
-.btn-secondary.focus,
+.btn-secondary:focus-visible,
 .btn-secondary:active,
 .btn-secondary.active,
 .btn-info:hover,
-.btn-info:focus,
-.btn-info.focus,
+.btn-info:focus-visible,
 .btn-info:active,
 .btn-info.active,
 .btn.action-button:hover,
-.btn.action-button:focus,
+.btn.action-button:focus-visible,
 .btn.action-button:active,
 .btn-primary.btn-block:hover,
 .btn-secondary.btn-block:hover,
@@ -585,7 +581,7 @@ button.btn-primary:hover,
 button.btn-secondary:hover,
 button.btn-info:hover,
 button.btn.action-button:hover,
-button.btn.action-button:focus,
+button.btn.action-button:focus-visible,
 button.btn.action-button:active {
   color: #ffffff !important;
   background-color: #337ab7 !important;
@@ -1015,25 +1011,32 @@ input[type="file"] {
   white-space: normal;
 }
 
-.btn:focus,
-a:focus,
-button:focus,
-[tabindex]:focus {
+.btn:focus-visible,
+a:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible {
   outline: 2px solid #337ab7 !important;
   outline-offset: 2px !important;
   box-shadow: none !important;
 }
 
-.navbar .navbar-nav>li>a:focus,
-.nav-pills>li>a:focus,
-.nav-tabs>li>a:focus,
-.nav-stacked>li>a:focus {
+.navbar .navbar-nav>li>a:focus-visible,
+.nav-pills>li>a:focus-visible,
+.nav-tabs>li>a:focus-visible,
+.nav-stacked>li>a:focus-visible {
   outline-offset: -2px !important;
 }
 
-input:focus,
-select:focus,
-textarea:focus,
+.btn:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+button:focus:not(:focus-visible),
+[tabindex]:focus:not(:focus-visible) {
+  outline: none !important;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
 .selectize-input.focus {
   outline: 2px solid #337ab7 !important;
   outline-offset: 2px !important;
@@ -1059,12 +1062,12 @@ div[role="main"]:focus,
   overflow: visible !important;
 }
 
-.plotly:focus,
-.html-widget:focus,
-.datatables:focus,
-.plotly:focus-within,
-.html-widget:focus-within,
-.datatables:focus-within {
+.plotly:focus-visible,
+.html-widget:focus-visible,
+.datatables:focus-visible,
+.plotly:has(:focus-visible),
+.html-widget:has(:focus-visible),
+.datatables:has(:focus-visible) {
   outline: 2px solid #337ab7 !important;
   outline-offset: 2px !important;
   box-shadow: none !important;
@@ -1072,19 +1075,10 @@ div[role="main"]:focus,
 
 @media (prefers-contrast: high) {
 
-  .btn:focus,
-  input:focus,
-  select:focus,
-  textarea:focus,
-  a:focus,
-  button:focus,
-  *:focus,
-  .plotly:focus,
-  .html-widget:focus,
-  .datatables:focus,
-  .plotly:focus-within,
-  .html-widget:focus-within,
-  .datatables:focus-within {
+  *:focus-visible,
+  .plotly:has(:focus-visible),
+  .html-widget:has(:focus-visible),
+  .datatables:has(:focus-visible) {
     outline: 3px solid #000 !important;
     outline-offset: 3px !important;
   }
@@ -1124,7 +1118,7 @@ div[role="main"]:focus,
   transform: scale(1.1);
 }
 
-#tts_toggle:focus {
+#tts_toggle:focus-visible {
   outline: 2px solid #337ab7;
   outline-offset: 3px;
   border-radius: 4px;
@@ -1205,7 +1199,7 @@ div[role="main"]:focus,
   transform: scale(1.1);
 }
 
-#dark_mode_toggle:focus {
+#dark_mode_toggle:focus-visible {
   outline: 2px solid #337ab7;
   outline-offset: 3px;
   border-radius: 4px;
@@ -1668,7 +1662,7 @@ div {
   transform: scale(1.1);
 }
 
-#translate_icon:focus {
+#translate_icon:focus-visible {
   outline: 2px solid #337ab7;
   outline-offset: 3px;
   border-radius: 4px;
