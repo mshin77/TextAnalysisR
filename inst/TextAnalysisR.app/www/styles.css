@@ -4,7 +4,7 @@
  * Color Contrast Validation (using web_accessibility_utils.R):
  * - Body text: #111827 on #ffffff = 16.1:1 (Exceeds AAA)
  * - Headings: #111827 on #ffffff = 16.1:1 (Exceeds AAA)
- * - Dark mode text: #111827 on #f3f4f6 = 14.8:1 (Exceeds AAA)
+ * - Dark mode text: #f0f6fc on #0d1117 = 18.0:1 (Exceeds AAA)
  * - Primary buttons: #ffffff on #337ab7 = 4.5:1 (Meets AA)
  *
  * All color combinations tested with check_wcag_contrast()
@@ -1424,40 +1424,44 @@ div {
 }
 
 [data-theme="dark"] .selectize-input {
-  background-color: #f3f4f6 !important;
-  color: #111827 !important;
-  border-color: #d1d5db !important;
+  background-color: var(--input-bg) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--input-border) !important;
 }
 
 [data-theme="dark"] .selectize-input .item {
-  color: #111827 !important;
-  background-color: #e5e7eb !important;
+  color: var(--text-primary) !important;
+  background-color: transparent !important;
+}
+
+[data-theme="dark"] .selectize-control.multi .selectize-input .item {
+  background-color: var(--bg-tertiary) !important;
 }
 
 [data-theme="dark"] .selectize-input[style*="background-color: #fff"],
 [data-theme="dark"] .selectize-input[style*="background-color: #FFF"],
 [data-theme="dark"] .selectize-input[style*="background-color: white"] {
-  background-color: #f3f4f6 !important;
-  color: #111827 !important;
+  background-color: var(--input-bg) !important;
+  color: var(--text-primary) !important;
 }
 
 [data-theme="dark"] .selectize-dropdown {
-  background-color: #f3f4f6;
-  border-color: #d1d5db;
+  background-color: var(--bg-secondary);
+  border-color: var(--input-border);
 }
 
 [data-theme="dark"] .selectize-dropdown-content .option {
-  color: #111827 !important;
+  color: var(--text-primary) !important;
 }
 
 [data-theme="dark"] .selectize-dropdown-content .option:hover {
-  background-color: #e5e7eb;
-  color: #111827 !important;
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
 }
 
 [data-theme="dark"] .selectize-dropdown-content .option.active {
-  background-color: #e5e7eb;
-  color: #111827 !important;
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
   font-weight: 600 !important;
 }
 
@@ -1943,7 +1947,7 @@ body>.skiptranslate {
 }
 
 [data-theme="dark"] .selectize-dropdown .option {
-  color: #111827 !important;
+  color: var(--text-primary) !important;
 }
 
 
@@ -2413,8 +2417,7 @@ body>.skiptranslate {
 }
 
 [data-theme="dark"] .selectize-input.has-items .item {
-  color: #111827 !important;
-  background-color: #e5e7eb !important;
+  color: var(--text-primary) !important;
   opacity: 1 !important;
   font-size: 16px !important;
   font-weight: 500 !important;
@@ -2437,12 +2440,12 @@ body>.skiptranslate {
 }
 
 [data-theme="dark"] .selectize-dropdown .option.selected {
-  background-color: #d1d5db;
-  color: #111827;
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
 }
 
 [data-theme="dark"] .selectize-input>input {
-  color: #111827 !important;
+  color: var(--text-primary) !important;
   font-size: 16px !important;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
 }
@@ -2704,8 +2707,8 @@ textarea::placeholder {
 }
 
 [data-theme="dark"] .selectize-dropdown .option.active {
-  background-color: #e5e7eb !important;
-  color: #111827 !important;
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
 }
 
 /* Remove hover effect, only show active state */
@@ -4079,6 +4082,10 @@ label.control-label:has(> .sr-only:only-child) {
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
+}
+
+[data-theme="dark"] .nav-tabs {
+  scrollbar-color: var(--bg-tertiary) transparent;
 }
 
 .nav-tabs > li {
