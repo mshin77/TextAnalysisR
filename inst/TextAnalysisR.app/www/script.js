@@ -462,15 +462,49 @@ $(document).ready(function() {
         }
     });
 
-    // Shiny creates #shiny-notification-panel on the first notification, so watch body for it
+    function showAppAlert(text) {
+        var backdrop = document.createElement('div');
+        backdrop.className = 'app-alert-backdrop';
+        var dialog = document.createElement('div');
+        dialog.className = 'app-alert';
+        dialog.setAttribute('role', 'alertdialog');
+        dialog.setAttribute('aria-modal', 'true');
+        var icon = document.createElement('div');
+        icon.className = 'app-alert-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        var message = text.cloneNode(true);
+        message.id = 'app-alert-message';
+        dialog.setAttribute('aria-describedby', message.id);
+        var actions = document.createElement('div');
+        actions.className = 'app-alert-actions';
+        var ok = document.createElement('button');
+        ok.type = 'button';
+        ok.className = 'app-alert-ok';
+        ok.textContent = 'OK';
+        ok.addEventListener('click', function() { backdrop.remove(); });
+        backdrop.addEventListener('keydown', function(e) { if (e.key === 'Escape') backdrop.remove(); });
+        actions.appendChild(ok);
+        dialog.append(icon, message, actions);
+        backdrop.appendChild(dialog);
+        document.body.appendChild(backdrop);
+        ok.focus();
+    }
+
+    function handleShinyNotification(node) {
+        var text = node.querySelector('.shiny-notification-content-text');
+        if (!text) return;
+        if (node.classList.contains('shiny-notification-error')) {
+            showAppAlert(text);
+            node.remove();
+            return;
+        }
+        var ariaRegion = document.getElementById('accessible-notifications');
+        if (ariaRegion) ariaRegion.textContent = text.textContent.trim();
+    }
     var shinyNotificationObserver = new MutationObserver(function(mutations) {
         mutations.forEach(function(mutation) {
             mutation.addedNodes.forEach(function(node) {
-                var text = node.nodeType === 1 && node.querySelector('.shiny-notification-content-text');
-                var ariaRegion = document.getElementById('accessible-notifications');
-                if (text && ariaRegion) {
-                    ariaRegion.textContent = text.textContent.trim();
-                }
+                if (node.nodeType === 1) setTimeout(function() { handleShinyNotification(node); }, 0);
             });
         });
     });
@@ -479,10 +513,9 @@ $(document).ready(function() {
         if (panel && !panel.dataset.announced) {
             panel.dataset.announced = '1';
             shinyNotificationObserver.observe(panel, { childList: true });
-            // the panel arrives with its first notification already inside, before the panel observer starts
-            var first = panel.querySelector('.shiny-notification-content-text');
-            var ariaRegion = document.getElementById('accessible-notifications');
-            if (first && ariaRegion) ariaRegion.textContent = first.textContent.trim();
+            panel.querySelectorAll('.shiny-notification').forEach(function(node) {
+                setTimeout(function() { handleShinyNotification(node); }, 0);
+            });
         }
     }).observe(document.body, { childList: true });
 

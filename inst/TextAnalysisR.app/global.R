@@ -893,7 +893,11 @@ topic_modeling_ui_content <- function() {
           conditionalPanel(
             condition = "input.topic_modeling_path == 'embedding' && input.conditioned3 == 4",
             tags$h5(HTML("<strong>Configure Embedding-Based Topic Modeling</strong>"), style = "color: #4269BF; margin-bottom: 10px;"),
-            if (is_remote) tags$p("Runs only when installed locally.", class = "qc-tip"),
+            if (is_remote) div(class = "local-only-card",
+                               tags$p("Embedding topic models run in the local app."),
+                               tags$p(HTML(paste("Install with <code>install.packages(\"TextAnalysisR\")</code>,",
+                                                 "then start with <code>TextAnalysisR::run_app()</code>.")))),
+            div(hidden = if (is_remote) NA,
 
             selectInput(
               "embedding_backend",
@@ -1252,7 +1256,7 @@ topic_modeling_ui_content <- function() {
 
             actionButton("embedding_run", "Run Model", class = "btn-primary btn-block"),
             actionButton("embedding_stability", "Check Stability", class = "btn-default btn-block", style = "margin-top: 8px;"),
-            tags$p("Refits with five seeds on the same embeddings.", class = "qc-tip"),
+            tags$p("Refits with five seeds on the same embeddings.", class = "qc-tip")),
 
             conditionalPanel(
               condition = "output.has_embedding_categories == true",
@@ -1419,7 +1423,8 @@ topic_modeling_ui_content <- function() {
               ),
               conditionalPanel(
                 condition = "output.has_word_topic_results == false && input.topic_modeling_path == 'embedding'",
-                .tab_placeholder(
+                if (is_remote) .tab_placeholder("laptop", "Embedding topic models run in the local app.")
+                else .tab_placeholder(
                   "cogs",
                   "Click ",
                   .hl("'Run Model'"),
