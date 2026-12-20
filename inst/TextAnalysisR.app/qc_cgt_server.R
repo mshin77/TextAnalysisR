@@ -303,11 +303,12 @@ qc_with_colors <- function(cb) {
   if (!"example" %in% names(cb)) cb$example <- NA_character_
   if (!"color" %in% names(cb)) cb$color <- NA_character_
   if (!"theme" %in% names(cb)) cb$theme <- NA_character_
+  if (!"llm_label" %in% names(cb)) cb$llm_label <- NA_character_
   cb$color[!grepl("^#[0-9A-Fa-f]{6}$", cb$color %||% "")] <- NA_character_
   free <- setdiff(qc_code_palette, cb$color)
   need <- which(is.na(cb$color))
   cb$color[need] <- rep_len(if (length(free)) free else qc_code_palette, length(need))
-  cb[, c("code", "definition", "example", "color", "theme")]
+  cb[, c("code", "llm_label", "definition", "example", "color", "theme")]
 }
 
 observeEvent(qc_codebook(), {
@@ -539,8 +540,11 @@ output$qc_ruling_cards <- renderUI({
     typed_memo <- isolate(input[[qc_rid("qc_memo_", round, g)]])
     typed_verdict <- isolate(input[[qc_rid("qc_v_", round, g)]])
     typed_merge <- isolate(input[[qc_rid("qc_m_", round, g)]])
-    start_label <- typed_label %||% if (NROW(hit)) hit$own_label[1] else qc_known_label(g, "label")
-    start_definition <- typed_definition %||% if (NROW(hit)) hit$own_definition[1] else qc_known_label(g, "definition")
+    llm_ready <- NROW(hit) && hit$source[1] != "known" && hit$label[1] != "(no AI suggestion)"
+    llm_label <- if (llm_ready) hit$label[1] else qc_known_label(g, "label")
+    llm_definition <- if (llm_ready) hit$definition[1] else qc_known_label(g, "definition")
+    start_label <- if (nzchar(typed_label %||% "")) typed_label else llm_label
+    start_definition <- if (nzchar(typed_definition %||% "")) typed_definition else llm_definition
     start_memo <- typed_memo %||% if (NROW(hit)) hit$own_memo[1] else ""
     hint <- if (ev$separation[j] > ev$coherence[j]) {
       tags$p(class = "qc-hint", sprintf("Separation (%.2f) exceeds coherence (%.2f): check the closest units for a merge.",
@@ -561,15 +565,17 @@ output$qc_ruling_cards <- renderUI({
                 tags$button(type = "button", class = "btn btn-link qc-more", `data-group` = g,
                             "Read further into this group")),
             div(class = "qc-decision",
+                if (NROW(hit) && hit$source[1] != "known") {
+                  div(class = "qc-llm-label",
+                      tags$h6("LLM label"),
+                      tags$p(tags$span(class = "qc-llm-name", hit$label[1])),
+                      if (nzchar(hit$definition[1])) tags$p(hit$definition[1]))
+                },
                 textInput(qc_rid("qc_l_", round, g), "Your label (name the act)", value = start_label),
                 textAreaInput(qc_rid("qc_d_", round, g), "Your definition", rows = 3,
                               value = start_definition, placeholder = "A unit must state..."),
                 textAreaInput(qc_rid("qc_memo_", round, g), "Memo", rows = 2, value = start_memo,
                               placeholder = "Why this label, and what does not fit"),
-                if (NROW(hit) && hit$source[1] != "known") {
-                  tags$p(class = "qc-tip", tags$strong("AI: "), hit$label[1],
-                         if (nzchar(hit$definition[1])) paste(" ·", hit$definition[1]))
-                },
                 radioButtons(qc_rid("qc_v_", round, g), "Verdict",
                              choices = c("Keep" = "keep", "Split" = "split", "Merge" = "merge", "Drop" = "drop"),
                              selected = typed_verdict %||% character(0), inline = TRUE),
@@ -627,19 +633,10 @@ observeEvent(input$qc_show_ai_labels, {
   if (is.null(ev)) return()
   round <- qc_round()
   own <- qc_round_inputs(ev, round)
-  needs_memo <- !own$group %in% qc_known()$group
+  unlabeled <- !own$group %in% qc_known()$group
   p <- qc_project()
   if (!any(p$positionality$coder == qc_coder() & nzchar(p$positionality$statement))) {
     showNotification("Save your reflexivity statement first.", type = "warning", duration = 7)
-    return()
-  }
-  if (any(!nzchar(own$label))) {
-    showNotification(sprintf("Name every group first (%d left).", sum(!nzchar(own$label))), type = "warning", duration = 7)
-    return()
-  }
-  if (any(needs_memo & !nzchar(own$memo))) {
-    showNotification(sprintf("Write a memo for each new group first (%d left).", sum(needs_memo & !nzchar(own$memo))),
-                     type = "warning", duration = 7)
     return()
   }
   context <- trimws(input$qc_context %||% "")
@@ -648,7 +645,7 @@ observeEvent(input$qc_show_ai_labels, {
     p$context <- context
     p
   })
-  asks_ai <- any(needs_memo)
+  asks_ai <- any(unlabeled)
   provider <- input$qc_provider %||% "openai"
   model <- switch(provider, openai = input$qc_openai_model, gemini = input$qc_gemini_model, NULL)
   api_key <- NULL
@@ -815,7 +812,7 @@ observeEvent(input$qc_close_round, {
   qc_ai_drafts(NULL)
   if (length(notes)) showNotification(paste(notes, collapse = " "), type = "warning", duration = 10)
   if (all(rows$verdict == "keep") && nrow(added) == 0) {
-    found <- tibble::tibble(code = rows$label, definition = rows$definition,
+    found <- tibble::tibble(code = rows$label, llm_label = rows$draft_label, definition = rows$definition,
                             example = vapply(ev$random_units, function(ids) if (length(ids)) u$texts[[ids[1]]] else NA_character_,
                                              character(1)),
                             color = NA_character_)

@@ -3300,6 +3300,37 @@ body.splash-on .shinybusy-overlay { display: none !important; }
   border-color: #334155;
 }
 
+.qc-llm-label {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  font-size: var(--font-size-sm);
+}
+
+.qc-llm-label h6 {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: #475569;
+  margin: 0 0 2px;
+}
+
+.qc-llm-label p {
+  margin: 0 0 2px;
+}
+
+.qc-llm-name {
+  font-weight: 600;
+}
+
+[data-theme="dark"] .qc-llm-label {
+  border-color: #475569;
+}
+
+[data-theme="dark"] .qc-llm-label h6 {
+  color: #cbd5e1;
+}
+
 [data-theme="dark"] .qc-round-n {
   color: #e5e7eb;
 }

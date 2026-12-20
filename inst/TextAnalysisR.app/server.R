@@ -21413,7 +21413,7 @@ NULL
     # numeric codes in a CSV would not bind with the character rows added later
     cb[] <- lapply(cb, function(col) ifelse(is.na(col), NA_character_, as.character(col)))
     if (!"theme" %in% names(cb)) cb$theme <- NA_character_
-    keep <- intersect(c("code", "definition", "example", "color", "theme"), names(cb))
+    keep <- intersect(c("code", "llm_label", "definition", "example", "color", "theme"), names(cb))
     qc_codebook(tibble::as_tibble(cb[, keep]))
     qc_codebook_source(unique(c(qc_codebook_source(), "Uploaded")))
   })
@@ -21447,10 +21447,11 @@ NULL
                    key_terms = unname(key_terms[as.character(topics)]), example = examples)
   }
 
-  qc_seed_topics <- function(labels, source) {
+  qc_seed_topics <- function(labels, source, from_llm = FALSE) {
     evidence <- dplyr::inner_join(labels, qc_topic_evidence(), by = "topic")
     seeded <- tibble::tibble(
       code = evidence$topic_label,
+      llm_label = if (from_llm) evidence$topic_label else NA_character_,
       definition = sprintf("Draft from topic %d (%d%% of documents). Key terms: %s.",
                            evidence$topic, evidence$share, evidence$key_terms),
       example = evidence$example,
@@ -21474,7 +21475,7 @@ NULL
       return()
     }
     labels <- tibble::tibble(topic = as.integer(labels$topic), topic_label = as.character(labels$topic_label))
-    qc_seed_topics(labels, "Topic labels (STM)")
+    qc_seed_topics(labels, "Topic labels (STM)", from_llm = TRUE)
   })
 
   output$qc_label_sheet <- downloadHandler(
