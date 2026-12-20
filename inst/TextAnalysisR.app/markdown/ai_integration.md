@@ -21,7 +21,7 @@ TextAnalysisR provides AI/NLP capabilities via cloud-based providers.
 <td style="padding: 8px;">Quality, speed</td>
 </tr>
 <tr style="border-bottom: 1px solid #dee2e6;">
-<td style="padding: 8px;"><a href="https://ai.google.dev/" target="_blank">Gemini</a></td>
+<td style="padding: 8px;"><a href="https://aistudio.google.com/docs" target="_blank">Gemini</a></td>
 <td style="padding: 8px;">Web-based</td>
 <td style="padding: 8px;">Quality, speed</td>
 </tr>

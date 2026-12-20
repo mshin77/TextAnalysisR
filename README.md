@@ -20,7 +20,7 @@ and document clustering on transformer embeddings, an interactive
 [spaCy](https://spacy.io/) lemmatization, and local
 [sentence-transformers](https://www.sbert.net/) or web-based
 (OpenAI,
-[Gemini](https://ai.google.dev/)) model providers for
+[Gemini](https://aistudio.google.com/docs)) model providers for
 retrieval-augmented generation.
 
 ## Installation

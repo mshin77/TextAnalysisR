@@ -20,7 +20,7 @@ and document clustering on transformer embeddings, an interactive
 [ggplot2](https://ggplot2.tidyverse.org/) visualization, optional
 [spaCy](https://spacy.io/) lemmatization, and local
 [sentence-transformers](https://www.sbert.net/) or web-based (OpenAI,
-[Gemini](https://ai.google.dev/)) model providers for
+[Gemini](https://aistudio.google.com/docs)) model providers for
 retrieval-augmented generation.
 
 ## Installation
@@ -409,6 +409,10 @@ confirmation
   : Evidence for Ruling on Each Group
 - [`suggest_group_labels()`](https://mshin77.github.io/TextAnalysisR/reference/suggest_group_labels.md)
   : Suggest a Label and Definition for Each Group
+- [`topic_label_table()`](https://mshin77.github.io/TextAnalysisR/reference/topic_label_table.md)
+  : Topic Label Table for Coders
+- [`write_label_workbook()`](https://mshin77.github.io/TextAnalysisR/reference/write_label_workbook.md)
+  : Write the Topic Label Table to Excel
 - [`check_ruling()`](https://mshin77.github.io/TextAnalysisR/reference/check_ruling.md)
   : Check One Round of Verdicts
 - [`apply_ruling()`](https://mshin77.github.io/TextAnalysisR/reference/apply_ruling.md)
@@ -429,6 +433,8 @@ confirmation
   : Read a Qualitative Coding Project
 - [`validate_categories()`](https://mshin77.github.io/TextAnalysisR/reference/validate_categories.md)
   : Confirm Categories With Supervised Learning
+- [`tfidf_features()`](https://mshin77.github.io/TextAnalysisR/reference/tfidf_features.md)
+  : Word Features for Pattern Confirmation
 - [`assign_noise()`](https://mshin77.github.io/TextAnalysisR/reference/assign_noise.md)
   : Assign Unclustered Documents to Confirmed Categories
 - [`align_categories()`](https://mshin77.github.io/TextAnalysisR/reference/align_categories.md)

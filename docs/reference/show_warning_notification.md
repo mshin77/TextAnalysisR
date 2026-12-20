@@ -5,7 +5,7 @@ Show warning notification
 ## Usage
 
 ``` r
-show_warning_notification(message, duration = 5, session = NULL)
+show_warning_notification(message, duration = 7, session = NULL)
 ```
 
 ## Arguments

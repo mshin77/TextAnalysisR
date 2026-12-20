@@ -39,7 +39,7 @@ Cloud Research program. OpenAI calls require a personal API key.
 | Provider | Type | API Key | Best For |
 |----|----|----|----|
 | OpenAI | Web-based | OPENAI_API_KEY | Quality, speed |
-| [Gemini](https://ai.google.dev/) | Web-based | None on hosted app; otherwise GEMINI_API_KEY | Quality, speed |
+| [Gemini](https://aistudio.google.com/docs) | Web-based | None on hosted app; otherwise GEMINI_API_KEY | Quality, speed |
 | [spaCy](https://spacy.io/) | Local | None | Linguistic analysis |
 | Transformers | Local | None | Embeddings, sentiment |
 

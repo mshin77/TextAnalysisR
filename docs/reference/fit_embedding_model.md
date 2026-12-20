@@ -204,7 +204,8 @@ fit_embedding_model(
 ## Value
 
 A list containing topic assignments, topic keywords, and quality
-metrics.
+metrics. With the Python "umap_hdbscan" backend, `cluster_assignments`
+holds the HDBSCAN clusters before outlier reassignment (0 = noise).
 
 ## See also
 

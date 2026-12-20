@@ -4,7 +4,7 @@
 \alias{show_warning_notification}
 \title{Show warning notification}
 \usage{
-show_warning_notification(message, duration = 5, session = NULL)
+show_warning_notification(message, duration = 7, session = NULL)
 }
 \arguments{
 \item{message}{Notification text.}

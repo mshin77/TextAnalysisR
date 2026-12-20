@@ -168,6 +168,8 @@ reference:
   - export_project
   - group_evidence
   - suggest_group_labels
+  - topic_label_table
+  - write_label_workbook
   - check_ruling
   - apply_ruling
   - replay_rulings
@@ -178,6 +180,7 @@ reference:
   - save_coding_project
   - read_coding_project
   - validate_categories
+  - tfidf_features
   - assign_noise
   - align_categories
 

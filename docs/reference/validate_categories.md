@@ -11,7 +11,7 @@ candidates for merging or revision.
 validate_categories(
   embeddings,
   categories,
-  method = c("knn", "multinom"),
+  method = c("knn", "multinom", "glmnet"),
   folds = 5,
   k = 5,
   balance = c("none", "downsample"),
@@ -34,7 +34,12 @@ validate_categories(
 
 - method:
 
-  "knn" (default) or "multinom".
+  "knn" (default), "multinom" (unpenalized multinomial logistic
+  regression), or "glmnet" (elastic-net multinomial logistic regression,
+  alpha 0.5, features not rescaled, penalty chosen by 5-fold
+  cross-validation within each training fold; suited to many word
+  features such as
+  [`tfidf_features()`](https://mshin77.github.io/TextAnalysisR/reference/tfidf_features.md)).
 
 - folds:
 

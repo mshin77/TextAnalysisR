@@ -71,7 +71,7 @@ merging or revision.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">validate_categories</span><span class="op">(</span></span>
 <span>  <span class="va">embeddings</span>,</span>
 <span>  <span class="va">categories</span>,</span>
-<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"knn"</span>, <span class="st">"multinom"</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"knn"</span>, <span class="st">"multinom"</span>, <span class="st">"glmnet"</span><span class="op">)</span>,</span>
 <span>  folds <span class="op">=</span> <span class="fl">5</span>,</span>
 <span>  k <span class="op">=</span> <span class="fl">5</span>,</span>
 <span>  balance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"downsample"</span><span class="op">)</span>,</span>
@@ -94,7 +94,10 @@ merging or revision.</p>
 
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
-<dd><p>"knn" (default) or "multinom".</p></dd>
+<dd><p>"knn" (default), "multinom" (unpenalized multinomial logistic
+regression), or "glmnet" (elastic-net multinomial logistic regression,
+alpha 0.5, features not rescaled, penalty chosen by 5-fold cross-validation
+within each training fold; suited to many word features such as <code><a href="tfidf_features.html">tfidf_features()</a></code>).</p></dd>
 
 
 <dt id="arg-folds">folds<a class="anchor" aria-label="anchor" href="#arg-folds"></a></dt>

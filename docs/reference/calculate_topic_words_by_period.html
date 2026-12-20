@@ -76,7 +76,9 @@ a topic shifts over time.</p>
 <span>  <span class="va">topics</span>,</span>
 <span>  <span class="va">periods</span>,</span>
 <span>  n_words <span class="op">=</span> <span class="fl">5</span>,</span>
-<span>  outlier_topics <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">0</span><span class="op">)</span></span>
+<span>  outlier_topics <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">0</span><span class="op">)</span>,</span>
+<span>  stop_words <span class="op">=</span> <span class="fu">quanteda</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/stopwords/man/stopwords.html" class="external-link">stopwords</a></span><span class="op">(</span><span class="st">"en"</span><span class="op">)</span>,</span>
+<span>  min_docs <span class="op">=</span> <span class="fl">1</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -103,6 +105,15 @@ year ranges). Factor levels set the period order.</p></dd>
 
 <dt id="arg-outlier-topics">outlier_topics<a class="anchor" aria-label="anchor" href="#arg-outlier-topics"></a></dt>
 <dd><p>Topic ids to leave out (default: -1 and 0).</p></dd>
+
+
+<dt id="arg-stop-words">stop_words<a class="anchor" aria-label="anchor" href="#arg-stop-words"></a></dt>
+<dd><p>Words to remove (default: quanteda English stop words).</p></dd>
+
+
+<dt id="arg-min-docs">min_docs<a class="anchor" aria-label="anchor" href="#arg-min-docs"></a></dt>
+<dd><p>Keep only words that appear in at least this many documents
+(default: 1).</p></dd>
 
 </dl></div>
     <div class="section level2">
