@@ -1385,9 +1385,20 @@ qc_label_inputs <- reactive({
                              score = unlist(scores) %||% NA_real_)
   word_tab$word <- dplyr::if_else(is.na(word_tab$score), word_tab$word, sprintf("%s (%.3f)", word_tab$word, word_tab$score))
   top_words <- tibble::deframe(dplyr::summarize(word_tab, words = paste(word, collapse = ", "), .by = topic))
+  doc_ids <- sub("\\..*$", "", u$ids)
+  doc_row <- as.integer(sub("^doc", "", doc_ids))
+  person_col <- input$qc_labels_person %||% "None"
+  people <- if (person_col %in% names(united_tbl())) as.character(united_tbl()[[person_col]][doc_row]) else doc_ids
   list(ids = u$ids, texts = u$texts, vectors = u$emb, topics = stats::setNames(topics, u$ids),
        core = clustered != "0" & !is.na(topics), top_words = top_words,
-       participants = sub("\\..*$", "", u$ids), model_name = if (is_stm) "STM" else "BERTopic")
+       participants = people, model_name = if (is_stm) "STM" else "BERTopic")
+})
+
+observe({
+  req(input$qual_coding_tabs == "qc_labels")
+  cols <- setdiff(names(united_tbl()), "united_texts")
+  updateSelectizeInput(session, "qc_labels_person", choices = c("None" = "None", cols),
+                       selected = isolate(input$qc_labels_person) %||% "None")
 })
 
 output$has_qc_labels <- reactive(!is.null(qc_label_inputs()))
@@ -1566,6 +1577,7 @@ observeEvent(input$qc_labels_upload, {
   tab$custom_label <- dplyr::coalesce(coded$custom_label[row], tab$custom_label)
   tab$coder2_check <- dplyr::coalesce(coded$coder2_check[row], "")
   tab$coder2_note <- dplyr::coalesce(coded$coder2_note[row], "")
+  qc_labels_llm(tibble::tibble(group = tab$topic, label = tab$llm_label, definition = tab$llm_definition))
   qc_labels_rv(tab)
   qc_labels_confirm_rv(NULL)
   qc_labels_version(qc_labels_version() + 1L)

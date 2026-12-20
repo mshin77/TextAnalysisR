@@ -618,8 +618,9 @@ button.btn.action-button:active {
   top: 13px;
   width: 16px;
   height: 16px;
-  border: 2px solid #cbd5e1;
+  border: 2px solid #C9D5F0;
   border-top-color: #4269BF;
+  border-right-color: #4269BF;
   border-radius: 50%;
   animation: toast-spin 0.9s linear infinite;
 }
@@ -652,6 +653,22 @@ button.btn.action-button:active {
 
 .shiny-notification-warning::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3L2 20.5h20z' fill='none' stroke='%23D97706' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M12 9.5v4.5' stroke='%23D97706' stroke-width='1.8' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='17' r='1.1' fill='%23D97706'/%3E%3C/svg%3E");
+}
+
+.shiny-notification,
+.shiny-notification-message {
+  background: #EEF3FC !important;
+  border-color: #C9D5F0 !important;
+}
+
+.shiny-notification-warning {
+  background: #FEF6E4 !important;
+  border-color: #F2D49B !important;
+}
+
+.shiny-notification-error {
+  background: #FDEEEE !important;
+  border-color: #F2C7C5 !important;
 }
 
 .shiny-notification-close {
@@ -1623,8 +1640,23 @@ div {
 [data-theme="dark"] .shiny-notification-message,
 [data-theme="dark"] .shiny-notification-warning,
 [data-theme="dark"] .shiny-notification-error {
-  background-color: var(--bg-secondary) !important;
-  border-color: var(--border-color) !important;
+  background: var(--bg-secondary) !important;
+}
+
+[data-theme="dark"] .shiny-notification,
+[data-theme="dark"] .shiny-notification-message {
+  background-image: linear-gradient(rgba(66, 105, 191, 0.22), rgba(66, 105, 191, 0.22)) !important;
+  border-color: rgba(122, 156, 230, 0.55) !important;
+}
+
+[data-theme="dark"] .shiny-notification-warning {
+  background-image: linear-gradient(rgba(217, 119, 6, 0.2), rgba(217, 119, 6, 0.2)) !important;
+  border-color: rgba(245, 180, 90, 0.55) !important;
+}
+
+[data-theme="dark"] .shiny-notification-error {
+  background-image: linear-gradient(rgba(217, 98, 91, 0.2), rgba(217, 98, 91, 0.2)) !important;
+  border-color: rgba(240, 150, 145, 0.55) !important;
 }
 
 [data-theme="dark"] .shiny-notification,
