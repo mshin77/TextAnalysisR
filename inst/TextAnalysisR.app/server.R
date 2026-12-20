@@ -22,7 +22,7 @@ guard_stm_init <- function(requested, vocab_n) {
   if (is_remote && identical(requested, "Spectral") && vocab_n > .stm_spectral_vocab_limit) {
     showNotification(
       sprintf("Large vocabulary (%d terms): using LDA initialization to fit the hosted memory limit; results are reproducible. Full Spectral initialization is available in the R package.", vocab_n),
-      type = "warning", duration = 10
+      type = "warning", duration = 7
     )
     return("LDA")
   }
@@ -49,7 +49,7 @@ local_run_note <- function(feature, n, limit = NULL) {
 
 remote_doc_ok <- function(n, feature) {
   if (is_remote && n > .remote_doc_limit) {
-    showNotification(local_run_note(feature, n, .remote_doc_limit), type = "warning", duration = 15)
+    showNotification(local_run_note(feature, n, .remote_doc_limit), type = "warning", duration = 7)
     return(FALSE)
   }
   TRUE
@@ -292,7 +292,7 @@ server <- shinyServer(function(input, output, session) {
   # package messages about trimmed or sampled plots otherwise reach only the server console
   with_plot_notices <- function(expr, session_local = session) {
     withCallingHandlers(expr, textanalysisr_plot_notice = function(m) {
-      try(showNotification(trimws(conditionMessage(m)), type = "message", duration = 8, session = session_local), silent = TRUE)
+      try(showNotification(trimws(conditionMessage(m)), type = "message", duration = 5, session = session_local), silent = TRUE)
     })
   }
 
@@ -425,7 +425,7 @@ server <- shinyServer(function(input, output, session) {
         ),
         conditionalPanel(
           condition = "input.vision_provider == 'openai'",
-          .password_input("openai_api_key", "OpenAI API Key", placeholder = "sk-..."),
+          .password_input("openai_api_key", "OpenAI API key", placeholder = "sk-..."),
           conditionalPanel(
             condition = "output.has_openai_key",
             tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -440,7 +440,7 @@ server <- shinyServer(function(input, output, session) {
         ),
         conditionalPanel(
           condition = "input.vision_provider == 'gemini'",
-          .password_input("gemini_vision_api_key", "Gemini API Key", placeholder = "AIza..."),
+          .password_input("gemini_vision_api_key", "Gemini API key", placeholder = "AIza..."),
           conditionalPanel(
             condition = "output.has_gemini_key",
             tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -448,7 +448,7 @@ server <- shinyServer(function(input, output, session) {
           ),
           selectizeInput("gemini_vision_model",
             "Gemini model",
-            choices = c("Gemini 3.8 Flash (Default, fast)" = "gemini-3.8-flash", "Gemini 3.5 Flash Lite (Economy)" = "gemini-3.5-flash-lite"),
+            choices = c("Gemini 3.8 Flash (default, fast)" = "gemini-3.8-flash", "Gemini 3.5 Flash Lite (economy)" = "gemini-3.5-flash-lite"),
             selected = NULL,
             options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
           )
@@ -624,12 +624,8 @@ server <- shinyServer(function(input, output, session) {
 
       total_mb <- sum(input$file$size) / (1024^2)
       if (total_mb > 100) {
-        showModal(modalDialog(
-          title = tags$div(style = "color: var(--color-warning);", icon("exclamation-triangle"), " Upload Too Large"),
-          paste0("The selected files total ", round(total_mb, 2),
-                 " MB. Keep the combined upload under 100MB."),
-          easyClose = TRUE, footer = modalButton("Close")
-        ))
+        showNotification(paste0("The selected files total ", round(total_mb, 2), " MB. Keep the combined upload under 100 MB."),
+            type = "error", duration = 10)
         return()
       }
 
@@ -831,7 +827,7 @@ server <- shinyServer(function(input, output, session) {
         TextAnalysisR:::show_warning_notification(
           paste0("Read as text without image description: ", paste(text_only, collapse = ", "),
                  ". Add a vision API key in the sidebar to describe charts and diagrams."),
-          duration = 8
+          duration = 7
         )
       }
 
@@ -874,12 +870,9 @@ server <- shinyServer(function(input, output, session) {
       skipped_files(notes)
 
       if (length(notes) > 0) {
-        showModal(modalDialog(
-          title = tags$div(style = "color: var(--color-warning);", icon("exclamation-triangle"), " Some Files Were Skipped"),
-          tags$div(style = "white-space: pre-wrap; font-size: 16px;",
-                   paste0(names(notes), ": ", notes, collapse = "\n\n")),
-          easyClose = TRUE, footer = modalButton("Close")
-        ))
+        showModal(modalDialog(title = "Some Files Were Skipped",
+            tags$pre(class = "shiny-text-output", paste0(names(notes), ": ", notes, collapse = "\n\n")),
+            easyClose = TRUE, footer = modalButton("Close")))
       }
 
       loaded_files(dplyr::bind_rows(
@@ -893,15 +886,8 @@ server <- shinyServer(function(input, output, session) {
     }, error = function(e) {
       try(removeNotification("loadingFile"), silent = TRUE)
 
-      showModal(modalDialog(
-        title = tags$div(style = "color: #dc2626;", icon("times-circle"), " Error"),
-        tags$div(
-          style = "white-space: pre-wrap; font-size: 16px;",
-          if (nzchar(e$message)) e$message else "Unknown error while processing the upload."
-        ),
-        easyClose = TRUE,
-        footer = modalButton("Close")
-      ))
+      showNotification(if (nzchar(e$message)) e$message else "The upload could not be processed. Check the file and try again.",
+          type = "error", duration = 10)
     })
   }, ignoreInit = TRUE)
 
@@ -948,30 +934,13 @@ server <- shinyServer(function(input, output, session) {
 
           text_size_mb <- nchar(text_content) / (1024^2) * 2
           if (text_size_mb > 50) {
-            showModal(modalDialog(
-              title = tags$div(
-                style = "color: var(--color-warning);",
-                icon("exclamation-triangle"),
-                " Content Too Large"
-              ),
-              paste("The pasted content is approximately", round(text_size_mb, 2), "MB. Paste content smaller than 50MB for optimal performance."),
-              easyClose = TRUE,
-              footer = modalButton("Close")
-            ))
+            showNotification(paste("The pasted text is about", round(text_size_mb, 2), "MB. Paste less than 50 MB."),
+                type = "error", duration = 10)
             return(NULL)
           }
 
           if (nchar(text_content) < 10) {
-            showModal(modalDialog(
-              title = tags$div(
-                style = "color: var(--color-warning);",
-                icon("exclamation-triangle"),
-                " Text Too Short"
-              ),
-              "Enter at least 10 characters of text to analyze.",
-              easyClose = TRUE,
-              footer = modalButton("Close")
-            ))
+            showNotification("Enter at least 10 characters of text to analyze.", type = "warning", duration = 7)
             return(NULL)
           }
 
@@ -1158,7 +1127,7 @@ server <- shinyServer(function(input, output, session) {
     step2_ran <- !is.null(step2_apply()) || !is.null(preprocessed_skip())
     reset_downstream()
     if (step2_ran) {
-      showNotification("Run Segment Texts again before the later steps.", type = "warning", duration = 8)
+      showNotification("Run Segment Texts again before the later steps.", type = "warning", duration = 7)
     }
   }, ignoreInit = TRUE)
 
@@ -1250,16 +1219,7 @@ server <- shinyServer(function(input, output, session) {
         }
       },
       error = function(e) {
-        showModal(modalDialog(
-          title = tags$div(
-            style = "color: #dc2626;",
-            icon("times-circle"),
-            " Error"
-          ),
-          e$message,
-          easyClose = TRUE,
-          footer = modalButton("Close")
-        ))
+        showNotification(e$message, type = "error", duration = 10)
         return(NULL)
       }
     )
@@ -1334,7 +1294,7 @@ server <- shinyServer(function(input, output, session) {
       )
 
       if (length(col_names) > 2) {
-        showNotification(paste(length(col_names), "columns found."), type = "message", duration = 3)
+        showNotification(paste(length(col_names), "columns found."), type = "message", duration = 5)
       }
     }
   })
@@ -1363,11 +1323,11 @@ server <- shinyServer(function(input, output, session) {
           showNotification(
             paste0("Masked in Combined Text: ", paste(counts, names(counts), collapse = ", "),
                    ". Original columns are kept. Names written on their own are not caught; please check the text."),
-            type = "message", duration = 12)
+            type = "message", duration = 5)
         }
         if (!isTRUE(input$math_mode) && !any(grepl("[[:alpha:]]", united_data$united_texts))) {
           showNotification("The ticked column(s) contain no words. Tick the column that holds the text (such as 'text') and Apply again.",
-                           type = "warning", duration = 12)
+                           type = "warning", duration = 7)
         }
         return(united_data)
       },
@@ -1574,7 +1534,7 @@ server <- shinyServer(function(input, output, session) {
 
       try(removeNotification("loadingPreprocess"), silent = TRUE)
       if (total_tokens == 0) {
-        showNotification("No words are left after Segment Texts. Check the text column in Unite Texts or the Segment Texts options.", type = "warning", duration = 12)
+        showNotification("No words are left after Segment Texts. Check the text column in Unite Texts or the Segment Texts options.", type = "warning", duration = 7)
       }
 
       output$modal_pre_init_verbose_output <- renderPrint({
@@ -1946,14 +1906,14 @@ server <- shinyServer(function(input, output, session) {
       selected = NULL
     )
 
-    showNotification("Multi-word detection skipped.", type = "message", duration = 3)
+    showNotification("Multi-word detection skipped.", type = "message", duration = 5)
   })
 
   observeEvent(input$dictionary, {
     toks_source <- preprocessed_combined()
 
     if (is.null(toks_source)) {
-      showNotification("Click Apply in Unite Texts first.", type = "warning", duration = 5)
+      showNotification("Click Apply in Unite Texts first.", type = "warning", duration = 7)
       return(NULL)
     }
 
@@ -2006,7 +1966,7 @@ server <- shinyServer(function(input, output, session) {
     toks_source <- preprocessed_combined()
 
     if (is.null(toks_source)) {
-      showNotification("Click Apply in Unite Texts first.", type = "warning", duration = 5)
+      showNotification("Click Apply in Unite Texts first.", type = "warning", duration = 7)
       return(NULL)
     }
     toks_source <- remove_applied(toks_source)
@@ -2015,7 +1975,7 @@ server <- shinyServer(function(input, output, session) {
     last_clicked(NULL)
     compound_stats(NULL)
 
-    showNotification("Multi-word dictionary skipped.", type = "message", duration = 3)
+    showNotification("Multi-word dictionary skipped.", type = "message", duration = 5)
 
     processed_tokens(toks_source)
     if (!is.null(final_tokens())) final_tokens(toks_source)
@@ -2377,7 +2337,7 @@ server <- shinyServer(function(input, output, session) {
     Sys.sleep(0.1)
 
     if (!has_terms(dfm_object)) {
-      showNotification(no_words_msg, type = "warning", duration = 12)
+      showNotification(no_words_msg, type = "warning", duration = 7)
     } else {
       shiny::showModal(
         shiny::modalDialog(
@@ -2706,7 +2666,7 @@ server <- shinyServer(function(input, output, session) {
     toks_source <- if (!is.null(base)) compound_tokens(base, applied_expressions())
 
     if (is.null(toks_source)) {
-      showNotification("Click Apply in Unite Texts first.", type = "warning", duration = 5)
+      showNotification("Click Apply in Unite Texts first.", type = "warning", duration = 7)
       return(NULL)
     }
 
@@ -2752,7 +2712,7 @@ server <- shinyServer(function(input, output, session) {
       showNotification(
         if (length(applied_removals()) > 0) "Removing these stopwords leaves no terms. Deselect some words, or load more documents."
         else "No words are left after Segment Texts. Check the text column in Unite Texts or the Segment Texts options.",
-        type = "warning", duration = 10
+        type = "warning", duration = 7
       )
       return(NULL)
     }
@@ -2860,7 +2820,7 @@ server <- shinyServer(function(input, output, session) {
     } else if (!is.null(preprocessed_combined())) {
       tokens_to_use <- preprocessed_combined()
     } else if (!is.null(united_tbl())) {
-      showNotification("Creating tokens from united text...", type = "message", duration = 2)
+      showNotification("Creating tokens from united text...", type = "message", duration = 5)
       toks <- quanteda::tokens(united_tbl()$united_texts, what = "word")
       other_cols <- united_tbl() %>% dplyr::select(-united_texts)
       if (ncol(other_cols) > 0) {
@@ -2880,7 +2840,7 @@ server <- shinyServer(function(input, output, session) {
     # Check for cached results for these tokens
     if (!is.null(lemma_cache_key()) && !is.null(lemmatized_tokens()) &&
         lemma_cache_key() == current_cache_key) {
-      showNotification("Using cached lemmatization results", type = "message", duration = 2)
+      showNotification("Using cached lemmatization results", type = "message", duration = 5)
       lemma_applied(TRUE)
       last_clicked("lemma")
       return(NULL)
@@ -2987,7 +2947,7 @@ server <- shinyServer(function(input, output, session) {
               paste0("Note: ", length(dropped_docs), " document(s) were dropped during lemmatization (likely empty after processing). ",
                      "Original: ", nrow(original_docvars), ", Remaining: ", quanteda::ndoc(toks_lemma)),
               type = "message",
-              duration = 8,
+              duration = 5,
               closeButton = TRUE
             )
           }
@@ -3012,7 +2972,7 @@ server <- shinyServer(function(input, output, session) {
 
       try(removeNotification("loadingLemma"), silent = TRUE)
       shinybusy::hide_spinner()
-      TextAnalysisR:::show_completion_notification("Annotation ready.", duration = 3)
+      TextAnalysisR:::show_completion_notification("Annotation ready.", duration = 5)
 
     }, error = function(e) {
       try(removeNotification("loadingLemma"), silent = TRUE)
@@ -3078,7 +3038,7 @@ server <- shinyServer(function(input, output, session) {
     toks_source <- if (!is.null(base)) compound_tokens(base, applied_expressions())
 
     if (is.null(toks_source)) {
-      showNotification("Click Apply in Unite Texts first.", type = "warning", duration = 5)
+      showNotification("Click Apply in Unite Texts first.", type = "warning", duration = 7)
       return(NULL)
     }
 
@@ -3095,19 +3055,8 @@ server <- shinyServer(function(input, output, session) {
 
   observeEvent(input$reset_pipeline, {
     showModal(modalDialog(
-      title = tags$div(
-        style = "color: var(--color-warning);",
-        icon("exclamation-triangle"),
-        " Reset All Preprocessing?"
-      ),
-      tags$p("This clears Segment Texts through DFM and keeps your united text.", style = "font-size: 16px;"),
-      tags$p("You'll need to re-run any preprocessing steps you want to apply.", style = "font-size: 16px; margin-top: 10px;"),
-      tags$p(tags$strong("This cannot be undone."), style = "font-size: 16px; color: #dc3545; margin-top: 10px;"),
-      footer = tagList(
-        modalButton("Cancel"),
-        actionButton("confirm_reset_pipeline", "Reset All", class = "btn-warning")
-      )
-    ))
+        "Reset all preprocessing? This clears Segment Texts through DFM, keeps your united text, and cannot be undone.",
+        footer = tagList(modalButton("Cancel"), actionButton("confirm_reset_pipeline", "Reset", class = "btn-primary"))))
   })
 
   observeEvent(input$confirm_reset_pipeline, {
@@ -3128,7 +3077,7 @@ server <- shinyServer(function(input, output, session) {
     showNotification(
       "All preprocessing reset. Your united text is preserved. Start from Segment Texts or Stopwords.",
       type = "warning",
-      duration = 5,
+      duration = 7,
       closeButton = TRUE
     )
   })
@@ -3364,7 +3313,7 @@ server <- shinyServer(function(input, output, session) {
         updateSelectizeInput(
           session,
           "entity_type_filter",
-          choices = c("All Types" = "", ordered_entities),
+          choices = c("All types" = "", ordered_entities),
           selected = ""
         )
       }
@@ -3393,7 +3342,7 @@ server <- shinyServer(function(input, output, session) {
     updateSelectizeInput(
       session,
       "entity_type_filter",
-      choices = c("All Types" = "", ordered_entities),
+      choices = c("All types" = "", ordered_entities),
       selected = ""
     )
   })
@@ -3603,7 +3552,7 @@ NULL
     }
 
     # Always use Python spaCy with all features enabled
-    showNotification("Parsing with Python spaCy (POS, NER, Dependencies, Morphology)...", type = "message", duration = 3)
+    showNotification("Parsing with Python spaCy (POS, NER, Dependencies, Morphology)...", type = "message", duration = 5)
 
     tryCatch({
       # Use spacy_parse_full with ALL features enabled for consistency
@@ -3626,26 +3575,10 @@ NULL
       pos_applied(pos_applied() + 1)
       entity_table_refresh(entity_table_refresh() + 1)
 
-      showNotification("Annotation ready.", type = "message", duration = 3)
+      showNotification("Annotation ready.", type = "message", duration = 5)
     }, error = function(e) {
-      showModal(modalDialog(
-        title = tags$div(style = "color: #DC2626;", icon("exclamation-triangle"), " Python spaCy Error"),
-        tags$div(
-          tags$p(tags$strong("Error: "), e$message),
-          tags$hr(),
-          tags$p(tags$strong("How to fix:")),
-          tags$ol(
-            tags$li("Check your Python/spaCy installation"),
-            tags$li("Or setup Python: Run ", tags$code("TextAnalysisR::setup_python_env()"), " in R console"),
-            tags$li("Install spaCy model: ", tags$code("python -m spacy download en_core_web_sm"))
-          ),
-          tags$hr(),
-          tags$p(style = "color: #B15319; font-size: 16px; background-color: #FEF3C7; padding: 8px 12px; border-radius: 4px; margin-top: 10px;",
-            "Note: spaCy provides POS, NER, and morphology features.")
-        ),
-        easyClose = TRUE,
-        footer = modalButton("Close")
-      ))
+      showNotification("spaCy could not start. Run TextAnalysisR::setup_python_env() in R, then install en_core_web_sm.",
+          type = "error", duration = 10)
     })
   })
 
@@ -3659,7 +3592,7 @@ NULL
       return()
     }
 
-    showNotification("Analyzing morphological features...", type = "message", duration = 3)
+    showNotification("Analyzing morphological features...", type = "message", duration = 5)
 
     tryCatch({
       # Get parsed data or parse with all features if not available
@@ -3703,7 +3636,7 @@ NULL
       showNotification(
         paste0("Morphology ready for ", nrow(parsed), " tokens."),
         type = "message",
-        duration = 3
+        duration = 5
       )
     }, error = function(e) {
       showNotification(paste("Morphology error:", e$message), type = "error", duration = 5)
@@ -3775,7 +3708,7 @@ NULL
   # Morphology Info Modal
   observeEvent(input$showMorphInfo, {
     showModal(modalDialog(
-      title = tags$div(style = "color: #4269BF;", "Morphological Features Guide"),
+      title = "Morphological Features Guide",
       tags$div(
         style = "font-size: 16px;",
         tags$p("Morphological analysis extracts grammatical properties of words:"),
@@ -3798,7 +3731,7 @@ NULL
             tags$strong("Learn More: "),
             tags$a(href = "https://spacy.io/usage/linguistic-features#morphology",
                    target = "_blank",
-                   style = "color: #337ab7; text-decoration: none; font-weight: 500;",
+                   style = "color: #4269BF; text-decoration: none; font-weight: 500;",
                    "spaCy Morphological Features")
           )
         )
@@ -4022,7 +3955,7 @@ NULL
   observeEvent(input$generate_dfm_report, {
     req(dfm_init())
     if (!has_terms(dfm_init())) {
-      showNotification(no_words_msg, type = "warning", duration = 10)
+      showNotification(no_words_msg, type = "warning", duration = 7)
       return()
     }
 
@@ -4393,7 +4326,7 @@ NULL
     req(tokens_to_use)
 
     # Always use Python spaCy with all features enabled
-    showNotification("Parsing with Python spaCy (POS, NER, Dependencies, Morphology)...", type = "message", duration = 3)
+    showNotification("Parsing with Python spaCy (POS, NER, Dependencies, Morphology)...", type = "message", duration = 5)
 
     tryCatch({
       # Use spacy_parse_full with ALL features enabled for consistency
@@ -4429,26 +4362,10 @@ NULL
       pos_applied(pos_applied() + 1)
       entity_table_refresh(entity_table_refresh() + 1)
 
-      showNotification("Annotation ready.", type = "message", duration = 3)
+      showNotification("Annotation ready.", type = "message", duration = 5)
     }, error = function(e) {
-      showModal(modalDialog(
-        title = tags$div(style = "color: #DC2626;", icon("exclamation-triangle"), " Python spaCy Error"),
-        tags$div(
-          tags$p(tags$strong("Error: "), e$message),
-          tags$hr(),
-          tags$p(tags$strong("How to fix:")),
-          tags$ol(
-            tags$li("Check that Python and spaCy are properly installed"),
-            tags$li("Or setup Python: Run ", tags$code("TextAnalysisR::setup_python_env()"), " in R console"),
-            tags$li("Install spaCy model: ", tags$code("python -m spacy download en_core_web_sm"))
-          ),
-          tags$hr(),
-          tags$p(style = "color: #B15319; font-size: 16px; background-color: #FEF3C7; padding: 8px 12px; border-radius: 4px; margin-top: 10px;",
-            "Note: spaCy provides POS, NER, and morphology features.")
-        ),
-        easyClose = TRUE,
-        footer = modalButton("Close")
-      ))
+      showNotification("spaCy could not start. Run TextAnalysisR::setup_python_env() in R, then install en_core_web_sm.",
+          type = "error", duration = 10)
     })
   })
 
@@ -4456,7 +4373,7 @@ NULL
 
   builtin_domain_presets <- list(
     none = list(
-      name = "None (Custom)",
+      name = "None (custom)",
       defaults = list(
         disability = character(0), mathematics = character(0), technology = character(0)
       ),
@@ -4465,7 +4382,7 @@ NULL
       )
     ),
     special_education = list(
-      name = "Special Education",
+      name = "Special education",
       defaults = list(
         disability = c("dyscalculia", "dyslexia", "dysgraphia", "dyspraxia", "ADHD", "ADD", "ASD",
                        "autism", "asperger syndrome", "learning disability", "learning disorder",
@@ -4639,8 +4556,8 @@ NULL
       current_domain_preset("imported")
 
       choices <- c(
-        "None (Custom)" = "none",
-        "Special Education" = "special_education"
+        "None (custom)" = "none",
+        "Special education" = "special_education"
       )
       choices <- c(choices, setNames("imported", preset$name))
 
@@ -4681,8 +4598,8 @@ NULL
   observe({
     imported <- imported_domain_preset()
     choices <- c(
-      "None (Custom)" = "none",
-      "Special Education" = "special_education"
+      "None (custom)" = "none",
+      "Special education" = "special_education"
     )
     if (!is.null(imported)) {
       choices <- c(choices, setNames("imported", imported$name))
@@ -5186,13 +5103,13 @@ NULL
       showNotification(
         paste0("Created '", entity_name, "' with ", length(selected_tokens), " terms"),
         type = "message",
-        duration = 3
+        duration = 5
       )
     } else {
       showNotification(
         paste0("Created '", entity_name, "' category (no terms assigned)"),
         type = "message",
-        duration = 3
+        duration = 5
       )
     }
   })
@@ -5321,7 +5238,7 @@ NULL
       if (requireNamespace("colourpicker", quietly = TRUE)) {
         colourpicker::colourInput("sidebar_new_color", "Select Color", value = current_color)
       } else {
-        textInput("sidebar_new_color", "Select Color (hex)", value = current_color)
+        textInput("sidebar_new_color", "Select color (hex)", value = current_color)
       },
       footer = tagList(
         modalButton("Cancel"),
@@ -5371,7 +5288,7 @@ NULL
 
     entity_table_refresh(entity_table_refresh() + 1)
     removeModal()
-    showNotification(paste("Color updated for", entity_name), type = "message", duration = 2)
+    showNotification(paste("Color updated for", entity_name), type = "message", duration = 5)
   })
 
   # Add custom entity type
@@ -5390,7 +5307,7 @@ NULL
       showNotification(
         paste0("Custom entity '", entity_name, "' added"),
         type = "message",
-        duration = 2
+        duration = 5
       )
     }
   })
@@ -5457,7 +5374,7 @@ NULL
       entity_type_modifications(mods)
 
       entity_table_refresh(entity_table_refresh() + 1)
-      showNotification(paste0("Removed category '", toupper(cat_name), "'"), type = "message", duration = 2)
+      showNotification(paste0("Removed category '", toupper(cat_name), "'"), type = "message", duration = 5)
 
     } else if (source == "custom") {
       entities <- user_custom_entities()
@@ -5479,7 +5396,7 @@ NULL
       }
 
       entity_table_refresh(entity_table_refresh() + 1)
-      showNotification(paste0("Removed custom entity '", cat_name, "'"), type = "message", duration = 2)
+      showNotification(paste0("Removed custom entity '", cat_name, "'"), type = "message", duration = 5)
     }
   })
 
@@ -5500,11 +5417,11 @@ NULL
         paste0("Edit Entity: ", entity_name, " (Lemma: ", lemma_name, ")")
       else
         paste("Edit Entity:", entity_name),
-      textInput("modal_entity_name", "Entity Name", value = entity_name),
+      textInput("modal_entity_name", "Entity name", value = entity_name),
       if (requireNamespace("colourpicker", quietly = TRUE)) {
         colourpicker::colourInput("modal_entity_color", "Select Color", value = current_color)
       } else {
-        textInput("modal_entity_color", "Select Color (hex)", value = current_color)
+        textInput("modal_entity_color", "Select color (hex)", value = current_color)
       },
       footer = tagList(
         modalButton("Cancel"),
@@ -5749,12 +5666,12 @@ NULL
     if (name_changed) {
       target_lemma <- editing_entity_lemma()
       if (!is.null(target_lemma) && nzchar(target_lemma)) {
-        showNotification(paste0("'", target_lemma, "' entity renamed from ", old_name, " to ", new_name), type = "message", duration = 2)
+        showNotification(paste0("'", target_lemma, "' entity renamed from ", old_name, " to ", new_name), type = "message", duration = 5)
       } else {
-        showNotification(paste("Entity renamed from", old_name, "to", new_name), type = "message", duration = 2)
+        showNotification(paste("Entity renamed from", old_name, "to", new_name), type = "message", duration = 5)
       }
     } else {
-      showNotification(paste("Color updated for", new_name), type = "message", duration = 2)
+      showNotification(paste("Color updated for", new_name), type = "message", duration = 5)
     }
   })
 
@@ -6631,7 +6548,7 @@ NULL
         showNotification(
           paste0("Variable '", construct_label, "' not found in documents"),
           type = "warning",
-          duration = 5
+          duration = 7
         )
       }
     } else {
@@ -6653,7 +6570,7 @@ NULL
       showNotification(
         paste0("Variable '", construct_label, "' added (text not yet processed)"),
         type = "message",
-        duration = 3
+        duration = 5
       )
     }
 
@@ -6669,7 +6586,7 @@ NULL
         showNotification(
           paste0("Updated existing construct: ", construct_label),
           type = "message",
-          duration = 3
+          duration = 5
         )
       } else {
         custom_entities(dplyr::bind_rows(current_custom, new_entity))
@@ -6689,7 +6606,7 @@ NULL
     lines <- lines[lines != ""]
 
     if (length(lines) == 0) {
-      showNotification("No constructs entered. Enter at least one construct.", type = "warning", duration = 5)
+      showNotification("No constructs entered. Enter at least one construct.", type = "warning", duration = 7)
       return()
     }
 
@@ -6706,7 +6623,7 @@ NULL
           showNotification(
             paste0("Skipping line ", i, ": Invalid format. Use 'label: term1, term2, term3'"),
             type = "warning",
-            duration = 5
+            duration = 7
           )
           next
         }
@@ -6919,7 +6836,7 @@ NULL
 
     # Update filter to show only the newly coded constructs
     new_constructs <- unique(new_entities_df$Variable)
-    current_choices <- c("All Types" = "")
+    current_choices <- c("All types" = "")
 
     # Get all entity types (NER + custom)
     if (!is.null(spacy_parsed())) {
@@ -7119,7 +7036,7 @@ NULL
                found_count, " found (", total_occurrences, " total occurrences), ",
                not_found_count, " not found."),
         type = "message",
-        duration = 7
+        duration = 5
       )
 
     }, error = function(e) {
@@ -7334,7 +7251,7 @@ NULL
             showNotification(
               paste0("Edit Entity: Lemma '", target_lemma, "' changed from ", old_entity, " to ", entity_value),
               type = "message",
-              duration = 3
+              duration = 5
             )
           }
         }
@@ -7514,7 +7431,7 @@ NULL
     showNotification(
       paste0("Entity type changed to ", new_value),
       type = "message",
-      duration = 2
+      duration = 5
     )
   })
 
@@ -7674,9 +7591,9 @@ NULL
         tags$label("Selected categories (ranked by document count):", style = "font-weight: bold; font-size: 16px; display: block; margin-bottom: 5px;"),
         tags$div(
           style = "display: flex; gap: 8px;",
-          actionLink("select_all_cooccur", "Select All", style = "color: #337ab7; font-size: 16px;"),
+          actionLink("select_all_cooccur", "Select All", style = "color: #4269BF; font-size: 16px;"),
           tags$span("|", style = "color: #9CA3AF;"),
-          actionLink("select_none_cooccur", "Clear All", style = "color: #337ab7; font-size: 16px;")
+          actionLink("select_none_cooccur", "Clear All", style = "color: #4269BF; font-size: 16px;")
         )
       ),
       tags$div(
@@ -8085,9 +8002,9 @@ NULL
         tags$label("Selected categories (ranked by document count):", style = "font-weight: bold; font-size: 16px; display: block; margin-bottom: 5px;"),
         tags$div(
           style = "display: flex; gap: 8px;",
-          actionLink("select_all_corr", "Select All", style = "color: #337ab7; font-size: 16px;"),
+          actionLink("select_all_corr", "Select All", style = "color: #4269BF; font-size: 16px;"),
           tags$span("|", style = "color: #9CA3AF;"),
-          actionLink("select_none_corr", "Clear All", style = "color: #337ab7; font-size: 16px;")
+          actionLink("select_none_corr", "Clear All", style = "color: #4269BF; font-size: 16px;")
         )
       ),
       tags$div(
@@ -8441,7 +8358,7 @@ NULL
         }
 
         vm <- isolate(input$type_terms)
-        if (is.null(vm)) showNotification("Select at least one term.", type = "warning", duration = 5)
+        if (is.null(vm)) showNotification("Select at least one term.", type = "warning", duration = 7)
         if (!is.null(vm)) {
           dfm_to_use <- tryCatch(
             dfm_outcome(),
@@ -8682,16 +8599,7 @@ NULL
           "An error occurred while generating the term plot. Check your data and try again."
         }
         print(paste("Term plot error:", warning_message))
-        shiny::showModal(shiny::modalDialog(
-          title = tags$div(
-            style = "color: #dc2626;",
-            icon("times-circle"),
-            " Error Generating Term Plot"
-          ),
-          p(warning_message),
-          easyClose = TRUE,
-          footer = shiny::modalButton("Close")
-        ))
+        showNotification(paste("The term plot could not be made:", warning_message), type = "error", duration = 10)
         NULL
       }
     )
@@ -8776,9 +8684,9 @@ NULL
 
       current_plot_type <- input$category_plot_type %||% "bar"
       updateSelectInput(session, "category_plot_type",
-                       choices = c("Bar Chart" = "bar",
-                                  "Box Plot" = "box",
-                                  "Violin Plot" = "violin"),
+                       choices = c("Bar chart" = "bar",
+                                  "Box plot" = "box",
+                                  "Violin plot" = "violin"),
                        selected = current_plot_type)
 
     } else if (input$sentiment_category_var == "None") {
@@ -8788,9 +8696,9 @@ NULL
 
       current_plot_type <- input$category_plot_type %||% "bar"
       updateSelectInput(session, "category_plot_type",
-                       choices = c("Bar Chart" = "bar",
-                                  "Box Plot" = "box",
-                                  "Violin Plot" = "violin"),
+                       choices = c("Bar chart" = "bar",
+                                  "Box plot" = "box",
+                                  "Violin plot" = "violin"),
                        selected = current_plot_type)
     }
   })
@@ -9083,12 +8991,12 @@ NULL
         tagList(
           selectizeInput(
             "llm_sentiment_model",
-            "OpenAI Model",
+            "OpenAI model",
             choices = c("GPT-6 Luna" = "gpt-6-luna"),
             selected = NULL,
             options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
           ),
-          .password_input("llm_sentiment_openai_api_key", "API Key", placeholder = "sk-..."),
+          .password_input("llm_sentiment_openai_api_key", "API key", placeholder = "sk-..."),
           conditionalPanel(
             condition = "output.has_openai_key",
             tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -9100,15 +9008,15 @@ NULL
         tagList(
           selectizeInput(
             "llm_sentiment_model",
-            "Gemini Model",
+            "Gemini model",
             choices = c(
-              "Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite",
+              "Gemini 3.5 Flash Lite (default, economy)" = "gemini-3.5-flash-lite",
               "Gemini 3.8 Flash" = "gemini-3.8-flash"
             ),
             selected = NULL,
             options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
           ),
-          .password_input("llm_sentiment_gemini_api_key", "API Key", placeholder = "AIza..."),
+          .password_input("llm_sentiment_gemini_api_key", "API key", placeholder = "AIza..."),
           conditionalPanel(
             condition = "output.has_gemini_key",
             tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -9804,7 +9712,7 @@ NULL
 
     selectInput(
       "selected_readability_metric",
-      "Select Metric to Visualize",
+      "Select metric to visualize",
       choices = metric_choices,
       selected = metric_names[1]
     )
@@ -9870,7 +9778,7 @@ NULL
           doc_names = doc_names
         ),
         warning = function(w) {
-          showNotification(conditionMessage(w), type = "warning", duration = 8)
+          showNotification(conditionMessage(w), type = "warning", duration = 7)
           invokeRestart("muffleWarning")
         }
       )
@@ -9878,7 +9786,7 @@ NULL
       n_short <- sum(word_counts < 100)
       if (n_short > 0) {
         showNotification(paste0(n_short, " documents have under 100 words; their scores are unstable."),
-                         type = "warning", duration = 8)
+                         type = "warning", duration = 7)
       }
 
       corp <- quanteda::corpus(texts)
@@ -10057,7 +9965,7 @@ NULL
           column(12,
             selectInput(
               "lexdiv_metric_select",
-              "Select Metric to Visualize",
+              "Select metric to visualize",
               choices = metric_choices,
               selected = lexical_diversity_results$selected_metric
             )
@@ -10113,7 +10021,7 @@ NULL
         tokens_to_use <- running_tokens
       } else {
         showNotification("Document counts differ from the united text, so diversity uses the processed tokens.",
-                         type = "warning", duration = 8)
+                         type = "warning", duration = 7)
       }
 
       result <- TextAnalysisR::lexical_diversity_analysis(
@@ -10127,7 +10035,7 @@ NULL
       if (short_docs > 0) {
         showNotification(sprintf("%d documents are shorter than the %d-token window; MATTR and MSTTR are blank.",
                                  short_docs, result$summary_stats$window %||% 50L),
-                         type = "warning", duration = 8)
+                         type = "warning", duration = 7)
       }
 
       lexical_diversity_results$analyzed <- TRUE
@@ -10266,7 +10174,7 @@ NULL
 
     # Check for group variable
     if (is.null(input$log_odds_group_var) || input$log_odds_group_var == "") {
-      showNotification("Select a grouping variable.", type = "warning", duration = 5)
+      showNotification("Select a grouping variable.", type = "warning", duration = 7)
       return(NULL)
     }
 
@@ -10479,7 +10387,7 @@ NULL
   # Run dispersion analysis
   observeEvent(input$run_dispersion, {
     if (length(input$dispersion_terms) == 0) {
-      showNotification("Select at least one term.", type = "warning", duration = 5)
+      showNotification("Select at least one term.", type = "warning", duration = 7)
       return()
     }
 
@@ -11149,7 +11057,7 @@ NULL
           }, error = function(e) {})
         }
         performance_metrics$last_cleanup <- Sys.time()
-        showNotification("Memory usage high - performed cleanup", type = "warning", duration = 5)
+        showNotification("Memory usage high - performed cleanup", type = "warning", duration = 7)
       }
     }, error = function(e) {
       gc()
@@ -11193,7 +11101,7 @@ NULL
     progress <- (current_step / total_steps) * 100
     showNotification(
       paste(operation, ":", round(progress, 1), "%"),
-      type = "message",
+      type = "default",
       duration = NULL,
       id = id
     )
@@ -11248,7 +11156,7 @@ NULL
       showNotification(
         "Document ID variable changed. Recalculate similarity data to reflect the new configuration.",
         type = "warning",
-        duration = 5
+        duration = 7
       )
     }
     comparison_results$last_doc_id_var <- input$doc_id_var
@@ -11264,7 +11172,7 @@ NULL
       showNotification(
         "Category variable changed. Recalculate similarity data to reflect the new configuration.",
         type = "warning",
-        duration = 5
+        duration = 7
       )
     }
     comparison_results$last_doc_category_var <- input$doc_category_var
@@ -11384,8 +11292,8 @@ NULL
 
   get_embedding_model_display_name <- function(model_id) {
     model_names <- list(
-      "all-MiniLM-L6-v2" = "all-MiniLM-L6-v2 (Fast, 90MB)",
-      "all-mpnet-base-v2" = "all-mpnet-base-v2 (Best Quality, 420MB)"
+      "all-MiniLM-L6-v2" = "all-MiniLM-L6-v2 (fast, 90 MB)",
+      "all-mpnet-base-v2" = "all-mpnet-base-v2 (best quality, 420 MB)"
     )
     return(model_names[[model_id]] %||% model_id)
   }
@@ -11562,13 +11470,9 @@ NULL
           successful_batches <- 0
 
           showNotification(
-            HTML(paste0(
-              "Generating embeddings...<br>",
-              "Processing ", n_docs, " documents in ", total_batches, " batch",
-              ifelse(total_batches > 1, "es", ""), "<br>",
-              "Using model: ", get_embedding_model_display_name(embedding_model)
-            )),
-            type = "message",
+            paste0("Generating embeddings for ", n_docs, " documents with ",
+                   get_embedding_model_display_name(embedding_model), "..."),
+            type = "default",
             duration = NULL,
             id = "embedding_progress"
           )
@@ -11585,7 +11489,7 @@ NULL
                 "Progress: ", progress_pct, "% complete"
               )),
               type = "message",
-              duration = 2,
+              duration = 5,
               id = "batch_progress"
             )
 
@@ -11595,7 +11499,7 @@ NULL
               showNotification(
                 paste("Error in batch", current_batch, ":", e$message),
                 type = "warning",
-                duration = 5
+                duration = 7
               )
               return(NULL)
             })
@@ -11627,7 +11531,7 @@ NULL
               "Processed all ", n_docs, " documents"
             )),
             type = "message",
-            duration = 3
+            duration = 5
           )
 
           embeddings <- do.call(rbind, embeddings_list)
@@ -11672,7 +11576,7 @@ NULL
         }
       }
 
-      showNotification("Using traditional text similarity analysis...", type = "message", duration = 3)
+      showNotification("Using traditional text similarity analysis...", type = "message", duration = 5)
 
       valid_texts_clean <- valid_texts
       temp_tbl <- tibble::tibble(united_texts = valid_texts_clean)
@@ -11745,7 +11649,7 @@ NULL
         as.numeric(difftime(Sys.time(), embedding_model_cache$last_used, units = "mins")) < 30) {
       model <- embedding_model_cache$model
     } else {
-      showNotification(paste("Loading", model_name, "model..."), type = "message", duration = 2)
+      showNotification(paste("Loading", model_name, "model..."), type = "message", duration = 5)
       model <- sentence_transformers$SentenceTransformer(TextAnalysisR:::.st_model_ref(model_name))
       embedding_model_cache$model <- model
       embedding_model_cache$model_name <- model_name
@@ -12296,7 +12200,7 @@ NULL
     choices <- if (is_remote) {
       c("Words" = "words",
         "N-grams" = "ngrams",
-        "Embeddings (API Key Required)" = "embeddings")
+        "Embeddings (API key required)" = "embeddings")
     } else {
       c("Words" = "words",
         "N-grams" = "ngrams",
@@ -12308,7 +12212,7 @@ NULL
         style = "display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;",
         tags$label("Feature space", style = "margin: 0;"),
         actionLink("showSemanticMethodsInfo", icon("info-circle"),
-                  style = "color: #337ab7; font-size: 16px;",
+                  style = "color: #4269BF; font-size: 16px;",
                   title = "Semantic methods guide")
       )
     } else {
@@ -12469,25 +12373,14 @@ NULL
       })
 
       if (ndoc_check == 0) {
-        shiny::showModal(shiny::modalDialog(
-          title = "No Documents Found",
-          p("The document-feature matrix has no documents."),
-          p("Ensure you have uploaded data and completed preprocessing."),
-          easyClose = TRUE,
-          footer = shiny::modalButton("Close")
-        ))
+        showNotification("The document-feature matrix has no documents. Upload data and finish preprocessing first.",
+            type = "error", duration = 10)
         return(FALSE)
       }
 
       return(TRUE)
     }, error = function(e) {
-      shiny::showModal(shiny::modalDialog(
-        title = "Validation Error",
-        p("An error occurred during validation."),
-        p(paste("Error:", e$message)),
-        easyClose = TRUE,
-        footer = shiny::modalButton("Close")
-      ))
+      showNotification(paste("Validation failed:", e$message), type = "error", duration = 10)
       return(FALSE)
     })
   }
@@ -12535,12 +12428,7 @@ NULL
     })
 
     if (processed_docs_null) {
-      shiny::showModal(shiny::modalDialog(
-        title = "Setup Required",
-        p("Click Process in Semantic Analysis > Setup first."),
-        easyClose = TRUE,
-        footer = shiny::modalButton("Close")
-      ))
+      showNotification("Click Process in Semantic Analysis > Setup first.", type = "error", duration = 10)
       return(NULL)
     }
 
@@ -12791,7 +12679,7 @@ NULL
 
     if (length(correlations_list) > 0) {
       comparison_results$correlations <- do.call(rbind, correlations_list)
-      showNotification(paste("Calculated correlations between", length(correlations_list), "feature type pairs"), type = "message", duration = 3)
+      showNotification(paste("Calculated correlations between", length(correlations_list), "feature type pairs"), type = "message", duration = 5)
     }
   }
 
@@ -12852,7 +12740,7 @@ NULL
         showNotification(
           paste(tools::toTitleCase(feature_type), "similarity data available. Click 'Visualize' to display."),
           type = "message",
-          duration = 3
+          duration = 5
         )
       }
     }
@@ -12877,12 +12765,7 @@ NULL
       })
 
       if (processed_docs_null) {
-        shiny::showModal(shiny::modalDialog(
-          title = "Setup Required",
-          p("Click Process in Semantic Analysis > Setup first."),
-          easyClose = TRUE,
-          footer = shiny::modalButton("Close")
-        ))
+        showNotification("Click Process in Semantic Analysis > Setup first.", type = "error", duration = 10)
         return()
       }
 
@@ -12908,7 +12791,7 @@ NULL
         showNotification(
           paste(tools::toTitleCase(feature_type), "results already available - displaying cached results"),
           type = "message",
-          duration = 3
+          duration = 5
         )
         comparison_results$calculation_status[[feature_type]] <- TRUE
         comparison_results$config_changed <- FALSE
@@ -12934,8 +12817,8 @@ NULL
       shinybusy::show_spinner()
 
       showNotification(
-        HTML(paste("Calculating", feature_type, "similarity...<br>This may take a few moments.")),
-        type = "message",
+        paste("Calculating", feature_type, "similarity, which may take a few moments..."),
+        type = "default",
         duration = NULL,
         id = "similarityProgress"
       )
@@ -12981,12 +12864,7 @@ NULL
           )
         )
       } else {
-        shiny::showModal(shiny::modalDialog(
-          title = "Calculation Completed",
-          tags$p("Calculation completed but no results were generated."),
-          easyClose = TRUE,
-          footer = shiny::modalButton("Close")
-        ))
+        showNotification("The calculation finished with no results.", type = "warning", duration = 7)
       }
 
       shinyjs::enable("calculate_similarity")
@@ -12998,12 +12876,7 @@ NULL
       shinyjs::enable("calculate_similarity")
       shinyjs::enable("visualize_similarity")
 
-      shiny::showModal(shiny::modalDialog(
-        title = "Calculation Error",
-        tags$p(tags$strong("Error:"), e$message, style = "color: #EF4444;"),
-        easyClose = TRUE,
-        footer = shiny::modalButton("Close")
-      ))
+      showNotification(paste("The calculation failed:", e$message), type = "error", duration = 10)
     })
   })
 
@@ -13015,7 +12888,7 @@ NULL
       showNotification(
         paste("Calculate", feature_type, "similarity first."),
         type = "warning",
-        duration = 5
+        duration = 7
       )
       return()
     }
@@ -13063,7 +12936,7 @@ NULL
 
     notification_id <- showNotification(
       paste("Rendering", feature_type, "similarity visualization for", docs_count, "documents..."),
-      type = "message",
+      type = "default",
       duration = NULL,
       closeButton = FALSE
     )
@@ -13075,6 +12948,11 @@ NULL
 
     similarity_analysis_triggered(TRUE)
     calculation_state$visualization_shown[[feature_type]] <- TRUE
+  })
+
+  observeEvent(input$search_method, {
+    updateActionButton(session, "run_semantic_search",
+                       icon = if (identical(input$search_method, "rag")) .ai_mark() else icon("search"))
   })
 
   observeEvent(input$run_semantic_search, {
@@ -13120,25 +12998,15 @@ NULL
       if (!is.null(original_data) && "united_texts" %in% names(original_data)) {
         docs_data$combined_text <- as.character(original_data$united_texts)
       } else {
-        shiny::showModal(shiny::modalDialog(
-          title = "Document Processing Required",
-          p("Click 'Process' button in Semantic Analysis > Setup first to process your documents."),
-          p("This will prepare the documents for search."),
-          easyClose = TRUE,
-          footer = shiny::modalButton("Close")
-        ))
+        showNotification("Click Process in Semantic Analysis > Setup first to process your documents.",
+            type = "error", duration = 10)
         return()
       }
     }
 
     if (any(grepl("^Document \\d+ text content$", docs_data$combined_text))) {
-      shiny::showModal(shiny::modalDialog(
-        title = "Document Processing Required",
-        p("Some documents have not been processed yet."),
-        p("Click Process in Semantic Analysis > Setup first."),
-        easyClose = TRUE,
-        footer = shiny::modalButton("Close")
-      ))
+      showNotification("Some documents are not processed yet. Click Process in Semantic Analysis > Setup first.",
+          type = "error", duration = 10)
       return()
     }
 
@@ -13168,7 +13036,7 @@ NULL
       }
 
       spend_ai_call("RAG Search", provider, chat_model)
-      showNotification("Generating answer with LLM...", type = "message",
+      showNotification("Generating answer with LLM...", type = "default",
                        duration = NULL, id = "ragProgress")
 
       rag_result <- tryCatch({
@@ -13267,33 +13135,8 @@ NULL
           tools::toTitleCase(search_method)
         }
 
-        shiny::showModal(shiny::modalDialog(
-          title = "Similarity Data Required",
-          tags$div(
-            style = "padding: 10px;",
-            tags$p(
-              paste0(method_label, " similarity data has not been calculated yet."),
-              style = "margin-bottom: 15px;"
-            ),
-            tags$p(
-              tags$strong("To use similarity search:"),
-              style = "margin-bottom: 10px;"
-            ),
-            tags$ol(
-              tags$li("Go to the 'Similarity' tab"),
-              tags$li(paste("Select feature space:", method_label)),
-              tags$li("Click 'Calculate' button"),
-              tags$li("Return here to search")
-            ),
-            tags$hr(style = "margin: 15px 0;"),
-            tags$p(
-              "Tip: Use 'Keyword' search method for simple text matching without similarity calculation.",
-              style = "color: #475569; font-size: 16px; font-style: italic;"
-            )
-          ),
-          easyClose = TRUE,
-          footer = shiny::modalButton("Close")
-        ))
+        showNotification(paste0(method_label, " similarity is not calculated yet. Open Similarity, choose ", method_label,
+            ", click Calculate, then search again. Keyword search works without it."), type = "error", duration = 10)
         return()
       }
 
@@ -13325,9 +13168,9 @@ NULL
         "embeddings" = "Embeddings similarity search",
         search_method
       )
-      showNotification(paste("Performing", method_label, "..."), type = "message", duration = NULL, id = "searchProgress")
+      showNotification(paste("Performing", method_label, "..."), type = "default", duration = NULL, id = "searchProgress")
     } else {
-      showNotification("Performing keyword search...", type = "message", duration = NULL, id = "searchProgress")
+      showNotification("Performing keyword search...", type = "default", duration = NULL, id = "searchProgress")
     }
 
     search_results <- tryCatch({
@@ -13368,12 +13211,12 @@ NULL
         "embeddings" = "Embeddings Similarity",
         search_method
       )
-      showNotification(paste("Found", nrow(search_results), "relevant documents using", method_label), type = "message", duration = 3)
+      showNotification(paste("Found", nrow(search_results), "relevant documents using", method_label), type = "message", duration = 5)
     } else {
       search_results_reactive$results <- NULL
       search_results_reactive$method_used <- search_method
       search_results_reactive$ngram_size <- if (search_method == "ngrams") ngram_size else NULL
-      showNotification("No relevant documents found for query", type = "message", duration = 3)
+      showNotification("No relevant documents found for query", type = "message", duration = 5)
     }
   })
 
@@ -13493,7 +13336,7 @@ NULL
       showNotification(
         paste0("N-gram range changed to ", ngram_label, ". The following data was cleared: ", paste(messages, collapse = ", "), ". Re-run analyses as needed."),
         type = "warning",
-        duration = 5
+        duration = 7
       )
     }
   })
@@ -13518,7 +13361,7 @@ NULL
           similarity_analysis_triggered(FALSE)
           similarity_visualization_ready(FALSE)
           shinyjs::hide("similarity_status")
-          showNotification("Document matrix updated. All similarity caches cleared.", type = "message", duration = 2)
+          showNotification("Document matrix updated. All similarity caches cleared.", type = "message", duration = 5)
         }
       }
 
@@ -13679,7 +13522,7 @@ NULL
         showNotification(
           paste("Removed", dup_count, "duplicate document(s) for dimensionality reduction."),
           type = "warning",
-          duration = 5
+          duration = 7
         )
       }
 
@@ -13762,7 +13605,7 @@ NULL
 
       if (clustering_method == "none") {
         TextAnalysisR:::remove_notification_by_id("loadingClustering")
-        showNotification("Select a clustering method other than 'None'.", type = "warning", duration = 5)
+        showNotification("Select a clustering method other than 'None'.", type = "warning", duration = 7)
         return()
       }
 
@@ -13874,7 +13717,7 @@ NULL
         showNotification(
           paste("Removed", dup_count, "duplicate document(s) for dimensionality reduction."),
           type = "warning",
-          duration = 5
+          duration = 7
         )
       }
 
@@ -14004,12 +13847,7 @@ NULL
     if (processed_docs_null) {
       dimred_results$calculating <- FALSE
       try(removeNotification("loadingDimRed"), silent = TRUE)
-      shiny::showModal(shiny::modalDialog(
-        title = "Setup Required",
-        p("Click Process in Semantic Analysis > Setup first."),
-        easyClose = TRUE,
-        footer = shiny::modalButton("Close")
-      ))
+      showNotification("Click Process in Semantic Analysis > Setup first.", type = "error", duration = 10)
       return()
     }
 
@@ -14021,7 +13859,7 @@ NULL
       showNotification(
         paste("Calculate", feature_type, "similarity for this method first."),
         type = "warning",
-        duration = 5
+        duration = 7
       )
       return()
     }
@@ -14219,7 +14057,7 @@ NULL
       showNotification(
         paste("Click Calculate in Similarity first (", feature_label, ").", sep = ""),
         type = "warning",
-        duration = 10
+        duration = 7
       )
       return()
     }
@@ -14359,7 +14197,7 @@ NULL
           features_match <- !is.null(feature_matrix) && nrow(feature_matrix) == nrow(similarity_matrix)
           if (!features_match) {
             showNotification("Feature matrix unavailable for these documents; clustering rows of the similarity matrix instead.",
-                             type = "warning", duration = 8)
+                             type = "warning", duration = 7)
           }
           cluster_input <- if (features_match) feature_matrix else similarity_matrix
           result <- TextAnalysisR::cluster_embeddings(
@@ -14375,7 +14213,7 @@ NULL
 
           if (length(result$empty_documents) > 0) {
             showNotification(paste(length(result$empty_documents), "empty document(s) were not clustered (label 0)."),
-                             type = "message", duration = 8)
+                             type = "message", duration = 5)
           }
           if (!is.null(result)) {
             result$n_clusters_found <- result$n_clusters
@@ -14687,7 +14525,7 @@ NULL
       return()
     }
 
-    showNotification("Reducing outliers...", type = "message", duration = NULL, id = "reducingOutliers")
+    showNotification("Reducing outliers...", type = "default", duration = NULL, id = "reducingOutliers")
 
     similarity_matrix <- clustering_result$similarity_matrix
     if (is.null(similarity_matrix)) {
@@ -14838,7 +14676,7 @@ NULL
           filtered_data$matrix <- filtered_data$matrix[keep, keep, drop = FALSE]
           filtered_data$docs_data <- filtered_data$docs_data[keep, , drop = FALSE]
           showNotification(sprintf("Showing the 150 most connected of %d documents. Filter by category to choose others.", n_docs),
-                           type = "message", duration = 8)
+                           type = "message", duration = 5)
         }
 
         plot <- gg_to_plotly(TextAnalysisR::plot_similarity_heatmap(
@@ -15045,7 +14883,7 @@ NULL
       showNotification(
         "Click Calculate in Similarity first.",
         type = "warning",
-        duration = 5
+        duration = 7
       )
       return(NULL)
     }
@@ -15072,20 +14910,20 @@ NULL
     # Check for category_display column (created by document_display_data from doc_category_var)
     if (is.null(category_var) || category_var == "" || !"category_display" %in% names(docs_data) ||
         all(docs_data$category_display == "Document")) {
-      showNotification("Select a category variable.", type = "warning", duration = 5)
+      showNotification("Select a category variable.", type = "warning", duration = 7)
       return(NULL)
     }
 
     categories <- unique(docs_data$category_display)
     if (length(categories) < 2) {
-      showNotification("Comparative analysis requires at least 2 categories.", type = "warning", duration = 5)
+      showNotification("Comparative analysis requires at least 2 categories.", type = "warning", duration = 7)
       return(NULL)
     }
 
     tryCatch({
       shinyjs::runjs("$('#gap_analysis_ready_status').hide();")
 
-      showNotification("Running comparative analysis...", type = "message", duration = 2, id = "gap_progress")
+      showNotification("Running comparative analysis...", type = "message", duration = 5, id = "gap_progress")
 
       similarity_matrix <- similarity_data$similarity_matrix
       n_docs <- nrow(similarity_matrix)
@@ -15143,7 +14981,7 @@ NULL
 
       removeNotification("gap_progress")
       shinyjs::runjs("$('#gap_analysis_ready_status').show();")
-      showNotification("Comparison ready.", type = "message", duration = 3)
+      showNotification("Comparison ready.", type = "message", duration = 5)
 
     }, error = function(e) {
       removeNotification("gap_progress")
@@ -15530,7 +15368,7 @@ NULL
         "semantic_search_query",
         "Ask a question",
         value = current_query,
-        placeholder = "E.g., How does assistive technology support learning?",
+        placeholder = "e.g., How does assistive technology support learning?",
         rows = 3
       )
     } else {
@@ -15538,7 +15376,7 @@ NULL
         "semantic_search_query",
         "Search query",
         value = current_query,
-        placeholder = "Enter your search terms...",
+        placeholder = "Enter your search terms",
         rows = 3
       )
     }
@@ -15606,12 +15444,12 @@ NULL
         "keyword" = list(
           label = "Keyword Search (Exact matching)",
           icon = "fa-search",
-          color = "#337ab7"
+          color = "#4269BF"
         ),
         "words" = list(
           label = "Words Similarity (Lexical matching)",
           icon = "fa-font",
-          color = "#337ab7"
+          color = "#4269BF"
         ),
         "ngrams" = list(
           label = if (!is.null(search_results_reactive$ngram_size)) {
@@ -16207,7 +16045,7 @@ NULL
       hover_text <- paste0(hover_text, "\n<b>Cluster:</b> ", clusters)
 
       cluster_colors <- c(
-        "#3960E2", "#b91c1c", "#337ab7", "#d97706", "#6b21a8",
+        "#3960E2", "#b91c1c", "#4269BF", "#d97706", "#6b21a8",
         "#be185d", "#0f766e", "#c2410c", "#5F53F3", "#65a30d"
       )
       cluster_indices <- as.numeric(as.factor(clusters))
@@ -17702,7 +17540,7 @@ NULL
         paste0("Note: ", dropped_docs, " empty document(s) were automatically removed during STM conversion. ",
                "Original documents: ", original_docs, ", Remaining: ", remaining_docs),
         type = "message",
-        duration = 8,
+        duration = 5,
         closeButton = TRUE
       )
       stm_conversion_cache$notification_shown <- TRUE
@@ -17724,7 +17562,7 @@ NULL
     if (is.null(meta)) return(terms)
     err <- TextAnalysisR:::.validate_custom_formula(custom, names(meta))
     if (!is.null(err)) {
-      showNotification(paste("Custom formula ignored -", err), type = "warning", duration = 8)
+      showNotification(paste("Custom formula ignored -", err), type = "warning", duration = 7)
       return(terms)
     }
     custom
@@ -17831,14 +17669,8 @@ NULL
 
     if (!is.null(input$stm_K_range)) {
       if (input$stm_K_range[1] < 2) {
-        shiny::showModal(shiny::modalDialog(
-          title = "Invalid K Range",
-          p("The minimum number of topics (K) must be at least 2."),
-          p("Topic modeling requires at least 2 topics to be meaningful."),
-          p("Adjust the range slider to start from 2 or higher."),
-          easyClose = TRUE,
-          footer = shiny::modalButton("Close")
-        ))
+        showNotification("The minimum number of topics (K) must be at least 2. Move the range slider to start at 2 or higher.",
+            type = "error", duration = 10)
         return(NULL)
       }
     }
@@ -17861,12 +17693,12 @@ NULL
     if (!is.null(searchK_cache$result) &&
         !is.null(searchK_cache$params_hash) &&
         searchK_cache$params_hash == current_params_hash) {
-      showNotification("Using cached searchK results", type = "message", duration = 2)
+      showNotification("Using cached searchK results", type = "message", duration = 5)
       return(searchK_cache$result)
     }
 
-    showNotification(HTML("Searching for optimal K...<br>This may take several minutes."),
-                     type = "message", duration = NULL, id = "search_k_notification")
+    showNotification("Searching for the best K, which may take several minutes...",
+                     type = "default", duration = NULL, id = "search_k_notification")
 
     tryCatch(
       {
@@ -17933,7 +17765,7 @@ NULL
         })
 
         TextAnalysisR:::remove_notification_by_id("search_k_notification")
-        TextAnalysisR:::show_completion_notification("Search K ready.", duration = 3)
+        TextAnalysisR:::show_completion_notification("Search K ready.", duration = 5)
         search_notification_shown(FALSE)
 
         # Cache the result
@@ -17959,12 +17791,7 @@ NULL
           "Topic model error. Check data quality and try simpler parameters."
         }
 
-        shiny::showModal(shiny::modalDialog(
-          title = error_title,
-          error_msg,
-          easyClose = TRUE,
-          footer = shiny::modalButton("Close")
-        ))
+        showNotification(error_msg, type = "error", duration = 10)
         NULL
       }
     )
@@ -18321,8 +18148,8 @@ NULL
     )
 
     shiny::showNotification(
-      HTML(paste0("Generating AI recommendation using ", provider, "...<br>This may take a few moments.")),
-      type = "message",
+      paste0("Generating an AI recommendation with ", provider, "..."),
+      type = "default",
       duration = NULL,
       id = "ai_gen_notification"
     )
@@ -18361,7 +18188,7 @@ NULL
 
       tryCatch(removeNotification(id = "ai_gen_notification"), error = function(e) {})
       tryCatch(removeNotification(id = "search_k_notification"), error = function(e) {})
-      TextAnalysisR:::show_completion_notification("Recommendation ready.", duration = 3)
+      TextAnalysisR:::show_completion_notification("Recommendation ready.", duration = 5)
 
     }, error = function(e) {
       tryCatch(removeNotification(id = "ai_gen_notification"), error = function(e) {})
@@ -18653,8 +18480,8 @@ NULL
       return()
     }
 
-    showNotification(HTML(paste("Fitting STM model with K =", input$K_number, "topics...<br>This may take several minutes and briefly slow the app for other users.")),
-                     type = "message", duration = NULL, id = "stm_model_notification")
+    showNotification(paste("Fitting the STM model with K =", input$K_number, "topics, which may take several minutes..."),
+                     type = "default", duration = NULL, id = "stm_model_notification")
 
     stm_model_trigger(isolate(stm_model_trigger()) + 1)
 
@@ -18729,7 +18556,7 @@ NULL
         if (!is.null(searchK_cache$prevalence) && !identical(searchK_cache$prevalence, fit_prevalence)) {
           showNotification(paste0("K was searched with prevalence ", searchK_cache$prevalence,
                                   " but this model uses ", fit_prevalence, ". Search K again with the same covariates to compare like with like."),
-                           type = "warning", duration = 12)
+                           type = "warning", duration = 7)
         }
 
         stm_result <- tryCatch({
@@ -18793,7 +18620,7 @@ NULL
         previous_slider_values(current_slider_values)
 
         tryCatch(removeNotification(id = "stm_model_notification"), error = function(e) {})
-        TextAnalysisR:::show_completion_notification("Model ready.", duration = 3)
+        TextAnalysisR:::show_completion_notification("Model ready.", duration = 5)
       },
       error = function(e) {
         tryCatch(removeNotification(id = "stm_model_notification"), error = function(e) {})
@@ -18803,16 +18630,7 @@ NULL
           "An error occurred while running the STM model. Check your data and parameters."
         }
         print(paste("STM model error:", warning_message))
-        shiny::showModal(shiny::modalDialog(
-          title = tags$div(
-            style = "color: #dc2626;",
-            icon("times-circle"),
-            " Error Running STM Model"
-          ),
-          p(warning_message),
-          easyClose = TRUE,
-          footer = shiny::modalButton("Close")
-        ))
+        showNotification(paste("The STM model could not run:", warning_message), type = "error", duration = 10)
         NULL
       }
     )
@@ -18932,7 +18750,7 @@ NULL
     }
     if (nrow(emb) != length(model$topic_assignments)) {
       showNotification("Cached embeddings do not match the current model. Re-run the model.",
-                       type = "warning", duration = 10)
+                       type = "warning", duration = 7)
       return()
     }
     TextAnalysisR:::show_loading_notification("Confirming categories...",
@@ -18958,7 +18776,7 @@ NULL
     TextAnalysisR:::remove_notification_by_id("confirmCategoriesLoading")
     if (!is.null(warned)) {
       showNotification(paste("Confirmation note:", warned),
-                       type = "warning", duration = 10)
+                       type = "warning", duration = 7)
     }
     confirm_categories_result(res)
   })
@@ -18996,7 +18814,7 @@ NULL
   observeEvent(input$embedding_stability, {
     texts <- residue_texts() %||% analysis_texts()
     if (is_remote) {
-      showNotification(local_run_note("Embedding stability", length(texts)), type = "warning", duration = 15)
+      showNotification(local_run_note("Embedding stability", length(texts)), type = "warning", duration = 7)
       return()
     }
     emb <- if (identical(embeddings_cache$texts_hash, digest::digest(texts, algo = "md5"))) embeddings_cache$embeddings
@@ -19005,7 +18823,7 @@ NULL
       showNotification("Run the model first so the embeddings exist.", type = "warning", duration = 7)
       return()
     }
-    showNotification("Refitting with five seeds...", type = "message", duration = NULL, id = "embedding_stability_note")
+    showNotification("Refitting with five seeds...", type = "default", duration = NULL, id = "embedding_stability_note")
     on.exit(removeNotification("embedding_stability_note"), add = TRUE)
     stability_model <- if (is.null(emb)) pick_model(input$topic_embedding_st_model, "all-MiniLM-L6-v2") else embeddings_cache$model
     fitted <- topic_model_result()
@@ -19060,7 +18878,7 @@ NULL
       showNotification(
         if (is.null(n_docs)) HTML(paste("Embedding-based topic modeling is not available on the hosted app. Run it locally.", .local_install_note))
         else local_run_note("Embedding-based topic modeling", n_docs),
-        type = "warning", duration = 15
+        type = "warning", duration = 7
       )
       return()
     }
@@ -19282,16 +19100,7 @@ NULL
       } else {
         "An error occurred while running the embedding model. Check your data and parameters."
       }
-      shiny::showModal(shiny::modalDialog(
-        title = tags$div(
-          style = "color: #dc2626;",
-          icon("times-circle"),
-          " Error Running Embedding Model"
-        ),
-        p(error_msg),
-        easyClose = TRUE,
-        footer = shiny::modalButton("Close")
-      ))
+      showNotification(paste("The embedding model could not run:", error_msg), type = "error", duration = 10)
     })
   })
 
@@ -19307,7 +19116,7 @@ NULL
 
   observeEvent(input$embedding_display, {
     if (is.null(topic_model_result())) {
-      showNotification("Run the embedding model first.", type = "warning", duration = 5)
+      showNotification("Run the embedding model first.", type = "warning", duration = 7)
       return()
     }
 
@@ -19384,7 +19193,7 @@ NULL
             x = names(topic_props),
             y = as.numeric(topic_props),
             type = "bar",
-            marker = list(color = ifelse(names(topic_props) == "0", "#EF4444", "#337ab7")),
+            marker = list(color = ifelse(names(topic_props) == "0", "#EF4444", "#4269BF")),
             text = paste("Documents:", topic_counts),
             textposition = "none",
             hovertemplate = "Topic %{x}<br>Proportion: %{y:.3f}<br>%{text}<extra></extra>"
@@ -19522,7 +19331,7 @@ NULL
 
             plotly::plot_ly(df, x = ~x, y = ~y,
                            type = "scatter", mode = "markers+text",
-                           marker = list(size = ~size, opacity = 0.6, color = "#337ab7"),
+                           marker = list(size = ~size, opacity = 0.6, color = "#4269BF"),
                            text = ~topic,
                            textfont = list(size = 11, color = "#1E293B"),
                            customdata = ~count,
@@ -19607,7 +19416,7 @@ NULL
 
   observeEvent(input$embedding_quote, {
     if (is.null(topic_model_result())) {
-      showNotification("Run the embedding model first.", type = "warning", duration = 5)
+      showNotification("Run the embedding model first.", type = "warning", duration = 7)
       return()
     }
 
@@ -19866,12 +19675,7 @@ NULL
     }
 
     if (!is.null(generated_labels()) && input$stm_system_prompt == previous_system() && input$stm_user_prompt == previous_user()) {
-      shiny::showModal(shiny::modalDialog(
-        title = "Notification",
-        "Topic labels were already generated.",
-        easyClose = TRUE,
-        footer = shiny::modalButton("Close")
-      ))
+      showNotification("Topic labels were already generated.", type = "message", duration = 5)
       return()
     }
 
@@ -19897,7 +19701,7 @@ NULL
     }
 
     spend_ai_call("STM Labels", provider, model)
-    shiny::showNotification("Generating topic labels...", type = "message", duration = NULL, id = "label_gen_notification")
+    shiny::showNotification("Generating topic labels...", type = "default", duration = NULL, id = "label_gen_notification")
 
     top_topic_terms <- stm_topic_terms() %>%
       dplyr::group_by(topic) %>%
@@ -19944,21 +19748,16 @@ NULL
       showNotification(
         sprintf("Labeled %d of %d topics. %d failed and are blank.",
                 n_total - n_failed, n_total, n_failed),
-        type = "warning", duration = 10)
+        type = "warning", duration = 7)
     } else {
-      TextAnalysisR:::show_completion_notification("Topic labels ready.", duration = 3)
+      TextAnalysisR:::show_completion_notification("Topic labels ready.", duration = 5)
     }
   })
 
   shiny::observeEvent(input$generate_topic_content, {
     if (!gate_rate_limit("topic content generation")) return()
     if (!is.null(generated_content()) && input$content_type == previous_content_type()) {
-      shiny::showModal(shiny::modalDialog(
-        title = "Notification",
-        "Content was already generated for this content type.",
-        easyClose = TRUE,
-        footer = shiny::modalButton("Close")
-      ))
+      showNotification("Content was already generated for this content type.", type = "message", duration = 5)
       return()
     }
 
@@ -20018,7 +19817,7 @@ NULL
 
     shiny::showNotification(
       paste0("Generating ", content_type_label, " using ", provider, "..."),
-      type = "message",
+      type = "default",
       duration = NULL,
       id = "content_gen_notification"
     )
@@ -20063,7 +19862,7 @@ NULL
       previous_content_type(content_type)
 
       tryCatch(removeNotification(id = "content_gen_notification"), error = function(e) {})
-      TextAnalysisR:::show_completion_notification(paste0(content_type_label, " ready."), duration = 3)
+      TextAnalysisR:::show_completion_notification(paste0(content_type_label, " ready."), duration = 5)
 
       # Show results in a modal
       shiny::showModal(shiny::modalDialog(
@@ -20860,7 +20659,7 @@ NULL
     }
     showNotification(
       "Finding representative documents...",
-      type = "message", duration = NULL, id = "stm_quote_notification"
+      type = "default", duration = NULL, id = "stm_quote_notification"
     )
     tryCatch(
       {
@@ -20972,7 +20771,7 @@ NULL
 
     showNotification(
       "Estimating effects for STM model...",
-      type = "message", duration = NULL, id = "stm_effect_notification"
+      type = "default", duration = NULL, id = "stm_effect_notification"
     )
     tryCatch(
       {
@@ -21006,7 +20805,7 @@ NULL
         if (!is.null(fitted_prevalence) && length(all.vars(fitted_prevalence)) == 0) fitted_prevalence <- NULL
         if (!is.null(fitted_prevalence) && !identical(deparse(fitted_prevalence), deparse(prevalence_formula))) {
           showNotification(paste0("Using the fitted prevalence ", paste(deparse(fitted_prevalence), collapse = " "),
-                                  "; refit the model to estimate other covariates."), type = "warning", duration = 10)
+                                  "; refit the model to estimate other covariates."), type = "warning", duration = 7)
           prevalence_formula <- fitted_prevalence
           terms <- all.vars(fitted_prevalence)
         }
@@ -21103,7 +20902,7 @@ NULL
     tryCatch(
       {
         if ((input$stm_effect_method %||% "stm") == "beta")
-          showNotification("Fitting Beta regression over posterior draws...", id = "beta_effect", duration = NULL, type = "message")
+          showNotification("Fitting Beta regression over posterior draws...", id = "beta_effect", duration = NULL, type = "default")
         on.exit(try(removeNotification("beta_effect"), silent = TRUE), add = TRUE)
         TextAnalysisR::estimate_topic_effects(
           estimates = stm_effect_estimates(),
@@ -21125,7 +20924,7 @@ NULL
 
   observeEvent(input$stm_display_cat, {
     if (!isTruthy(input$stm_effect_cat_btn)) {
-      showNotification("Choose a categorical covariate in Word-Topic first.", type = "warning", duration = 5)
+      showNotification("Choose a categorical covariate in Word-Topic first.", type = "warning", duration = 7)
       return()
     }
     output$cat_plot <- plotly::renderPlotly({
@@ -21203,7 +21002,7 @@ NULL
     tryCatch(
       {
         if ((input$stm_effect_method %||% "stm") == "beta")
-          showNotification("Fitting Beta regression over posterior draws...", id = "beta_effect", duration = NULL, type = "message")
+          showNotification("Fitting Beta regression over posterior draws...", id = "beta_effect", duration = NULL, type = "default")
         on.exit(try(removeNotification("beta_effect"), silent = TRUE), add = TRUE)
         TextAnalysisR::estimate_topic_effects(
           estimates = stm_effect_estimates(),
@@ -21225,7 +21024,7 @@ NULL
 
   observeEvent(input$stm_display_con, {
     if (!isTruthy(input$stm_effect_con_btn)) {
-      showNotification("Choose a continuous covariate in Word-Topic first.", type = "warning", duration = 5)
+      showNotification("Choose a continuous covariate in Word-Topic first.", type = "warning", duration = 7)
       return()
     }
     output$con_plot <- plotly::renderPlotly({
@@ -21307,7 +21106,7 @@ NULL
       categories <- unique(united_tbl()[[input$doc_category_var]])
       categories <- categories[!is.na(categories)]
 
-      all_choices <- c("All Categories" = "all", setNames(categories, categories))
+      all_choices <- c("All categories" = "all", setNames(categories, categories))
 
       updateSelectizeInput(session,
                            "heatmap_category_filter",
@@ -21365,7 +21164,7 @@ NULL
     residue_texts(NULL)
     showNotification(
       "Unit of analysis changed. The topic model and pending suggestions were cleared, because categories found at one grain do not describe another. Confirmed codes stay in the project file.",
-      type = "warning", duration = 12)
+      type = "warning", duration = 7)
   }, ignoreInit = TRUE)
   qc_agreement <- reactiveVal(NULL)
   qc_retest <- reactiveVal(NULL)
@@ -21462,7 +21261,7 @@ NULL
     combined <- if (is.null(current)) seeded else dplyr::bind_rows(current, seeded)
     qc_codebook(dplyr::distinct(combined, code, .keep_all = TRUE))
     qc_codebook_source(unique(c(qc_codebook_source(), source)))
-    showNotification("Codebook seeded from topic labels. Rewrite each draft definition as a rule before coding.", type = "message", duration = 8)
+    showNotification("Codebook seeded from topic labels. Rewrite each draft definition as a rule before coding.", type = "message", duration = 5)
   }
 
   observeEvent(input$qc_seed_labels, {
@@ -21614,7 +21413,7 @@ NULL
     new_value <- trimws(as.character(info$value))
     renamed <- info$col == 0 && !identical(old_code, new_value)
     if (renamed && (!nzchar(new_value) || new_value %in% cb$code)) {
-      showNotification("That code name is empty or already used.", type = "warning", duration = 6)
+      showNotification("That code name is empty or already used.", type = "warning", duration = 7)
       qc_codebook(NULL)
       qc_codebook(cb)
       return()
@@ -21657,7 +21456,7 @@ NULL
     # the hosted app pays per unit coded, so one click cannot run thousands of calls
     if (is_remote && n > .remote_qc_doc_limit) {
       showNotification(HTML(sprintf("The hosted app codes up to %d rows per run; this sample has %d. Run larger samples locally. %s",
-                                    .remote_qc_doc_limit, n, .local_install_note)), type = "warning", duration = 20)
+                                    .remote_qc_doc_limit, n, .local_install_note)), type = "warning", duration = 7)
       n <- .remote_qc_doc_limit
     }
     idx <- seq_len(n)
@@ -21694,7 +21493,7 @@ NULL
       keep <- cumsum(unit_counts) <= .remote_qc_doc_limit | seq_along(unit_counts) == 1
       if (!all(keep)) {
         showNotification(sprintf("The hosted app codes up to %d units per run, so this run codes %d of %d rows.",
-                                 .remote_qc_doc_limit, sum(keep), length(keep)), type = "warning", duration = 10)
+                                 .remote_qc_doc_limit, sum(keep), length(keep)), type = "warning", duration = 7)
       }
       request$texts <- request$texts[keep]
     }
@@ -21725,7 +21524,7 @@ NULL
     held <- out$unit_id %in% qc_project()$holdout$unit_id
     if (any(held)) {
       showNotification(sprintf("Left %d blind holdout units out of the suggestions.", length(unique(out$unit_id[held]))),
-                       type = "message", duration = 6)
+                       type = "message", duration = 5)
     }
     out <- out[!held, , drop = FALSE]
     prev <- qc_suggestions()
@@ -21735,7 +21534,7 @@ NULL
         out <- dplyr::bind_rows(prev[prev$unit_id %in% reviewed, , drop = FALSE],
                                 out[!out$unit_id %in% reviewed, , drop = FALSE])
         showNotification(sprintf("Kept coder decisions on %d reviewed units.", length(reviewed)),
-                         type = "message", duration = 6)
+                         type = "message", duration = 5)
       }
     }
     qc_suggestions(out)
@@ -21781,7 +21580,7 @@ NULL
     qc_residue_round(qc_round() + as.integer(nrow(qc_rulings_rv()) == 0 && !same_units))
     showNotification(
       sprintf("%d uncoded units sent to Topic Modeling. Run the model there to open round %d.", nrow(u), qc_round()),
-      type = "message", duration = 10)
+      type = "message", duration = 5)
   })
 
   output$has_residue_texts <- reactive({
@@ -21875,7 +21674,7 @@ NULL
   qc_set_status <- function(new_status) {
     rows <- input$qc_review_table_rows_selected
     if (is.null(rows) || length(rows) == 0) {
-      showNotification("Select rows in the table first.", type = "warning", duration = 5)
+      showNotification("Select rows in the table first.", type = "warning", duration = 7)
       return()
     }
     s <- qc_suggestions()
@@ -21964,7 +21763,7 @@ NULL
     s$status[accepted] <- "accepted"
     qc_suggestions(s)
     qc_log_read(unique(s$unit_id[accepted]), "review")
-    showNotification(sprintf("Accepted %d codes.", sum(accepted)), type = "message", duration = 4)
+    showNotification(sprintf("Accepted %d codes.", sum(accepted)), type = "message", duration = 5)
   })
 
   qc_accepted <- reactive({
@@ -21986,18 +21785,14 @@ NULL
   output$qc_download_accepted_csv <- downloadHandler(
     filename = function() paste0("coded_", trimws(input$qc_coder_name %||% "coder1"), "_", Sys.Date(), ".csv"),
     content = function(file) {
-      a <- qc_accepted()
-      req(nrow(a) > 0)
-      utils::write.csv(a, file, row.names = FALSE)
+      utils::write.csv(qc_accepted(), file, row.names = FALSE)
     }
   )
 
   output$qc_download_accepted_xlsx <- downloadHandler(
     filename = function() paste0("coded_", trimws(input$qc_coder_name %||% "coder1"), "_", Sys.Date(), ".xlsx"),
     content = function(file) {
-      a <- qc_accepted()
-      req(nrow(a) > 0)
-      openxlsx::write.xlsx(list(codes = a, ai_runs = qc_project()$ai_runs), file)
+      openxlsx::write.xlsx(list(codes = qc_accepted(), ai_runs = qc_project()$ai_runs), file)
     }
   )
 
@@ -22015,6 +21810,11 @@ NULL
   )
 
   qc_ai_holdout <- reactiveVal(NULL)
+
+  observeEvent(input$qc_include_ai, {
+    updateActionButton(session, "qc_run_agreement",
+                       label = if (isTRUE(input$qc_include_ai)) HTML(paste0(.ai_mark(), "Compute Agreement")) else "Compute Agreement")
+  })
 
   observeEvent(input$qc_run_agreement, {
     parts <- list()
@@ -22058,7 +21858,7 @@ NULL
       uncoded <- setdiff(names(held_texts), mine$unit_id)
       if (length(uncoded) > 0) {
         showNotification(sprintf("Code all holdout units in Annotate before adding AI codes (%d left).", length(uncoded)),
-                         type = "warning", duration = 8)
+                         type = "warning", duration = 7)
         return()
       }
       if (!gate_rate_limit("Agreement AI codes")) return()
@@ -22092,7 +21892,10 @@ NULL
     }
     if (isTRUE(input$qc_include_ai)) parts <- c(parts, list(qc_ai_holdout()$codes))
     if (length(parts) == 0) {
-      showNotification("Upload coder files, or code the holdout units in Annotate first.", type = "warning", duration = 7)
+      showModal(modalDialog(title = "Agreement Not Computed Yet",
+                            tags$pre(class = "shiny-text-output",
+                                     "Coders: 0\n\nUpload coder files, or code the holdout units in Annotate first."),
+                            easyClose = TRUE, footer = modalButton("Close")))
       return()
     }
     parts <- lapply(parts, function(d) {
@@ -22104,13 +21907,31 @@ NULL
     if (anyDuplicated(coders)) {
       showNotification(sprintf("Coder name used in more than one file: %s. Their codes are pooled as one coder.",
                                paste(unique(coders[duplicated(coders)]), collapse = ", ")),
-                       type = "warning", duration = 10)
+                       type = "warning", duration = 7)
     }
     combined <- tryCatch(TextAnalysisR::merge_codes(parts), error = function(e) {
       showNotification(paste("Could not combine the coder files:", e$message), type = "error", duration = 10)
       NULL
     })
     if (is.null(combined)) return()
+    shared_units <- combined |>
+      dplyr::distinct(unit_id, coder) |>
+      dplyr::count(unit_id) |>
+      dplyr::filter(n > 1) |>
+      nrow()
+    coder_names <- unique(combined$coder)
+    agreement_note <- dplyr::case_when(
+      length(coder_names) < 2 ~ "Agreement appears when a second coder's codes are added.",
+      shared_units == 0 ~ "Agreement appears when the coders code the same units, such as the blind holdout.",
+      .default = "")
+    if (nzchar(agreement_note)) {
+      summary_lines <- c(sprintf("Coders: %d (%s)", length(coder_names), paste(coder_names, collapse = ", ")),
+                         sprintf("Shared units: %d", shared_units), "", agreement_note)
+      showModal(modalDialog(title = "Agreement Not Computed Yet",
+                            tags$pre(class = "shiny-text-output", paste(summary_lines, collapse = "\n")),
+                            easyClose = TRUE, footer = modalButton("Close")))
+      return()
+    }
     res <- tryCatch(
       TextAnalysisR::code_agreement(
         combined,
@@ -22323,35 +22144,6 @@ NULL
       return()
     }
 
-    openai_key <- get_api_key("openai")
-    gemini_key <- get_api_key("gemini")
-    ai_provider <- if (nzchar(openai_key)) "openai" else if (nzchar(gemini_key)) "gemini" else NULL
-
-    ai_res <- if (!is.null(ai_provider)) {
-      tryCatch(
-        TextAnalysisR::detect_language_llm(
-          txt, languages = .stopword_languages,
-          provider = ai_provider,
-          api_key = if (ai_provider == "openai") openai_key else gemini_key,
-          verbose = FALSE
-        ),
-        error = function(e) NULL
-      )
-    } else {
-      NULL
-    }
-
-    if (!is.null(ai_res)) {
-      spend_ai_call("Language Detection", ai_res$provider[1], ai_res$model[1])
-      top <- ai_res$language[1]
-      updateSelectInput(session, "stopwords_language", selected = top)
-      label <- names(.stopword_languages)[match(top, .stopword_languages)]
-      showNotification(
-        sprintf("Detected %s using AI (%s).", label %||% top, ai_res$provider[1]),
-        type = "message", duration = 9)
-      return()
-    }
-
     res <- TextAnalysisR::detect_language(txt)
     if (is.null(res) || is.na(res$language[1]) || res$score[1] < 0.05) {
       showNotification("Language not identified. Select one manually.", type = "warning", duration = 7)
@@ -22361,11 +22153,10 @@ NULL
     updateSelectInput(session, "stopwords_language", selected = top)
     label <- names(.stopword_languages)[match(top, .stopword_languages)]
     showNotification(
-      sprintf("Detected %s (%.0f%% of tokens matched). Runner-up: %s.%s",
+      sprintf("Detected %s (%.0f%% of tokens matched; runner-up %s).",
               label %||% top, 100 * res$score[1],
-              names(.stopword_languages)[match(res$language[2], .stopword_languages)] %||% "none",
-              if (is.null(ai_provider)) " Add an API key in AI Setup for more accurate detection." else ""),
-      type = "message", duration = 9)
+              names(.stopword_languages)[match(res$language[2], .stopword_languages)] %||% "none"),
+      type = "message", duration = 5)
   })
 
   observeEvent(input$spacy_model, {

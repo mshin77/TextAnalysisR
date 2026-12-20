@@ -18,7 +18,8 @@
 #' @param top_words Optional named character vector of top words, one string
 #'   per topic.
 #' @param participants Optional participant or document ID of each text.
-#' @param n_examples Representative sentences per topic (default 10).
+#' @param n_examples Representative texts per topic, closest to its center
+#'   (default 10). Texts can be sentences, responses, documents or dialogue turns.
 #'
 #' @return A tibble, one row per topic, largest first, with `topic`,
 #'   `llm_label`, `custom_label`, `coder2_check`, `coder2_note`,
@@ -71,12 +72,14 @@ topic_label_table <- function(texts, topics, vectors, core = !is.na(topics), lab
     dplyr::arrange(dplyr::desc(sentences))
 }
 
-#' @title Write the Topic Label Table to Excel With Dropdowns
+#' @title Write the Topic Label Table to Excel
 #'
 #' @description
-#' Saves a [topic_label_table()] as an Excel workbook. `custom_label` gets a
-#' dropdown of every LLM label (pick one to merge topics, or type a new name)
-#' and `coder2_check` a dropdown of "agree" and "revise".
+#' Saves a [topic_label_table()] as a one-sheet Excel workbook with the same
+#' columns. Coder 1 keeps or edits `custom_label`, which starts as the LLM
+#' label (paste another topic's label to merge topics, or type a new name).
+#' Coder 2 picks "agree" or "revise" in `coder2_check` from a dropdown and,
+#' for "revise", writes the suggested label and reason in `coder2_note`.
 #'
 #' @param labels_tab A table from [topic_label_table()].
 #' @param file Path of the `.xlsx` file to write.
@@ -90,16 +93,11 @@ write_label_workbook <- function(labels_tab, file) {
   if (!requireNamespace("openxlsx", quietly = TRUE)) {
     stop("Package 'openxlsx' is required to write the label workbook.", call. = FALSE)
   }
-  n_topics <- nrow(labels_tab)
-  label_rows <- 2:(n_topics + 1)
-  label_cols <- match(c("custom_label", "coder2_check"), names(labels_tab))
-  choices <- tibble::tibble(llm_label = c(labels_tab$llm_label, rep(NA, max(0, 2 - n_topics))),
-                            check = c("agree", "revise", rep(NA, max(0, n_topics - 2))))
-  book <- openxlsx::buildWorkbook(list(topics = labels_tab, choices = choices))
-  openxlsx::dataValidation(book, "topics", cols = label_cols[1], rows = label_rows, type = "list",
-                           value = sprintf("'choices'!$A$2:$A$%d", n_topics + 1), showErrorMsg = FALSE)
-  openxlsx::dataValidation(book, "topics", cols = label_cols[2], rows = label_rows, type = "list",
-                           value = "'choices'!$B$2:$B$3")
+  book <- openxlsx::createWorkbook()
+  openxlsx::addWorksheet(book, "Sheet 1")
+  openxlsx::writeData(book, "Sheet 1", labels_tab)
+  openxlsx::dataValidation(book, "Sheet 1", cols = match("coder2_check", names(labels_tab)),
+                           rows = 2:(nrow(labels_tab) + 1), type = "list", value = '"agree,revise"')
   openxlsx::saveWorkbook(book, file, overwrite = TRUE)
   invisible(file)
 }

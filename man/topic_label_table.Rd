@@ -34,7 +34,8 @@ per topic.}
 
 \item{participants}{Optional participant or document ID of each text.}
 
-\item{n_examples}{Representative sentences per topic (default 10).}
+\item{n_examples}{Representative texts per topic, closest to its center
+(default 10). Texts can be sentences, responses, documents or dialogue turns.}
 }
 \value{
 A tibble, one row per topic, largest first, with \code{topic},

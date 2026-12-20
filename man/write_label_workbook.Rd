@@ -2,7 +2,7 @@
 % Please edit documentation in R/topic_label_table.R
 \name{write_label_workbook}
 \alias{write_label_workbook}
-\title{Write the Topic Label Table to Excel With Dropdowns}
+\title{Write the Topic Label Table to Excel}
 \usage{
 write_label_workbook(labels_tab, file)
 }
@@ -15,9 +15,11 @@ write_label_workbook(labels_tab, file)
 The file path, invisibly.
 }
 \description{
-Saves a \code{\link[=topic_label_table]{topic_label_table()}} as an Excel workbook. \code{custom_label} gets a
-dropdown of every LLM label (pick one to merge topics, or type a new name)
-and \code{coder2_check} a dropdown of "agree" and "revise".
+Saves a \code{\link[=topic_label_table]{topic_label_table()}} as a one-sheet Excel workbook with the same
+columns. Coder 1 keeps or edits \code{custom_label}, which starts as the LLM
+label (paste another topic's label to merge topics, or type a new name).
+Coder 2 picks "agree" or "revise" in \code{coder2_check} from a dropdown and,
+for "revise", writes the suggested label and reason in \code{coder2_note}.
 }
 \seealso{
 \code{\link[=topic_label_table]{topic_label_table()}}

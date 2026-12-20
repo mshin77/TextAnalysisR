@@ -143,7 +143,7 @@ observeEvent(input$qc_start_new, {
   qc_autosave_ok(TRUE)
   showNotification(if (moved) paste("The earlier project was kept as", basename(kept))
                    else "The earlier project could not be renamed; it stays as is.",
-                   type = if (moved) "message" else "warning", duration = 8)
+                   type = if (moved) "message" else "warning", duration = if (moved) 5 else 7)
 })
 
 qc_project_debounced <- debounce(reactive(qc_project()), 1500)
@@ -219,7 +219,7 @@ qc_open <- function(path, what) {
   qc_load_project(p)
   qc_pending_file(NULL)
   qc_autosave_ok(TRUE)
-  showNotification(sprintf("Opened %s of %s.", what, p$coder), type = "message", duration = 6)
+  showNotification(sprintf("Opened %s of %s.", what, p$coder), type = "message", duration = 5)
 }
 
 observeEvent(input$qc_project_file, qc_open(input$qc_project_file$datapath, "the project"))
@@ -287,7 +287,7 @@ qc_from_device <- function(copy) {
 observeEvent(input$qc_restore_device, {
   qc_load_project(qc_from_device(qc_device_copy()))
   qc_device_copy(NULL)
-  showNotification("Work restored from this device.", type = "message", duration = 6)
+  showNotification("Work restored from this device.", type = "message", duration = 5)
 })
 
 observeEvent(input$qc_discard_device, {
@@ -614,7 +614,7 @@ qc_round_inputs <- function(ev, round) {
 observeEvent(input$qc_reflexivity_save, {
   statement <- trimws(input$qc_reflexivity %||% "")
   if (!nzchar(statement)) {
-    showNotification("Write your statement first.", type = "warning", duration = 6)
+    showNotification("Write your statement first.", type = "warning", duration = 7)
     return()
   }
   coder <- qc_coder()
@@ -623,7 +623,7 @@ observeEvent(input$qc_reflexivity_save, {
                                         tibble::tibble(coder = coder, statement = statement, timestamp = Sys.time()))
     p
   })
-  showNotification("Statement saved.", type = "message", duration = 4)
+  showNotification("Statement saved.", type = "message", duration = 5)
 })
 
 observeEvent(input$qc_show_ai_labels, {
@@ -703,7 +703,7 @@ observeEvent(input$qc_read_loose, {
 
 observeEvent(input$qc_new_add, {
   if (qc_settled()) {
-    showNotification("Refinement has settled; there is no open round.", type = "message", duration = 6)
+    showNotification("Refinement has settled; there is no open round.", type = "message", duration = 5)
     return()
   }
   ids <- unique(trimws(unlist(strsplit(input$qc_new_units %||% "", "[,;[:space:]]+"))))
@@ -717,12 +717,12 @@ observeEvent(input$qc_new_add, {
   u <- qc_units()
   loose <- setdiff(u$ids[qc_groups() == "0"], qc_holdout_rv()$unit_id)
   if (!all(ids %in% loose)) {
-    showNotification(paste("Not loose units:", paste(setdiff(ids, loose), collapse = ", ")), type = "warning", duration = 8)
+    showNotification(paste("Not loose units:", paste(setdiff(ids, loose), collapse = ", ")), type = "warning", duration = 7)
     return()
   }
   pending <- qc_new_groups()
   if (label %in% pending$label || any(ids %in% pending$unit_id)) {
-    showNotification("This label or a unit is already in a new category this round.", type = "warning", duration = 8)
+    showNotification("This label or a unit is already in a new category this round.", type = "warning", duration = 7)
     return()
   }
   added <- tibble::tibble(label = label, definition = definition, unit_id = ids,
@@ -746,7 +746,7 @@ output$qc_new_list <- renderUI({
 observeEvent(input$qc_close_round, {
   if (qc_block_locked()) return()
   if (qc_settled()) {
-    showNotification("Refinement has settled; there is no open round.", type = "message", duration = 6)
+    showNotification("Refinement has settled; there is no open round.", type = "message", duration = 5)
     return()
   }
   if (!is.null(qc_replay()$error)) return()
@@ -776,7 +776,7 @@ observeEvent(input$qc_close_round, {
   added$group <- sprintf("n%d_%d", round, match(added$label, added_labels))
   problems <- TextAnalysisR::check_ruling(rows, current, new = added, hide = qc_holdout_rv()$unit_id)
   if (length(problems)) {
-    showNotification(problems[1], type = "warning", duration = 8)
+    showNotification(problems[1], type = "warning", duration = 7)
     return()
   }
   notes <- character(0)
@@ -788,7 +788,7 @@ observeEvent(input$qc_close_round, {
     })
   remaining <- length(setdiff(unique(stats::na.omit(trial)), "0")) + length(added_labels)
   if (remaining < 2) {
-    showNotification("Keep at least two groups, or add a new category.", type = "warning", duration = 8)
+    showNotification("Keep at least two groups, or add a new category.", type = "warning", duration = 7)
     return()
   }
   first_added <- added[!duplicated(added$group), , drop = FALSE]
@@ -810,7 +810,7 @@ observeEvent(input$qc_close_round, {
   })
   qc_new_groups(qc_new_groups()[0, ])
   qc_ai_drafts(NULL)
-  if (length(notes)) showNotification(paste(notes, collapse = " "), type = "warning", duration = 10)
+  if (length(notes)) showNotification(paste(notes, collapse = " "), type = "warning", duration = 7)
   if (all(rows$verdict == "keep") && nrow(added) == 0) {
     found <- tibble::tibble(code = rows$label, llm_label = rows$draft_label, definition = rows$definition,
                             example = vapply(ev$random_units, function(ids) if (length(ids)) u$texts[[ids[1]]] else NA_character_,
@@ -820,10 +820,10 @@ observeEvent(input$qc_close_round, {
     kept <- if (is.null(prior) || nrow(prior) == 0) NULL else prior[!prior$code %in% found$code, , drop = FALSE]
     qc_codebook(qc_with_colors(dplyr::bind_rows(found, kept)))
     showNotification("Refinement settled: every group kept. The codebook now holds the final labels.",
-                     type = "message", duration = 10)
+                     type = "message", duration = 5)
   } else {
     showNotification(sprintf("Round %d closed. The next round shows the new groups.", round),
-                     type = "message", duration = 7)
+                     type = "message", duration = 5)
   }
 })
 
@@ -962,7 +962,7 @@ output$qc_ann_panel <- renderUI({
                       `data-code` = k, k)
         }),
         tags$button(id = "qc_ann_none", type = "button", class = "action-button qc-chip qc-chip-none",
-                    title = "No code fits this unit", "None")),
+                    title = "No code fits this unit.", "None")),
     if (nrow(coded) > 0) {
       div(class = "qc-span-list",
           tags$span(class = "qc-chip-label", "Codes on this unit:"),
@@ -1186,7 +1186,7 @@ qc_change_code <- function(action, code, target, txt) {
   updateTextAreaInput(session, "qc_cat_memo", value = "")
   updateTextInput(session, "qc_cat_split_name", value = "")
   updateRadioButtons(session, "qc_cat_action", selected = "note")
-  if (action == "drop") showNotification("Code dropped. The reason is kept in the memo export.", type = "message", duration = 6)
+  if (action == "drop") showNotification("Code dropped. The reason is kept in the memo export.", type = "message", duration = 5)
 }
 
 observeEvent(input$qc_cat_memo_save, {
@@ -1195,12 +1195,12 @@ observeEvent(input$qc_cat_memo_save, {
   action <- input$qc_cat_action %||% "note"
   target <- switch(action, merge = input$qc_cat_merge_into %||% "", split = trimws(input$qc_cat_split_name %||% ""), "")
   req(nzchar(code %||% ""))
-  if (!nzchar(txt)) return(showNotification("Write the reason in the memo first.", type = "warning", duration = 5))
+  if (!nzchar(txt)) return(showNotification("Write the reason in the memo first.", type = "warning", duration = 7))
   if (action %in% c("merge", "split") && !nzchar(target)) {
     return(showNotification(if (action == "merge") "Choose the code to merge into." else "Name the new code.",
-                            type = "warning", duration = 5))
+                            type = "warning", duration = 7))
   }
-  if (action == "split" && target %in% qc_codebook()$code) return(showNotification("That code already exists.", type = "warning", duration = 5))
+  if (action == "split" && target %in% qc_codebook()$code) return(showNotification("That code already exists.", type = "warning", duration = 7))
   if (action != "note" && qc_block_locked()) return()
   if (action != "drop") return(qc_change_code(action, code, target, txt))
   n_coded <- sum(qc_project()$assignments$code %in% code)
@@ -1222,12 +1222,12 @@ observeEvent(input$qc_ann_save_memo, {
   cur <- qc_ann_current()
   txt <- trimws(input$qc_ann_memo %||% "")
   req(cur)
-  if (!nzchar(txt)) return(showNotification("Write a memo first.", type = "warning", duration = 5))
+  if (!nzchar(txt)) return(showNotification("Write a memo first.", type = "warning", duration = 7))
   qc_edit_project(function(p) {
     p$memos <- TextAnalysisR::add_memo(p$memos, "unit", cur$id, txt, round = qc_round(), stage = qc_stage_of(cur$id))
     p
   })
-  showNotification("Memo saved.", type = "message", duration = 3)
+  showNotification("Memo saved.", type = "message", duration = 5)
 })
 
 # codebook lock for confirmation
@@ -1299,14 +1299,14 @@ observe({
 observeEvent(input$qc_draw_holdout, {
   n <- input$qc_holdout_n
   if (is.null(n) || !is.finite(n) || n < 1) {
-    showNotification("Enter a holdout size.", type = "warning", duration = 6)
+    showNotification("Enter a holdout size.", type = "warning", duration = 7)
     return()
   }
   u <- qc_units()
   ids <- if (!is.null(u)) u$ids else names(analysis_texts())
   p <- qc_project()
   if (nrow(p$holdout) > 0) {
-    showNotification("A holdout is already drawn; drawing again would expose its units.", type = "warning", duration = 8)
+    showNotification("A holdout is already drawn; drawing again would expose its units.", type = "warning", duration = 7)
     return()
   }
   strata_var <- input$qc_holdout_strata %||% ""
@@ -1326,7 +1326,7 @@ observeEvent(input$qc_draw_holdout, {
     doc_index <- positions[match(qc_doc_id(ids), keys)]
     if (anyNA(doc_index)) {
       showNotification("These units cannot be traced to their source rows, so the holdout is drawn without grouping.",
-                       type = "warning", duration = 8)
+                       type = "warning", duration = 7)
     } else {
       by_values <- as.character(tbl[[by_var]][doc_index])
     }
@@ -1338,7 +1338,7 @@ observeEvent(input$qc_draw_holdout, {
     withCallingHandlers(
       TextAnalysisR::draw_holdout(ids, read, n = n, strata = strata, clusters = clusters),
       warning = function(w) {
-        showNotification(conditionMessage(w), type = "warning", duration = 8)
+        showNotification(conditionMessage(w), type = "warning", duration = 7)
         invokeRestart("muffleWarning")
       }),
     error = function(e) {
@@ -1351,7 +1351,7 @@ observeEvent(input$qc_draw_holdout, {
     p
   })
   showNotification(sprintf("Holdout of %d units drawn. Code them in Annotate (source: Blind holdout).", length(picked)),
-                   type = "message", duration = 8)
+                   type = "message", duration = 5)
 })
 
 qc_project_codes <- function(p, holdout_only) {
@@ -1375,7 +1375,7 @@ qc_label_inputs <- reactive({
   assigned <- if (is_stm) u$groups0 else as.character(model$topic_assignments)
   clustered <- if (is_stm) u$groups0 else as.character(model$cluster_assignments %||% model$topic_assignments)
   topics <- dplyr::na_if(paste0("g", assigned), "g0")
-  stm_words <- if (is_stm) stm::labelTopics(model, n = 10)$prob else NULL
+  stm_words <- if (is_stm) stm::labelTopics(model, n = 10)$frex else NULL
   keywords <- if (is_stm) split(stm_words, row(stm_words)) else model$topic_keywords
   scores <- if (is_stm) NULL else model$topic_keyword_scores[names(keywords)]
   word_tab <- tibble::tibble(topic = paste0("g", rep(names(keywords), lengths(keywords))),
@@ -1442,26 +1442,70 @@ observeEvent(input$qc_labels_suggest, {
   TextAnalysisR:::remove_notification_by_id("qcTopicLabels")
   req(labels)
   qc_labels_llm(labels)
-  showNotification("Labels suggested.", type = "message", duration = 4)
+  showNotification("Labels suggested.", type = "message", duration = 5)
 })
+
+qc_labels_columns <- c("topic", "sentences", "llm_label", "custom_label", "coder2_check", "coder2_note")
 
 output$qc_labels_table <- DT::renderDataTable({
   qc_labels_version()
   tab <- isolate(qc_labels_rv())
   req(tab)
-  DT::datatable(tab[, c("topic", "sentences", "llm_label", "custom_label", "coder2_check", "coder2_note")],
+  check_select <- DT::JS(
+    "function(data, type, row, meta) {",
+    "  if (type !== 'display') return data;",
+    "  var options = ['', 'agree', 'revise'].map(function(value) {",
+    "    var selected = value === data ? ' selected' : '';",
+    "    return '<option value=\"' + value + '\"' + selected + '>' + value + '</option>';",
+    "  }).join('');",
+    "  return '<select class=\"qc-check-select\" aria-label=\"coder2_check\" data-row=\"' + meta.row + '\">' +",
+    "    options + '</select>';",
+    "}"
+  )
+  check_change <- DT::JS(
+    "$(table.table().body()).on('mousedown', 'tr.selected', function(e) { e.stopPropagation(); });",
+    "table.on('change', 'select.qc-check-select', function() {",
+    "  Shiny.setInputValue('qc_labels_check_cell', {row: $(this).data('row') + 1, value: this.value},",
+    "                      {priority: 'event'});",
+    "});"
+  )
+  DT::datatable(tab[, qc_labels_columns],
                 rownames = FALSE, selection = list(mode = "single", selected = 1),
-                colnames = c("Topic", "Sentences", "LLM label", "custom_label", "coder2_check", "coder2_note"),
-                options = list(pageLength = 25, dom = "tip", ordering = FALSE))
+                colnames = c("Topic", "N", "LLM Label", "Custom Label", "Coder 2 Check", "Coder 2 Note"),
+                caption = tags$caption(style = "caption-side: bottom;",
+                                       "Double-click Custom Label or Coder 2 Note to edit, then press Enter. ",
+                                       "For revise, write the suggested label and why in Coder 2 Note."),
+                editable = list(target = "cell", disable = list(columns = c(0, 1, 2, 4))),
+                callback = check_change,
+                extensions = "Buttons",
+                options = list(pageLength = 25, dom = "Bfrtip", scrollX = TRUE,
+                               buttons = c("copy", "csv", "excel", "pdf", "print"),
+                               columnDefs = list(list(targets = 4, render = check_select),
+                                                 list(targets = c(4, 5), orderable = FALSE))))
 })
 
 qc_labels_proxy <- DT::dataTableProxy("qc_labels_table")
 
 observeEvent(qc_labels_rv(), {
   tab <- qc_labels_rv()
-  DT::replaceData(qc_labels_proxy,
-                  tab[, c("topic", "sentences", "llm_label", "custom_label", "coder2_check", "coder2_note")],
+  DT::replaceData(qc_labels_proxy, tab[, qc_labels_columns],
                   rownames = FALSE, resetPaging = FALSE, clearSelection = "none")
+})
+
+observeEvent(input$qc_labels_table_cell_edit, {
+  edit <- input$qc_labels_table_cell_edit
+  tab <- qc_labels_rv()
+  column <- qc_labels_columns[edit$col + 1]
+  tab[[column]][edit$row] <- trimws(edit$value)
+  qc_labels_rv(tab)
+  qc_labels_confirm_rv(NULL)
+})
+
+observeEvent(input$qc_labels_check_cell, {
+  tab <- qc_labels_rv()
+  tab$coder2_check[input$qc_labels_check_cell$row] <- input$qc_labels_check_cell$value
+  qc_labels_rv(tab)
+  qc_labels_confirm_rv(NULL)
 })
 
 qc_labels_row <- reactive(input$qc_labels_table_rows_selected %||% 1L)
@@ -1471,37 +1515,14 @@ output$qc_labels_editor <- renderUI({
   i <- qc_labels_row()
   tab <- isolate(qc_labels_rv())
   req(tab, i <= nrow(tab))
-  choices <- unique(c(tab$llm_label, tab$custom_label))
-  choices <- choices[!is.na(choices) & nzchar(choices)]
-  examples <- unlist(tab[i, paste0("sentence_", 1:5)[paste0("sentence_", 1:5) %in% names(tab)]])
+  examples <- unlist(tab[i, grep("^sentence_", names(tab))])
   div(
     class = "qc-label-editor",
     tags$h4(sprintf("%s: %d sentences", tab$topic[i], tab$sentences[i])),
-    tagAppendAttributes(textInput("qc_labels_custom", "custom_label", value = tab$custom_label[i], width = "100%"),
-                        list = "qc_labels_choices", .cssSelector = "input"),
-    tags$datalist(id = "qc_labels_choices", lapply(choices, function(x) tags$option(value = x))),
-    radioButtons("qc_labels_check", "coder2_check", choices = c("Not checked" = "", "agree", "revise"),
-                 selected = tab$coder2_check[i], inline = TRUE),
-    textInput("qc_labels_note", "coder2_note", value = tab$coder2_note[i], width = "100%",
-              placeholder = "Why it changed"),
     tags$p(class = "qc-tip", tags$strong("Top words: "), tab$top_words[i]),
     tags$ol(class = "qc-units", lapply(examples[!is.na(examples)], tags$li))
   )
 })
-
-qc_labels_set <- function(column, value) {
-  tab <- qc_labels_rv()
-  i <- qc_labels_row()
-  req(tab, i <= nrow(tab))
-  if (identical(tab[[column]][i], value)) return()
-  tab[[column]][i] <- value
-  qc_labels_rv(tab)
-  qc_labels_confirm_rv(NULL)
-}
-
-observeEvent(input$qc_labels_custom, qc_labels_set("custom_label", trimws(input$qc_labels_custom)), ignoreInit = TRUE)
-observeEvent(input$qc_labels_check, qc_labels_set("coder2_check", input$qc_labels_check), ignoreInit = TRUE)
-observeEvent(input$qc_labels_note, qc_labels_set("coder2_note", input$qc_labels_note), ignoreInit = TRUE)
 
 output$qc_labels_agreement <- renderUI({
   tab <- qc_labels_rv()
@@ -1509,10 +1530,14 @@ output$qc_labels_agreement <- renderUI({
   has_llm <- !is.na(tab$llm_label)
   checked <- tab$coder2_check %in% c("agree", "revise")
   if (!any(has_llm)) return(tags$p(class = "qc-tip", "Suggest labels, upload a coded file, or type a custom_label for each topic."))
+  unit <- c(sentence = "sentences", paragraph = "paragraphs", document = "rows")[[input$analysis_unit %||% "sentence"]]
   tags$p(class = "qc-tip",
-         sprintf("Coder 1 kept %d of %d LLM labels. Coder 2 agreed with %d of %d checked labels. %d themes.",
+         sprintf("Unit of analysis: %s. N is the number of %s in each topic.", unit, unit), tags$br(),
+         sprintf("Coder 1 kept %d of %d LLM labels. %s %d themes.",
                  sum(tab$custom_label[has_llm] == tab$llm_label[has_llm]), sum(has_llm),
-                 sum(tab$coder2_check == "agree"), sum(checked),
+                 if (any(checked)) sprintf("Coder 2 agreed with %d of %d checked labels.",
+                                           sum(tab$coder2_check == "agree"), sum(checked))
+                 else "Coder 2 has not checked labels.",
                  length(unique(tab$custom_label[nzchar(tab$custom_label)]))))
 })
 
@@ -1542,7 +1567,7 @@ observeEvent(input$qc_labels_upload, {
   qc_labels_rv(tab)
   qc_labels_confirm_rv(NULL)
   qc_labels_version(qc_labels_version() + 1L)
-  showNotification(sprintf("Labels loaded for %d topics.", sum(!is.na(row))), type = "message", duration = 4)
+  showNotification(sprintf("Labels loaded for %d topics.", sum(!is.na(row))), type = "message", duration = 5)
 })
 
 observeEvent(input$qc_labels_confirm, {
@@ -1575,6 +1600,19 @@ observeEvent(input$qc_labels_confirm, {
   }
   rows$majority <- max(table(theme[keep])) / sum(keep)
   qc_labels_confirm_rv(rows)
+  has_llm <- !is.na(tab$llm_label)
+  kept <- sum(tab$custom_label[has_llm] == tab$llm_label[has_llm])
+  checked <- sum(tab$coder2_check %in% c("agree", "revise"))
+  summary_lines <- c(
+    sprintf("Themes: %d", length(unique(theme[keep]))),
+    sprintf("Coder 1: kept %d of %d LLM labels", kept, sum(has_llm)),
+    sprintf("Coder 2: checked %d of %d labels", checked, nrow(tab)),
+    "",
+    if (kept == sum(has_llm)) "Validate each LLM label in Custom Label.",
+    if (checked == 0) "Pick agree or revise in Coder 2 Check.")
+  showModal(modalDialog(title = "Themes Confirmed",
+                        tags$pre(class = "shiny-text-output", paste(summary_lines, collapse = "\n")),
+                        easyClose = TRUE, footer = modalButton("Close")))
 })
 
 output$qc_labels_confirmation <- renderUI({

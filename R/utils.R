@@ -228,7 +228,7 @@ require_feature <- function(feature, session = NULL) {
   }
 
   if (!is.null(session)) {
-    shiny::showNotification(msg, type = "warning", duration = 8)
+    shiny::showNotification(msg, type = "warning", duration = 7)
   } else {
     message(msg)
   }
@@ -2870,7 +2870,7 @@ show_loading_notification <- function(message, id = NULL, session = NULL) {
   if (is.null(session)) return(invisible(NULL))
 
   tryCatch(
-    shiny::showNotification(message, type = "message", duration = NULL, id = id, session = session),
+    shiny::showNotification(message, type = "default", duration = NULL, id = id, session = session),
     error = function(e) NULL
   )
 
@@ -2927,7 +2927,7 @@ show_error_notification <- function(message, duration = 7, session = NULL) {
 #' @param session Shiny session. Defaults to the current reactive domain.
 #' @return Invisibly the notification id.
 #' @keywords internal
-show_warning_notification <- function(message, duration = 5, session = NULL) {
+show_warning_notification <- function(message, duration = 7, session = NULL) {
   if (!requireNamespace("shiny", quietly = TRUE)) {
     stop("The 'shiny' package is required for this function.")
   }

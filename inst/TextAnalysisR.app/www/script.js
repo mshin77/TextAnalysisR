@@ -479,8 +479,8 @@ $(document).ready(function() {
         actions.className = 'app-alert-actions';
         var ok = document.createElement('button');
         ok.type = 'button';
-        ok.className = 'app-alert-ok';
-        ok.textContent = 'OK';
+        ok.className = 'btn btn-default app-alert-ok';
+        ok.textContent = 'Close';
         ok.addEventListener('click', function() { backdrop.remove(); });
         backdrop.addEventListener('keydown', function(e) { if (e.key === 'Escape') backdrop.remove(); });
         actions.appendChild(ok);
@@ -917,4 +917,14 @@ $(function () {
   $(document).on('change', '.ai-provider input[type=radio]', showProvider);
   $(document).on('shiny:connected shiny:inputchanged', showProvider);
   showProvider();
+});
+
+document.addEventListener('keydown', function(event) {
+  if (event.key === 'Tab') document.documentElement.classList.add('keyboard-nav');
+});
+document.addEventListener('mousedown', function() {
+  document.documentElement.classList.remove('keyboard-nav');
+});
+document.addEventListener('touchstart', function() {
+  document.documentElement.classList.remove('keyboard-nav');
 });

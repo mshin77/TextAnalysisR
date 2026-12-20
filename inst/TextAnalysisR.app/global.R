@@ -108,12 +108,12 @@ server_gemini_key <- trimws(Sys.getenv("GEMINI_API_KEY", ""))
 has_server_gemini <- nzchar(server_gemini_key)
 server_gemini_model <- trimws(Sys.getenv("GEMINI_DEFAULT_MODEL", "gemini-3.8-flash"))
 
-.gemini_provider_label <- if (has_server_gemini) "Gemini" else "Gemini (API Key Required)"
-.llm_provider_choices <- c("OpenAI (API Key Required)" = "openai", "gemini")
+.gemini_provider_label <- if (has_server_gemini) "Gemini" else "Gemini (API key required)"
+.llm_provider_choices <- c("OpenAI (API key required)" = "openai", "gemini")
 names(.llm_provider_choices)[2] <- .gemini_provider_label
 .llm_provider_default <- "gemini"
 # a local Ollama server is reachable only when the app runs on the same machine
-.llm_provider_choices_local <- if (is_remote) .llm_provider_choices else c(.llm_provider_choices, "Ollama (local, no key; llama3.2)" = "ollama")
+.llm_provider_choices_local <- if (is_remote) .llm_provider_choices else c(.llm_provider_choices, "Ollama (local, no key, llama3.2)" = "ollama")
 
 # one entity palette for badges, swatches, highlights and plots; white text reaches 4.5:1 on each
 .entity_colors <- c(
@@ -179,7 +179,7 @@ if (is_remote) {
   }
 }
 
-.embed_provider_choices <- c("Sentence Transformers (Python)" = "sentence-transformers", "OpenAI (API Key Required)" = "openai", "gemini")
+.embed_provider_choices <- c("Sentence Transformers (local, no key)" = "sentence-transformers", "OpenAI (API key required)" = "openai", "gemini")
 names(.embed_provider_choices)[3] <- .gemini_provider_label
 .embed_provider_default <- if (has_server_gemini) "gemini" else "sentence-transformers"
 
@@ -281,7 +281,7 @@ topic_modeling_ui_content <- function() {
                 tags$span("Structural Topic Model", style = "margin-left: 5px;"),
                 conditionalPanel(condition = "input.conditioned3 == 4",
                   actionLink("showSTMInfo", icon("info-circle"),
-                            style = "color: #337ab7; font-size: 16px; margin-left: 8px;",
+                            style = "color: #4269BF; font-size: 16px; margin-left: 8px;",
                             title = "STM guide",
                             `aria-label` = "STM guide"))
               )
@@ -299,7 +299,7 @@ topic_modeling_ui_content <- function() {
                 tags$span("Embedding-Based Topic Model", style = "margin-left: 5px;"),
                 conditionalPanel(condition = "input.conditioned3 == 4",
                   actionLink("showEmbeddingTopicsInfo", icon("info-circle"),
-                            style = "color: #337ab7; font-size: 16px; margin-left: 8px;",
+                            style = "color: #4269BF; font-size: 16px; margin-left: 8px;",
                             title = "Embedding topic model guide",
                             `aria-label` = "Learn about Embedding-Based Topics"))
               )
@@ -441,7 +441,7 @@ topic_modeling_ui_content <- function() {
                 "stm_custom_prevalence",
                 label = "Prevalence formula",
                 value = "",
-                placeholder = "e.g. reference_type + s(year, df = 4)",
+                placeholder = "e.g., reference_type + s(year, df = 4)",
                 width = "100%",
                 rows = 2
               ),
@@ -477,7 +477,7 @@ topic_modeling_ui_content <- function() {
               tags$summary("AI provider", tags$span(class = "ai-provider-name")),
               radioButtons(
                 "stm_label_provider",
-                "AI Provider",
+                "AI provider",
                 choices = .llm_provider_choices_local,
                 selected = .llm_provider_default,
                 inline = FALSE
@@ -486,12 +486,12 @@ topic_modeling_ui_content <- function() {
                 condition = "input.stm_label_provider == 'openai'",
                 selectizeInput(
                   "stm_label_openai_model",
-                  "OpenAI Model",
+                  "OpenAI model",
                   choices = c("GPT-6 Luna" = "gpt-6-luna"),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
-                .password_input("stm_label_openai_api_key", "API Key", placeholder = "sk-..."),
+                .password_input("stm_label_openai_api_key", "API key", placeholder = "sk-..."),
                 conditionalPanel(
                   condition = "output.has_openai_key",
                   tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -502,12 +502,12 @@ topic_modeling_ui_content <- function() {
                 condition = "input.stm_label_provider == 'gemini'",
                 selectizeInput(
                   "stm_label_gemini_model",
-                  "Gemini Model",
-                  choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
+                  "Gemini model",
+                  choices = c("Gemini 3.5 Flash Lite (default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
-                .password_input("stm_label_gemini_api_key", "API Key", placeholder = "AIza..."),
+                .password_input("stm_label_gemini_api_key", "API key", placeholder = "AIza..."),
                 conditionalPanel(
                   condition = "output.has_gemini_key",
                   tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -602,7 +602,7 @@ topic_modeling_ui_content <- function() {
                 min = 0, max = 1, value = 0.5, step = 0.1
               )
             ),
-            actionButton("topic_generate_labels", tagList(.ai_mark(), "Generate Labels"), class = "btn-primary btn-block"),
+            actionButton("topic_generate_labels", "Generate Labels", class = "btn-primary btn-block", icon = .ai_mark()),
             tags$hr(),
             textInput(
               "stm_label_topics",
@@ -645,7 +645,7 @@ topic_modeling_ui_content <- function() {
             radioButtons(
               "stm_effect_method",
               "Effect method",
-              choices = c("STM (method of composition)" = "stm", "Beta regression, bounded to (0,1)" = "beta"),
+              choices = c("STM (method of composition)" = "stm", "Beta regression (bounded 0-1)" = "beta"),
               selected = "stm"
             ),
             radioButtons(
@@ -676,7 +676,7 @@ topic_modeling_ui_content <- function() {
               tags$summary("AI provider", tags$span(class = "ai-provider-name")),
               radioButtons(
                 "k_rec_provider",
-                "AI Provider",
+                "AI provider",
                 choices = .llm_provider_choices_local,
                 selected = .llm_provider_default,
                 inline = FALSE
@@ -686,12 +686,12 @@ topic_modeling_ui_content <- function() {
                 condition = "input.k_rec_provider == 'openai'",
                 selectizeInput(
                   "k_rec_openai_model",
-                  "OpenAI Model",
+                  "OpenAI model",
                   choices = c("GPT-6 Luna" = "gpt-6-luna"),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
-                .password_input("k_rec_openai_api_key", "API Key", placeholder = "sk-..."),
+                .password_input("k_rec_openai_api_key", "API key", placeholder = "sk-..."),
                 conditionalPanel(
                   condition = "output.has_openai_key",
                   tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -703,15 +703,15 @@ topic_modeling_ui_content <- function() {
                 condition = "input.k_rec_provider == 'gemini'",
                 selectizeInput(
                   "k_rec_gemini_model",
-                  "Gemini Model",
+                  "Gemini model",
                   choices = c(
-                    "Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite",
+                    "Gemini 3.5 Flash Lite (default, economy)" = "gemini-3.5-flash-lite",
                     "Gemini 3.8 Flash" = "gemini-3.8-flash"
                   ),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
-                .password_input("k_rec_gemini_api_key", "API Key", placeholder = "AIza..."),
+                .password_input("k_rec_gemini_api_key", "API key", placeholder = "AIza..."),
                 conditionalPanel(
                   condition = "output.has_gemini_key",
                   tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -738,8 +738,9 @@ topic_modeling_ui_content <- function() {
             ),
             actionButton(
               "generate_k_recommendation",
-              tagList(.ai_mark(), "Generate Recommendation"),
-              class = "btn-primary btn-block"
+              "Generate",
+              class = "btn-primary btn-block",
+              icon = .ai_mark()
             )
           ),
           conditionalPanel(
@@ -798,11 +799,11 @@ topic_modeling_ui_content <- function() {
               "content_type",
               "Content type",
               choices = c(
-                "Survey Item" = "survey_item",
-                "Research Question" = "research_question",
-                "Theme Description" = "theme_description",
-                "Policy Recommendation" = "policy_recommendation",
-                "Interview Question" = "interview_question",
+                "Survey item" = "survey_item",
+                "Research question" = "research_question",
+                "Theme description" = "theme_description",
+                "Policy recommendation" = "policy_recommendation",
+                "Interview question" = "interview_question",
                 "Custom" = "custom"
               ),
               selected = "survey_item"
@@ -824,7 +825,7 @@ topic_modeling_ui_content <- function() {
               tags$summary("AI provider", tags$span(class = "ai-provider-name")),
               radioButtons(
                 "content_provider",
-                "AI Provider",
+                "AI provider",
                 choices = .llm_provider_choices_local,
                 selected = .llm_provider_default,
                 inline = FALSE
@@ -833,12 +834,12 @@ topic_modeling_ui_content <- function() {
                 condition = "input.content_provider == 'openai'",
                 selectizeInput(
                   "content_openai_model",
-                  "OpenAI Model",
+                  "OpenAI model",
                   choices = c("GPT-6 Luna" = "gpt-6-luna"),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
-                .password_input("content_openai_api_key", "API Key", placeholder = "sk-..."),
+                .password_input("content_openai_api_key", "API key", placeholder = "sk-..."),
                 conditionalPanel(
                   condition = "output.has_openai_key",
                   tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -849,12 +850,12 @@ topic_modeling_ui_content <- function() {
                 condition = "input.content_provider == 'gemini'",
                 selectizeInput(
                   "content_gemini_model",
-                  "Gemini Model",
-                  choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
+                  "Gemini model",
+                  choices = c("Gemini 3.5 Flash Lite (default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
-                .password_input("content_gemini_api_key", "API Key", placeholder = "AIza..."),
+                .password_input("content_gemini_api_key", "API key", placeholder = "AIza..."),
                 conditionalPanel(
                   condition = "output.has_gemini_key",
                   tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -885,8 +886,9 @@ topic_modeling_ui_content <- function() {
             ),
             actionButton(
               "generate_topic_content",
-              tagList(.ai_mark(), "Generate Content"),
+              "Generate Content",
               class = "btn-primary btn-block",
+              icon = .ai_mark(),
               style = "margin-top: 15px;"
             )
           ),
@@ -936,7 +938,7 @@ topic_modeling_ui_content <- function() {
               tags$summary("AI provider", tags$span(class = "ai-provider-name")),
               radioButtons(
                 "topic_embedding_provider",
-                "AI Provider",
+                "AI provider",
                 choices = .embed_provider_choices,
                 selected = .embed_provider_default,
                 inline = FALSE
@@ -948,21 +950,20 @@ topic_modeling_ui_content <- function() {
                   "topic_embedding_st_model",
                   "Model",
                   choices = c(
-                    "all-MiniLM-L6-v2 (Fast)" = "all-MiniLM-L6-v2",
-                    "all-mpnet-base-v2 (Higher Quality)" = "all-mpnet-base-v2",
-                    "BGE Small EN v1.5 (Fast + Strong Retrieval)" = "BAAI/bge-small-en-v1.5",
-                    "BGE Base EN v1.5 (BERTopic Optimized)" = "BAAI/bge-base-en-v1.5",
-                    "E5 Base v2 (Instructor-tuned)" = "intfloat/e5-base-v2",
-                    "Nomic Embed Text v2 (Multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
-                    "GTE Multilingual Base (Fast, Multilingual)" = "Alibaba-NLP/gte-multilingual-base"
+                    "all-MiniLM-L6-v2 (fast)" = "all-MiniLM-L6-v2",
+                    "all-mpnet-base-v2 (higher quality)" = "all-mpnet-base-v2",
+                    "BGE Small EN v1.5 (fast, strong retrieval)" = "BAAI/bge-small-en-v1.5",
+                    "BGE Base EN v1.5 (BERTopic-optimized)" = "BAAI/bge-base-en-v1.5",
+                    "E5 Base v2 (instructor-tuned)" = "intfloat/e5-base-v2",
+                    "Nomic Embed Text v2 (multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
+                    "GTE Multilingual Base (fast, multilingual)" = "Alibaba-NLP/gte-multilingual-base"
                   ),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
                 tags$p(
-                  class = "text-muted",
-                  style = "font-size: 16px;",
-                  "Requires Python + sentence-transformers"
+                  class = "qc-tip",
+                  "Requires Python and sentence-transformers."
                 )
               ),
   
@@ -970,15 +971,15 @@ topic_modeling_ui_content <- function() {
                 condition = "input.topic_embedding_provider == 'openai'",
                 selectizeInput(
                   "topic_embedding_openai_model",
-                  "OpenAI Model",
+                  "OpenAI model",
                   choices = c(
-                    "Text Embedding 3 Small (Default)" = "text-embedding-3-small",
-                    "Text Embedding 3 Large (Higher Quality)" = "text-embedding-3-large"
+                    "Text Embedding 3 Small (default)" = "text-embedding-3-small",
+                    "Text Embedding 3 Large (higher quality)" = "text-embedding-3-large"
                   ),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
-                .password_input("topic_embedding_openai_api_key", "API Key", placeholder = "sk-..."),
+                .password_input("topic_embedding_openai_api_key", "API key", placeholder = "sk-..."),
                 conditionalPanel(
                   condition = "output.has_openai_key",
                   tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -990,12 +991,12 @@ topic_modeling_ui_content <- function() {
                 condition = "input.topic_embedding_provider == 'gemini'",
                 selectizeInput(
                   "topic_embedding_gemini_model",
-                  "Gemini Model",
+                  "Gemini model",
                   choices = c("Gemini Embedding 001" = "gemini-embedding-001"),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
-                .password_input("topic_embedding_gemini_api_key", "API Key", placeholder = "AIza..."),
+                .password_input("topic_embedding_gemini_api_key", "API key", placeholder = "AIza..."),
                 conditionalPanel(
                   condition = "output.has_gemini_key",
                   tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -1255,7 +1256,8 @@ topic_modeling_ui_content <- function() {
             ),
 
             actionButton("embedding_run", "Run Model", class = "btn-primary btn-block"),
-            actionButton("embedding_stability", "Check Stability", class = "btn-default btn-block", style = "margin-top: 8px;"),
+            tags$hr(),
+            actionButton("embedding_stability", "Check Stability", class = "btn-default btn-block"),
             tags$p("Refits with five seeds on the same embeddings.", class = "qc-tip")),
 
             conditionalPanel(
@@ -1288,10 +1290,10 @@ topic_modeling_ui_content <- function() {
               "embedding_viz_type",
               "Visualization type",
               choices = c(
-                "Topic Distribution" = "distribution",
-                "Document Clusters" = "documents",
-                "Topic Similarity Heatmap" = "heatmap",
-                "Intertopic Distance" = "distance"
+                "Topic distribution" = "distribution",
+                "Document clusters" = "documents",
+                "Topic similarity heatmap" = "heatmap",
+                "Intertopic distance" = "distance"
               ),
               selected = "distribution"
             )
@@ -1394,15 +1396,16 @@ topic_modeling_ui_content <- function() {
                   ),
                   tabPanel(
                     "AI Recommendation",
-                    icon = icon("wand-magic-sparkles"),
+                    icon = .ai_mark(),
                     value = "ai_rec",
                     br(),
                     conditionalPanel(
                       condition = "output.has_ai_recommendation == false",
                       .tab_placeholder(
-                        "wand-magic-sparkles",
+                        tags$i("✦", class = "icon-ai", `aria-hidden` = "true",
+                               style = "font-style: normal; font-size: 48px; opacity: 0.35; margin-bottom: 20px; display: block;"),
                         "Click ",
-                        .hl("'Generate Recommendation'"),
+                        .hl("'Generate'"),
                         " in the sidebar for a suggested topic number"
                       )
                     ),
@@ -1769,7 +1772,7 @@ lexical_analysis_ui_content <- function() {
               style = "display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;",
               tags$h5(HTML("<strong>Part-of-Speech Configuration</strong> <a href='https://universaldependencies.org/u/pos/' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showPOSInfo", icon("info-circle"),
-                        style = "color: #337ab7; font-size: 16px;",
+                        style = "color: #4269BF; font-size: 16px;",
                         title = "POS tags guide",
                         `aria-label` = "POS tags guide")
             ),
@@ -1816,7 +1819,7 @@ lexical_analysis_ui_content <- function() {
               style = "display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;",
               tags$h5(HTML("<strong>Morphology Analysis</strong>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showMorphInfo", icon("info-circle"),
-                         style = "color: #337ab7; font-size: 16px;",
+                         style = "color: #4269BF; font-size: 16px;",
                          title = "Morphology guide",
                          `aria-label` = "Morphology guide")
             ),
@@ -1853,7 +1856,7 @@ lexical_analysis_ui_content <- function() {
               style = "display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;",
               tags$h5(HTML("<strong>Dependency Parsing</strong> <a href='https://universaldependencies.org/u/dep/' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showDepInfo", icon("info-circle"),
-                         style = "color: #337ab7; font-size: 16px;",
+                         style = "color: #4269BF; font-size: 16px;",
                          title = "Dependency guide",
                          `aria-label` = "Dependency relations guide")
             )
@@ -1879,9 +1882,9 @@ lexical_analysis_ui_content <- function() {
             condition = "input.conditioned2 == 4",
             tags$div(
               style = "display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;",
-              tags$h5(HTML("<strong>Lexical Diversity Analysis</strong> <a href='https://github.com/quanteda/quanteda.textstats' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px; color: #337ab7;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
+              tags$h5(HTML("<strong>Lexical Diversity Analysis</strong> <a href='https://github.com/quanteda/quanteda.textstats' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px; color: #4269BF;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showLexDivMetricsInfo", icon("info-circle"),
-                        style = "color: #337ab7; font-size: 16px;",
+                        style = "color: #4269BF; font-size: 16px;",
                         title = "Diversity metrics guide",
                         `aria-label` = "Lexical diversity metric descriptions")
             ),
@@ -1922,7 +1925,7 @@ lexical_analysis_ui_content <- function() {
               style = "display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;",
               tags$h5(HTML("<strong>Readability Analysis</strong> <a href='https://github.com/quanteda/quanteda.textstats' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showReadabilityMetricsInfo", icon("info-circle"),
-                        style = "color: #337ab7; font-size: 16px;",
+                        style = "color: #4269BF; font-size: 16px;",
                         title = "Readability metrics guide",
                         `aria-label` = "Readability metric descriptions")
             ),
@@ -1962,9 +1965,9 @@ lexical_analysis_ui_content <- function() {
               "readability_view_type",
               "View",
               choices = c(
-                "Overall Distribution" = "distribution",
-                "Group Comparison" = "group",
-                "Top Documents" = "document"
+                "Overall distribution" = "distribution",
+                "Group comparison" = "group",
+                "Top documents" = "document"
               ),
               selected = "distribution"
             ),
@@ -2136,7 +2139,7 @@ lexical_analysis_ui_content <- function() {
               choices = NULL,
               multiple = TRUE,
               options = list(
-                placeholder = "Type or select terms...",
+                placeholder = "Type or select terms",
                 maxItems = 10,
                 create = TRUE
               )
@@ -2192,7 +2195,7 @@ lexical_analysis_ui_content <- function() {
               tags$h5(
                 HTML("<strong>spaCy NER Labels</strong>"),
                 actionLink("showNERInfo", icon("info-circle"),
-                          style = "color: #337ab7; font-size: 16px; margin-left: 8px;",
+                          style = "color: #4269BF; font-size: 16px; margin-left: 8px;",
                           title = "Entity guide"),
                 style = "color: #4269BF; margin-bottom: 10px;"
               ),
@@ -2271,8 +2274,8 @@ lexical_analysis_ui_content <- function() {
                 "ner_domain_preset",
                 "Domain preset",
                 choices = c(
-                  "None (Custom)" = "none",
-                  "Special Education" = "special_education"
+                  "None (custom)" = "none",
+                  "Special education" = "special_education"
                 ),
                 selected = "special_education",
                 multiple = FALSE,
@@ -2341,7 +2344,7 @@ lexical_analysis_ui_content <- function() {
                 ),
                 div(
                   style = "flex: 1;",
-                  textInput("custom_entity_name", HTML("<span class='sr-only'>Custom entity name</span>"), placeholder = "Type a New Entity")
+                  textInput("custom_entity_name", HTML("<span class='sr-only'>Custom entity name</span>"), placeholder = "Type a new entity")
                 ),
                 div(
                   style = "flex: 0 0 auto;",
@@ -2810,14 +2813,14 @@ semantic_analysis_ui_content <- function() {
             conditionalPanel(
               condition = "input.semantic_feature_space == 'embeddings'",
               tags$label("Embedding Configuration", style = "font-weight: 600; margin-bottom: 8px; display: block; color: #4269BF;"),
-              tags$p(class = "text-muted", style = "font-size: 16px; margin-bottom: 10px;", "Compares documents by meaning."),
+              tags$p(class = "qc-tip", "Compares documents by meaning."),
               uiOutput("embedding_status_ui"),
               tags$details(
                 class = "ai-provider",
                 tags$summary("AI provider", tags$span(class = "ai-provider-name")),
                 radioButtons(
                   "embedding_provider",
-                  "AI Provider",
+                  "AI provider",
                   choices = .embed_provider_choices,
                   selected = .embed_provider_default,
                   inline = FALSE
@@ -2828,33 +2831,32 @@ semantic_analysis_ui_content <- function() {
                     "embedding_st_model",
                     "Model",
                     choices = c(
-                      "all-MiniLM-L6-v2 (Fast)" = "all-MiniLM-L6-v2",
-                      "all-mpnet-base-v2 (Higher Quality)" = "all-mpnet-base-v2",
-                      "BGE Small EN v1.5 (Fast + Strong Retrieval)" = "BAAI/bge-small-en-v1.5",
-                      "BGE Base EN v1.5 (BERTopic Optimized)" = "BAAI/bge-base-en-v1.5",
-                      "E5 Base v2 (Instructor-tuned)" = "intfloat/e5-base-v2",
-                      "Nomic Embed Text v2 (Multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
-                      "GTE Multilingual Base (Fast, Multilingual)" = "Alibaba-NLP/gte-multilingual-base"
+                      "all-MiniLM-L6-v2 (fast)" = "all-MiniLM-L6-v2",
+                      "all-mpnet-base-v2 (higher quality)" = "all-mpnet-base-v2",
+                      "BGE Small EN v1.5 (fast, strong retrieval)" = "BAAI/bge-small-en-v1.5",
+                      "BGE Base EN v1.5 (BERTopic-optimized)" = "BAAI/bge-base-en-v1.5",
+                      "E5 Base v2 (instructor-tuned)" = "intfloat/e5-base-v2",
+                      "Nomic Embed Text v2 (multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
+                      "GTE Multilingual Base (fast, multilingual)" = "Alibaba-NLP/gte-multilingual-base"
                     ),
                     selected = NULL,
                     options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                   ),
                   tags$p(
-                    class = "text-muted",
-                    style = "font-size: 16px;",
-                    "Requires Python + sentence-transformers."
+                    class = "qc-tip",
+                    "Requires Python and sentence-transformers."
                   )
                 ),
                 conditionalPanel(
                   condition = "input.embedding_provider == 'openai'",
                   selectizeInput(
                     "embedding_openai_model",
-                    "OpenAI Model",
-                    choices = c("Text Embedding 3 Small (Default)" = "text-embedding-3-small", "Text Embedding 3 Large (Higher Quality)" = "text-embedding-3-large"),
+                    "OpenAI model",
+                    choices = c("Text Embedding 3 Small (default)" = "text-embedding-3-small", "Text Embedding 3 Large (higher quality)" = "text-embedding-3-large"),
                     selected = NULL,
                     options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                   ),
-                  .password_input("embedding_openai_api_key", "API Key", placeholder = "sk-..."),
+                  .password_input("embedding_openai_api_key", "API key", placeholder = "sk-..."),
                   conditionalPanel(
                     condition = "output.has_openai_key",
                     tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -2865,12 +2867,12 @@ semantic_analysis_ui_content <- function() {
                   condition = "input.embedding_provider == 'gemini'",
                   selectizeInput(
                     "embedding_gemini_model",
-                    "Gemini Model",
+                    "Gemini model",
                     choices = c("Gemini Embedding 001" = "gemini-embedding-001", "Gemini Embedding 2 Preview" = "gemini-embedding-2-preview"),
                     selected = NULL,
                     options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                   ),
-                  .password_input("embedding_gemini_api_key", "API Key", placeholder = "AIza..."),
+                  .password_input("embedding_gemini_api_key", "API key", placeholder = "AIza..."),
                   conditionalPanel(
                     condition = "output.has_gemini_key",
                     tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -2880,7 +2882,7 @@ semantic_analysis_ui_content <- function() {
               ),
               div(
                 style = "margin-bottom: 15px;",
-                actionButton("generate_embeddings", "Generate Embeddings", class = "btn-primary btn-block", icon = .ai_mark())
+                actionButton("generate_embeddings", "Generate Embeddings", class = "btn-primary btn-block")
               ),
               tags$hr(style = "margin: 10px 0; border-color: #dee2e6;")
             ),
@@ -2899,7 +2901,7 @@ semantic_analysis_ui_content <- function() {
               selectizeInput(
                 "heatmap_category_filter",
                 "Filter by category",
-                choices = c("All Categories" = "all"),
+                choices = c("All categories" = "all"),
                 selected = "all"
               )
             ),
@@ -2965,7 +2967,7 @@ semantic_analysis_ui_content <- function() {
 
           conditionalPanel(
             condition = "input.semantic_analysis_tabs == 'search'",
-            tags$p(class = "text-muted", style = "font-size: 16px; margin-bottom: 10px;", "Finds documents that match a query."),
+            tags$p(class = "qc-tip", "Finds documents that match a query."),
             selectInput(
               "search_method",
               "Search method",
@@ -2989,7 +2991,7 @@ semantic_analysis_ui_content <- function() {
                 tags$summary("AI provider", tags$span(class = "ai-provider-name")),
                 radioButtons(
                   "search_embedding_provider",
-                  "AI Provider",
+                  "AI provider",
                   choices = .embed_provider_choices,
                   selected = .embed_provider_default
                 ),
@@ -2999,36 +3001,35 @@ semantic_analysis_ui_content <- function() {
                     "search_embedding_st_model",
                     "Model",
                     choices = c(
-                      "all-MiniLM-L6-v2 (Fast)" = "all-MiniLM-L6-v2",
-                      "all-mpnet-base-v2 (Higher Quality)" = "all-mpnet-base-v2",
-                      "BGE Small EN v1.5 (Fast + Strong Retrieval)" = "BAAI/bge-small-en-v1.5",
-                      "BGE Base EN v1.5 (BERTopic Optimized)" = "BAAI/bge-base-en-v1.5",
-                      "E5 Base v2 (Instructor-tuned)" = "intfloat/e5-base-v2",
-                      "Nomic Embed Text v2 (Multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
-                      "GTE Multilingual Base (Fast, Multilingual)" = "Alibaba-NLP/gte-multilingual-base"
+                      "all-MiniLM-L6-v2 (fast)" = "all-MiniLM-L6-v2",
+                      "all-mpnet-base-v2 (higher quality)" = "all-mpnet-base-v2",
+                      "BGE Small EN v1.5 (fast, strong retrieval)" = "BAAI/bge-small-en-v1.5",
+                      "BGE Base EN v1.5 (BERTopic-optimized)" = "BAAI/bge-base-en-v1.5",
+                      "E5 Base v2 (instructor-tuned)" = "intfloat/e5-base-v2",
+                      "Nomic Embed Text v2 (multilingual)" = "nomic-ai/nomic-embed-text-v2-moe",
+                      "GTE Multilingual Base (fast, multilingual)" = "Alibaba-NLP/gte-multilingual-base"
                     ),
                     selected = NULL,
                     options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                   ),
                   tags$p(
-                    class = "text-muted",
-                    style = "font-size: 16px;",
-                    "Requires Python + sentence-transformers."
+                    class = "qc-tip",
+                    "Requires Python and sentence-transformers."
                   )
                 ),
                 conditionalPanel(
                   condition = "input.search_embedding_provider == 'openai'",
                   selectizeInput(
                     "search_embedding_openai_model",
-                    "OpenAI Model",
+                    "OpenAI model",
                     choices = c(
-                      "Text Embedding 3 Small (Default)" = "text-embedding-3-small",
-                      "Text Embedding 3 Large (Higher Quality)" = "text-embedding-3-large"
+                      "Text Embedding 3 Small (default)" = "text-embedding-3-small",
+                      "Text Embedding 3 Large (higher quality)" = "text-embedding-3-large"
                     ),
                     selected = NULL,
                     options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                   ),
-                  .password_input("search_embedding_openai_api_key", "API Key", placeholder = "sk-..."),
+                  .password_input("search_embedding_openai_api_key", "API key", placeholder = "sk-..."),
                   conditionalPanel(
                     condition = "output.has_openai_key",
                     tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -3039,12 +3040,12 @@ semantic_analysis_ui_content <- function() {
                   condition = "input.search_embedding_provider == 'gemini'",
                   selectizeInput(
                     "search_embedding_gemini_model",
-                    "Gemini Model",
+                    "Gemini model",
                     choices = c("Gemini Embedding 001" = "gemini-embedding-001", "Gemini Embedding 2 Preview" = "gemini-embedding-2-preview"),
                     selected = NULL,
                     options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                   ),
-                  .password_input("search_embedding_gemini_api_key", "API Key", placeholder = "AIza..."),
+                  .password_input("search_embedding_gemini_api_key", "API key", placeholder = "AIza..."),
                   conditionalPanel(
                     condition = "output.has_gemini_key",
                     tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -3060,7 +3061,7 @@ semantic_analysis_ui_content <- function() {
                 tags$summary("AI provider", tags$span(class = "ai-provider-name")),
                 radioButtons(
                   "rag_provider",
-                  "AI Provider",
+                  "AI provider",
                   choices = .llm_provider_choices_local,
                   selected = .llm_provider_default
                 ),
@@ -3068,12 +3069,12 @@ semantic_analysis_ui_content <- function() {
                   condition = "input.rag_provider == 'openai'",
                   selectizeInput(
                     "rag_openai_model",
-                    "OpenAI Model",
+                    "OpenAI model",
                     choices = c("GPT-6 Luna" = "gpt-6-luna"),
                     selected = NULL,
                     options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                   ),
-                  .password_input("rag_openai_api_key", "API Key", placeholder = "sk-..."),
+                  .password_input("rag_openai_api_key", "API key", placeholder = "sk-..."),
                   conditionalPanel(
                     condition = "output.has_openai_key",
                     tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -3084,12 +3085,12 @@ semantic_analysis_ui_content <- function() {
                   condition = "input.rag_provider == 'gemini'",
                   selectizeInput(
                     "rag_gemini_model",
-                    "Gemini Model",
-                    choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
+                    "Gemini model",
+                    choices = c("Gemini 3.5 Flash Lite (default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
                     selected = NULL,
                     options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                   ),
-                  .password_input("rag_gemini_api_key", "API Key", placeholder = "AIza..."),
+                  .password_input("rag_gemini_api_key", "API key", placeholder = "AIza..."),
                   conditionalPanel(
                     condition = "output.has_gemini_key",
                     tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -3121,7 +3122,7 @@ semantic_analysis_ui_content <- function() {
               style = "display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;",
               tags$h5(HTML("<strong>Find Document Groups</strong> <a href='https://scikit-learn.org/stable/modules/clustering.html' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;' style='font-size: 16px;'>Source</a>"), style = "color: #4269BF; margin: 0;"),
               actionLink("showClusteringInfo", icon("info-circle"),
-                        style = "color: #337ab7; font-size: 16px;",
+                        style = "color: #4269BF; font-size: 16px;",
                         title = "Grouping guide")
             ),
 
@@ -3157,7 +3158,7 @@ semantic_analysis_ui_content <- function() {
                   choices = c(
                     "K-means" = "kmeans",
                     "Hierarchical" = "hierarchical",
-                    "DBSCAN (Density-based)" = "dbscan"
+                    "DBSCAN (density-based)" = "dbscan"
                   ),
                   selected = "kmeans"
                 ),
@@ -3196,8 +3197,8 @@ semantic_analysis_ui_content <- function() {
                   "semantic_cluster_table_view",
                   "Table view",
                   choices = c(
-                    "Cluster Summary" = "summary",
-                    "Document Details" = "details"
+                    "Cluster summary" = "summary",
+                    "Document details" = "details"
                   ),
                   selected = "summary"
                 )
@@ -3226,7 +3227,7 @@ semantic_analysis_ui_content <- function() {
               tags$summary("AI provider", tags$span(class = "ai-provider-name")),
               radioButtons(
                 "cluster_label_provider",
-                "AI Provider",
+                "AI provider",
                 choices = .llm_provider_choices_local,
                 selected = .llm_provider_default,
                 inline = FALSE
@@ -3236,12 +3237,12 @@ semantic_analysis_ui_content <- function() {
                 condition = "input.cluster_label_provider == 'openai'",
                 selectizeInput(
                   "cluster_openai_model",
-                  "OpenAI Model",
+                  "OpenAI model",
                   choices = c("GPT-6 Luna" = "gpt-6-luna"),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
-                .password_input("cluster_openai_api_key", "API Key", placeholder = "sk-..."),
+                .password_input("cluster_openai_api_key", "API key", placeholder = "sk-..."),
                 conditionalPanel(
                   condition = "output.has_openai_key",
                   tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -3253,12 +3254,12 @@ semantic_analysis_ui_content <- function() {
                 condition = "input.cluster_label_provider == 'gemini'",
                 selectizeInput(
                   "cluster_gemini_model",
-                  "Gemini Model",
-                  choices = c("Gemini 3.5 Flash Lite (Default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
+                  "Gemini model",
+                  choices = c("Gemini 3.5 Flash Lite (default, economy)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
                   selected = NULL,
                   options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
                 ),
-                .password_input("cluster_gemini_api_key", "API Key", placeholder = "AIza..."),
+                .password_input("cluster_gemini_api_key", "API key", placeholder = "AIza..."),
                 conditionalPanel(
                   condition = "output.has_gemini_key",
                   tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -3321,8 +3322,8 @@ semantic_analysis_ui_content <- function() {
                 conditionalPanel(
                   condition = "input.sentiment_lexicon == 'sentimentr'",
                   tags$p(
-                    class = "text-muted",
-                    style = "font-size: var(--font-size-sm); margin: -8px 0 12px 0;",
+                    class = "qc-tip",
+                    style = "margin-top: -8px;",
                     HTML("Adjusts for negators and amplifiers. <a href='https://github.com/trinker/sentimentr' target='_blank' rel='noopener noreferrer' onclick='window.open(this.href); return false;'>Source</a>")
                   )
                 ),
@@ -3337,8 +3338,8 @@ semantic_analysis_ui_content <- function() {
                   "neural_sentiment_model",
                   "Sentiment model",
                   choices = c(
-                    "DistilBERT SST-2 (Fast)" = "distilbert-base-uncased-finetuned-sst-2-english",
-                    "RoBERTa Sentiment (Accurate)" = "cardiffnlp/twitter-roberta-base-sentiment-latest",
+                    "DistilBERT SST-2 (fast)" = "distilbert-base-uncased-finetuned-sst-2-english",
+                    "RoBERTa Sentiment (accurate)" = "cardiffnlp/twitter-roberta-base-sentiment-latest",
                     "BERT Multilingual" = "nlptown/bert-base-multilingual-uncased-sentiment"
                   ),
                   selected = "distilbert-base-uncased-finetuned-sst-2-english"
@@ -3352,7 +3353,7 @@ semantic_analysis_ui_content <- function() {
                   tags$summary("AI provider", tags$span(class = "ai-provider-name")),
                   radioButtons(
                     "llm_sentiment_provider",
-                    "AI Provider",
+                    "AI provider",
                     choices = .llm_provider_choices_local,
                     selected = .llm_provider_default,
                     inline = FALSE
@@ -3391,9 +3392,9 @@ semantic_analysis_ui_content <- function() {
                 "category_plot_type",
                 "Plot type",
                 choices = c(
-                  "Bar Chart" = "bar",
-                  "Box Plot" = "box",
-                  "Violin Plot" = "violin"
+                  "Bar chart" = "bar",
+                  "Box plot" = "box",
+                  "Violin plot" = "violin"
                 ),
                 selected = "bar"
               )
@@ -4141,7 +4142,7 @@ qualitative_coding_ui_content <- function() {
                class = "qc-tip"),
         tags$hr(),
         downloadButton("qc_labels_download", "Download Labels", class = "btn-default btn-block",
-                       title = "Excel file with dropdowns for custom_label and coder2_check"),
+                       title = "One-sheet Excel file: custom_label to edit, coder2_check to pick agree or revise"),
         fileInput("qc_labels_upload", "Upload coded labels (.xlsx)", accept = ".xlsx"),
         tags$hr(),
         actionButton("qc_labels_confirm", "Confirm Themes", class = "btn-default btn-block",
@@ -4189,7 +4190,7 @@ qualitative_coding_ui_content <- function() {
       conditionalPanel(
         condition = "input.qual_coding_tabs == 'qc_annotate'",
         tags$h5(strong("Annotate units"), style = "color: #4269BF; margin-bottom: 10px;"),
-        tags$div(title = "Units in no group are loose",
+        tags$div(title = "Units in no group are loose.",
                  selectInput("qc_ann_source", "Show units from",
                              choices = c("Loose units (no group)" = "loose", "Blind holdout" = "holdout"))),
         textAreaInput("qc_ann_memo", "Memo on this unit", rows = 3, width = "100%"),
@@ -4243,7 +4244,7 @@ qualitative_coding_ui_content <- function() {
         sliderInput("qc_n_docs", "Rows to code", min = 1, max = 500, value = 20, step = 1),
         conditionalPanel(
           condition = "output.has_topic_assignments == true",
-          tags$div(title = "Draws proportionally from each topic instead of taking the first documents",
+          tags$div(title = "Draw proportionally from each topic instead of taking the first documents",
                    checkboxInput("qc_stratify_by_topic", "Spread the sample across topics", value = TRUE))
         )
       ),
@@ -4253,7 +4254,7 @@ qualitative_coding_ui_content <- function() {
           class = "ai-provider",
           tags$summary("AI provider", tags$span(class = "ai-provider-name")),
           radioButtons(
-            "qc_provider", "AI Provider",
+            "qc_provider", "AI provider",
             choices = .llm_provider_choices_local,
             selected = .llm_provider_default,
             inline = FALSE
@@ -4261,12 +4262,12 @@ qualitative_coding_ui_content <- function() {
           conditionalPanel(
             condition = "input.qc_provider == 'openai'",
             selectizeInput(
-              "qc_openai_model", "OpenAI Model",
+              "qc_openai_model", "OpenAI model",
               choices = c("GPT-6 Luna" = "gpt-6-luna"),
               selected = NULL,
               options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
             ),
-            .password_input("qc_openai_api_key", "API Key", placeholder = "sk-..."),
+            .password_input("qc_openai_api_key", "API key", placeholder = "sk-..."),
             conditionalPanel(
               condition = "output.has_openai_key",
               tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -4276,12 +4277,12 @@ qualitative_coding_ui_content <- function() {
           conditionalPanel(
             condition = "input.qc_provider == 'gemini'",
             selectizeInput(
-              "qc_gemini_model", "Gemini Model",
-              choices = c("Gemini 3.5 Flash Lite (Default, economy, lower agreement)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
+              "qc_gemini_model", "Gemini model",
+              choices = c("Gemini 3.5 Flash Lite (default, economy, lower agreement)" = "gemini-3.5-flash-lite", "Gemini 3.8 Flash" = "gemini-3.8-flash"),
               selected = NULL,
               options = list(create = TRUE, placeholder = "Default model", onInitialize = I("function() { this.setValue(\"\"); }"))
             ),
-            .password_input("qc_gemini_api_key", "API Key", placeholder = "AIza..."),
+            .password_input("qc_gemini_api_key", "API key", placeholder = "AIza..."),
             conditionalPanel(
               condition = "output.has_gemini_key",
               tags$div(style = "color: #0C795A; font-size: var(--font-size-sm); margin-top: -8px; margin-bottom: 8px;",
@@ -4492,7 +4493,7 @@ qualitative_coding_ui_content <- function() {
               DT::dataTableOutput("qc_suggest_preview"),
               br(),
               h4("Review"),
-              radioButtons("qc_review_view", NULL, choices = c("Table" = "table", "One Unit" = "card"),
+              radioButtons("qc_review_view", NULL, choices = c("Table" = "table", "One unit" = "card"),
                            selected = "table", inline = TRUE),
               conditionalPanel("input.qc_review_view == 'table'", DT::dataTableOutput("qc_review_table")),
               conditionalPanel("input.qc_review_view == 'card'", uiOutput("qc_review_card"))

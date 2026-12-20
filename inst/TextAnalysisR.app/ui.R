@@ -45,7 +45,7 @@ ui <- fluidPage(
   shinybusy::add_busy_spinner(
     spin = "fading-circle",
     position = "full-page",
-    color = "#337ab7",
+    color = "#4269BF",
     height = "100px",
     width = "100px"
   ),
@@ -77,7 +77,7 @@ ui <- fluidPage(
     tags$meta(`http-equiv` = "X-XSS-Protection", content = "1; mode=block"),
     tags$meta(`http-equiv` = "Referrer-Policy", content = "no-referrer-when-downgrade"),
 
-    tags$meta(name = "theme-color", content = "#337ab7"),
+    tags$meta(name = "theme-color", content = "#4269BF"),
 
     # Font Awesome icons (preload to avoid render-blocking)
     tags$link(
@@ -314,16 +314,16 @@ ui <- fluidPage(
             tags$span("OPTIONAL", style = "display: inline-block; background-color: #6c757d; color: white; padding: 2px 8px; border-radius: 3px; font-size: var(--font-size-sm); margin: 4px 0 6px 8px;"),
             style = "color: #4269BF; margin-bottom: 10px;"
           ),
-          tags$p(class = "text-muted", style = "font-size: 16px;", "Keys here apply to all AI features."),
-          .password_input("global_openai_api_key", "OpenAI API Key", placeholder = "sk-..."),
-          .password_input("global_gemini_api_key", "Gemini API Key", placeholder = "AIza..."),
-          tags$p(class = "text-muted", style = "font-size: 16px;", "OpenAI and Gemini receive your text; Ollama stays local."),
+          tags$p(class = "qc-tip", "Keys here apply to all AI features."),
+          .password_input("global_openai_api_key", "OpenAI API key", placeholder = "sk-..."),
+          .password_input("global_gemini_api_key", "Gemini API key", placeholder = "AIza..."),
+          tags$p(class = "qc-tip", "OpenAI and Gemini receive your text; Ollama stays local."),
           tags$hr(),
           tags$h5(
             HTML("<strong>Usage Log</strong>"),
             style = "color: #4269BF; margin-bottom: 10px;"
           ),
-          tags$p(class = "text-muted", style = "font-size: 16px;", "Models used, for your methods section."),
+          tags$p(class = "qc-tip", "Models used, for your methods section."),
           downloadButton("download_ai_log", "Download", title = "Download AI log (CSV)", class = "btn-secondary btn-block")
         ),
         mainPanel(
@@ -350,11 +350,6 @@ ui <- fluidPage(
                   )
                 ),
                 tags$tbody(
-                  tags$tr(
-                    tags$td("Stopword Language Detection"),
-                    tags$td("OpenAI, Gemini (falls back to a local heuristic without a key)"),
-                    tags$td("Preprocess")
-                  ),
                   tags$tr(
                     tags$td("Document Similarity"),
                     tags$td("Sentence Transformers, OpenAI, Gemini"),
@@ -442,9 +437,9 @@ ui <- fluidPage(
             "Dataset",
             choices = c(
               "Select a dataset" = "",
-              "Upload an Example Dataset",
-              "Upload Your File",
-              "Copy and Paste Text"
+              "Upload an example dataset" = "Upload an Example Dataset",
+              "Upload your file" = "Upload Your File",
+              "Copy and paste text" = "Copy and Paste Text"
             ),
             selected = "",
             options = list(placeholder = "Select dataset", loadThrottle = 0)
@@ -456,7 +451,7 @@ ui <- fluidPage(
           ),
           conditionalPanel(
             condition = "input.dataset_choice != 'Upload Your File'",
-            tags$p("Choose Upload Your File to browse.",
+            tags$p("Choose Upload your file to browse.",
                    style = "font-size: var(--font-size-sm); color: #475569; margin-top: -8px;")
           ),
           conditionalPanel(
@@ -508,7 +503,7 @@ Supports:
               div(style = "flex: 1;",
                 actionButton("add_paste", "Add", class = "btn-primary btn-block", icon = icon("plus"))),
               div(style = "flex: 1;",
-                actionButton("clear_pastes", "Reset corpus", class = "btn-default btn-block"))
+                actionButton("clear_pastes", "Reset Corpus", class = "btn-default btn-block"))
             ),
             uiOutput("paste_manifest")
           ),
@@ -709,7 +704,7 @@ Supports:
                 style = "color: #4269BF; margin: 0;"
               ),
               actionLink("showDFMInfo", tags$i(class = "fas fa-info-circle"),
-                        style = "color: #337ab7; font-size: 16px;",
+                        style = "color: #4269BF; font-size: 16px;",
                         title = "DFM guide")
             ),
             div(
@@ -750,7 +745,7 @@ Supports:
             ),
             div(
               style = "margin-top: -8px; margin-bottom: 12px;",
-              actionLink("detect_stopwords_language", "Detect from corpus", icon = .ai_mark(),
+              actionLink("detect_stopwords_language", "Detect from corpus", icon = icon("language"),
                          style = "font-size: 16px;")
             ),
             tags$details(
@@ -783,7 +778,7 @@ Supports:
           ),
           conditionalPanel(
             condition = "input.conditioned > 1",
-            actionButton("reset_pipeline", "Reset steps",
+            actionButton("reset_pipeline", "Reset Steps",
               class = "btn-warning btn-block", icon = icon("rotate-left"))
           )
         ),
