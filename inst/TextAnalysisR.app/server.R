@@ -1354,7 +1354,8 @@ server <- shinyServer(function(input, output, session) {
           listed_vars = input$show_vars
         )
 
-        TextAnalysisR:::show_completion_notification(paste("Combined", length(input$show_vars), "columns."))
+        TextAnalysisR:::show_completion_notification(
+          if (length(input$show_vars) == 1) "Text column ready." else sprintf("Combined %d columns.", length(input$show_vars)))
         if (isTRUE(input$mask_personal)) {
           masked <- TextAnalysisR::mask_personal_info(united_data$united_texts)
           counts <- attr(masked, "masked")
