@@ -21147,6 +21147,7 @@ NULL
 
   qc_codebook <- reactiveVal(NULL)
   qc_codebook_source <- reactiveVal(character(0))
+  qc_pending_codebook <- reactiveVal(NULL)
   qc_suggestions <- reactiveVal(NULL)
   qc_coded_texts <- reactiveVal(NULL)
   residue_texts <- reactiveVal(NULL)
@@ -21214,8 +21215,29 @@ NULL
     cb[] <- lapply(cb, function(col) ifelse(is.na(col), NA_character_, as.character(col)))
     if (!"theme" %in% names(cb)) cb$theme <- NA_character_
     keep <- intersect(c("code", "llm_label", "definition", "example", "color", "theme"), names(cb))
-    qc_codebook(tibble::as_tibble(cb[, keep]))
-    qc_codebook_source(unique(c(qc_codebook_source(), "Uploaded")))
+    qc_pending_codebook(tibble::as_tibble(cb[, keep]))
+    shinyjs::reset("qc_codebook_file")
+    current <- qc_codebook()
+    n_current <- if (is.null(current)) 0 else sum(!is.na(current$code) & nzchar(current$code))
+    if (n_current == 0) {
+      qc_codebook(qc_pending_codebook())
+      qc_codebook_source("Uploaded")
+      return()
+    }
+    showModal(modalDialog(
+      sprintf("Replace the current codebook (%d %s) with the uploaded file? Codes, definitions and edits not in the file will be removed.",
+              n_current, if (n_current == 1) "code" else "codes"),
+      footer = tagList(modalButton("Cancel"),
+                       actionButton("qc_confirm_codebook_replace", "Replace", class = "btn-primary"))))
+  })
+
+  observeEvent(input$qc_confirm_codebook_replace, {
+    removeModal()
+    req(qc_pending_codebook())
+    if (qc_block_locked()) return()
+    qc_codebook(qc_pending_codebook())
+    qc_codebook_source("Uploaded")
+    qc_pending_codebook(NULL)
   })
 
   observeEvent(input$qc_add_code, {
@@ -21763,7 +21785,7 @@ NULL
     s$status[accepted] <- "accepted"
     qc_suggestions(s)
     qc_log_read(unique(s$unit_id[accepted]), "review")
-    showNotification(sprintf("Accepted %d codes.", sum(accepted)), type = "message", duration = 5)
+    showNotification(sprintf("Accepted %d %s.", sum(accepted), if (sum(accepted) == 1) "code" else "codes"), type = "message", duration = 5)
   })
 
   qc_accepted <- reactive({
@@ -22047,7 +22069,8 @@ NULL
     pending <- if (is.null(s)) 0 else sum(s$status == "pending" & !is.na(s$code))
     overall <- qc_agreement()$overall
     alpha <- if (is.null(overall)) NA else overall$estimate[overall$metric %in% "alpha"][1]
-    parts <- c(sprintf("%d codes", sum(nzchar(cb$code))),
+    n_codes <- sum(nzchar(cb$code))
+    parts <- c(sprintf("%d %s", n_codes, if (n_codes == 1) "code" else "codes"),
                sprintf("%d %s coded", n_units, if (n_units == 1) "unit" else "units"),
                if (pending > 0) sprintf("%d AI codes to review", pending),
                if (!is.na(alpha)) sprintf("Krippendorff's alpha %.2f", alpha))

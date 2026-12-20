@@ -409,9 +409,10 @@ qc_codebook_line <- reactive({
   cb <- qc_codebook()
   src <- qc_codebook_source()
   if (is.null(cb) || nrow(cb) == 0) return(tagList(qc_tag("None", "qc-tag-plain")))
+  n_codes <- sum(nzchar(cb$code))
   tagList(lapply(if (length(src)) src else "Project file",
                  function(x) qc_tag(x, if (grepl("^Topic labels", x)) "qc-tag-topic" else "qc-tag-plain")),
-          sprintf("%d codes", sum(nzchar(cb$code))))
+          sprintf("%d %s", n_codes, if (n_codes == 1) "code" else "codes"))
 })
 
 output$qc_src_codebook <- renderUI(div(class = "qc-route", qc_src_row("Source", qc_codebook_line())))
@@ -1235,8 +1236,9 @@ observeEvent(input$qc_ann_save_memo, {
 output$qc_lock_status <- renderUI({
   locked <- qc_project()$codebook_locked
   if (is.null(locked)) return(NULL)
+  n_codes <- sum(nzchar(qc_project()$codebook$code))
   tags$p(class = "qc-tip", title = format(locked, "Locked %Y-%m-%d %H:%M"),
-            icon("lock"), sprintf(" Locked · %d codes", sum(nzchar(qc_project()$codebook$code))))
+            icon("lock"), sprintf(" Locked · %d %s", n_codes, if (n_codes == 1) "code" else "codes"))
 })
 
 output$qc_codebook_locked <- reactive(qc_locked_rv())
