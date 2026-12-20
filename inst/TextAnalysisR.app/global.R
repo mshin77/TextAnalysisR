@@ -1251,11 +1251,8 @@ topic_modeling_ui_content <- function() {
             ),
 
             actionButton("embedding_run", "Run Model", class = "btn-primary btn-block"),
-            conditionalPanel(
-              condition = "input.embedding_backend == 'r'",
-              actionButton("embedding_stability", "Check Stability", class = "btn-default btn-block", style = "margin-top: 8px;"),
-              tags$p("Refits with five seeds on the same embeddings.", class = "qc-tip")
-            ),
+            actionButton("embedding_stability", "Check Stability", class = "btn-default btn-block", style = "margin-top: 8px;"),
+            tags$p("Refits with five seeds on the same embeddings.", class = "qc-tip"),
 
             conditionalPanel(
               condition = "output.has_embedding_categories == true",

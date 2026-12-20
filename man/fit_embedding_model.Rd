@@ -121,6 +121,8 @@ character vector. Applies to the "umap_hdbscan" method with the Python backend.}
 }
 \value{
 A list containing topic assignments, topic keywords, and quality metrics.
+With the Python "umap_hdbscan" backend, \code{cluster_assignments} holds the
+HDBSCAN clusters before outlier reassignment (0 = noise).
 }
 \description{
 This function performs embedding-based topic modeling using transformer embeddings

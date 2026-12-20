@@ -951,6 +951,8 @@ run_neural_topics_internal <- function(texts, n_topics = 10, hidden_layers = 2,
 #'   character vector. Applies to the "umap_hdbscan" method with the Python backend.
 #'
 #' @return A list containing topic assignments, topic keywords, and quality metrics.
+#'   With the Python "umap_hdbscan" backend, `cluster_assignments` holds the
+#'   HDBSCAN clusters before outlier reassignment (0 = noise).
 #'
 #' @concept topic-modeling
 #' @seealso [get_best_embeddings()] to supply precomputed embeddings; [generate_topic_labels()] for AI-suggested topic names; [find_optimal_k()] for an STM-based alternative
@@ -1238,6 +1240,7 @@ fit_embedding_model <- function(texts,
 
         list(
           topic_assignments = topic_assignments,
+          cluster_assignments = as.integer(unlist(topic_assignments_raw)) + 1L,
           topic_keywords = topic_keywords_list,
           topic_keyword_scores = topic_keyword_scores_list,
           embeddings = embeddings_matrix,

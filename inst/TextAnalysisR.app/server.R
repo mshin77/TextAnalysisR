@@ -19006,9 +19006,21 @@ NULL
     }
     showNotification("Refitting with five seeds...", type = "message", duration = NULL, id = "embedding_stability_note")
     on.exit(removeNotification("embedding_stability_note"), add = TRUE)
-    res <- tryCatch(TextAnalysisR::assess_embedding_stability(
+    stability_model <- if (is.null(emb)) pick_model(input$topic_embedding_st_model, "all-MiniLM-L6-v2") else embeddings_cache$model
+    res <- if (identical(input$embedding_backend, "python")) tryCatch(TextAnalysisR::assess_embedding_stability(
+      texts, n_runs = 5, embedding_model = stability_model,
+      precomputed_embeddings = emb, verbose = FALSE, base_seed = input$embedding_seed %||% 123,
+      method = "umap_hdbscan", backend = "python",
+      umap_neighbors = input$embedding_umap_neighbors,
+      umap_n_components = input$embedding_umap_n_components %||% 5,
+      umap_min_dist = input$embedding_umap_min_dist,
+      umap_metric = input$embedding_umap_metric %||% "cosine",
+      min_topic_size = input$embedding_min_topic_size,
+      cluster_selection_method = input$embedding_cluster_selection %||% "eom",
+      min_samples = if (is.na(input$embedding_min_samples %||% NA)) NULL else input$embedding_min_samples),
+      error = function(e) e) else tryCatch(TextAnalysisR::assess_embedding_stability(
       texts, n_runs = 5,
-      embedding_model = if (is.null(emb)) pick_model(input$topic_embedding_st_model, "all-MiniLM-L6-v2") else embeddings_cache$model,
+      embedding_model = stability_model,
       precomputed_embeddings = if (from_api) emb, verbose = FALSE,
       method = paste0(input$embedding_dimred_method %||% "umap", "_", input$embedding_method_r %||% "dbscan"),
       backend = "r",

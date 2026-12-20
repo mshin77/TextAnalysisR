@@ -362,7 +362,7 @@ qc_units <- reactive({
   ids <- names(texts) %||% paste0("u", seq_along(texts))
   clean <- gsub("\r\n?", "\n", unname(as.character(texts)))
   list(ids = as.character(ids), texts = stats::setNames(clean, ids),
-       emb = emb, groups0 = as.character(model$topic_assignments))
+       emb = emb, groups0 = as.character(model$cluster_assignments %||% model$topic_assignments))
 })
 
 qc_detection <- reactive({
