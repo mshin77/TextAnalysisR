@@ -1359,3 +1359,246 @@ qc_project_codes <- function(p, holdout_only) {
   if (holdout_only && nrow(p$holdout) > 0) a <- a[a$unit_id %in% p$holdout$unit_id, , drop = FALSE]
   a[, c("doc_id", "unit_id", "start", "end", "code", "coder", "confidence", "status")]
 }
+
+# topic label table
+
+qc_labels_llm <- reactiveVal(NULL)
+qc_labels_rv <- reactiveVal(NULL)
+qc_labels_version <- reactiveVal(0L)
+qc_labels_confirm_rv <- reactiveVal(NULL)
+
+qc_label_inputs <- reactive({
+  model <- topic_model_result()
+  is_stm <- identical(topic_model_type(), "stm")
+  u <- if (is_stm) qc_stm_units() else qc_units()
+  if (is.null(model) || is.null(u)) return(NULL)
+  assigned <- if (is_stm) u$groups0 else as.character(model$topic_assignments)
+  clustered <- if (is_stm) u$groups0 else as.character(model$cluster_assignments %||% model$topic_assignments)
+  topics <- dplyr::na_if(paste0("g", assigned), "g0")
+  stm_words <- if (is_stm) stm::labelTopics(model, n = 10)$prob else NULL
+  keywords <- if (is_stm) split(stm_words, row(stm_words)) else model$topic_keywords
+  scores <- if (is_stm) NULL else model$topic_keyword_scores[names(keywords)]
+  word_tab <- tibble::tibble(topic = paste0("g", rep(names(keywords), lengths(keywords))),
+                             word = unlist(keywords),
+                             score = unlist(scores) %||% NA_real_)
+  word_tab$word <- dplyr::if_else(is.na(word_tab$score), word_tab$word, sprintf("%s (%.3f)", word_tab$word, word_tab$score))
+  top_words <- tibble::deframe(dplyr::summarize(word_tab, words = paste(word, collapse = ", "), .by = topic))
+  list(ids = u$ids, texts = u$texts, vectors = u$emb, topics = stats::setNames(topics, u$ids),
+       core = clustered != "0" & !is.na(topics), top_words = top_words,
+       participants = sub("\\..*$", "", u$ids), model_name = if (is_stm) "STM" else "BERTopic")
+})
+
+output$has_qc_labels <- reactive(!is.null(qc_label_inputs()))
+outputOptions(output, "has_qc_labels", suspendWhenHidden = FALSE)
+
+observe({
+  inp <- qc_label_inputs()
+  req(inp)
+  fresh <- TextAnalysisR::topic_label_table(inp$texts, inp$topics, inp$vectors, core = inp$core,
+                                            labels = qc_labels_llm(), top_words = inp$top_words,
+                                            participants = inp$participants, n_examples = 10)
+  old <- isolate(qc_labels_rv())
+  row <- match(fresh$topic, old$topic)
+  edited <- !is.na(row) & old$custom_label[row] != dplyr::coalesce(old$llm_label[row], "")
+  fresh$custom_label[edited] <- old$custom_label[row[edited]]
+  fresh$coder2_check <- dplyr::coalesce(old$coder2_check[row], "")
+  fresh$coder2_note <- dplyr::coalesce(old$coder2_note[row], "")
+  qc_labels_rv(fresh)
+  qc_labels_confirm_rv(NULL)
+  qc_labels_version(isolate(qc_labels_version()) + 1L)
+})
+
+output$qc_labels_source <- renderUI({
+  inp <- qc_label_inputs()
+  tab <- qc_labels_rv()
+  if (is.null(inp) || is.null(tab)) return(div(class = "qc-route", qc_src_row("Model", qc_tag("None", "qc-tag-plain"))))
+  div(class = "qc-route",
+      qc_src_row("Model", qc_tag(inp$model_name, "qc-tag-topic"),
+                 sprintf("%d topics, %d units", nrow(tab), length(inp$ids))))
+})
+
+observeEvent(input$qc_labels_suggest, {
+  inp <- qc_label_inputs()
+  req(inp)
+  provider <- input$qc_provider %||% "openai"
+  model <- switch(provider, openai = input$qc_openai_model, gemini = input$qc_gemini_model, NULL)
+  if (!gate_rate_limit("Topic Labels")) return()
+  api_key <- get_api_key(provider, input[[paste0("qc_", provider, "_api_key")]])
+  if (!check_api_key(api_key, provider, "Topic Labels")) return()
+  spend_ai_call("Topic Labels", provider, model)
+  context <- trimws(input$qc_labels_context %||% "")
+  core_topics <- dplyr::if_else(inp$core, inp$topics, NA_character_)
+  TextAnalysisR:::show_loading_notification("Suggesting topic labels...", id = "qcTopicLabels")
+  labels <- tryCatch({
+    evidence <- TextAnalysisR::group_evidence(inp$vectors, core_topics, unit_ids = inp$ids, seed = 2026)
+    TextAnalysisR::suggest_group_labels(evidence, core_topics, inp$texts,
+                                        context = if (nzchar(context)) context else NULL,
+                                        provider = provider, model = if (nzchar(model %||% "")) model else NULL,
+                                        api_key = api_key, seed = 2026)
+  }, error = function(e) {
+    showNotification(paste("Topic labels error:", conditionMessage(e)), type = "error", duration = 10)
+    NULL
+  })
+  TextAnalysisR:::remove_notification_by_id("qcTopicLabels")
+  req(labels)
+  qc_labels_llm(labels)
+  showNotification("Labels suggested.", type = "message", duration = 4)
+})
+
+output$qc_labels_table <- DT::renderDataTable({
+  qc_labels_version()
+  tab <- isolate(qc_labels_rv())
+  req(tab)
+  DT::datatable(tab[, c("topic", "sentences", "llm_label", "custom_label", "coder2_check", "coder2_note")],
+                rownames = FALSE, selection = list(mode = "single", selected = 1),
+                colnames = c("Topic", "Sentences", "LLM label", "custom_label", "coder2_check", "coder2_note"),
+                options = list(pageLength = 25, dom = "tip", ordering = FALSE))
+})
+
+qc_labels_proxy <- DT::dataTableProxy("qc_labels_table")
+
+observeEvent(qc_labels_rv(), {
+  tab <- qc_labels_rv()
+  DT::replaceData(qc_labels_proxy,
+                  tab[, c("topic", "sentences", "llm_label", "custom_label", "coder2_check", "coder2_note")],
+                  rownames = FALSE, resetPaging = FALSE, clearSelection = "none")
+})
+
+qc_labels_row <- reactive(input$qc_labels_table_rows_selected %||% 1L)
+
+output$qc_labels_editor <- renderUI({
+  qc_labels_version()
+  i <- qc_labels_row()
+  tab <- isolate(qc_labels_rv())
+  req(tab, i <= nrow(tab))
+  choices <- unique(c(tab$llm_label, tab$custom_label))
+  choices <- choices[!is.na(choices) & nzchar(choices)]
+  examples <- unlist(tab[i, paste0("sentence_", 1:5)[paste0("sentence_", 1:5) %in% names(tab)]])
+  div(
+    class = "qc-label-editor",
+    tags$h4(sprintf("%s: %d sentences", tab$topic[i], tab$sentences[i])),
+    tagAppendAttributes(textInput("qc_labels_custom", "custom_label", value = tab$custom_label[i], width = "100%"),
+                        list = "qc_labels_choices", .cssSelector = "input"),
+    tags$datalist(id = "qc_labels_choices", lapply(choices, function(x) tags$option(value = x))),
+    radioButtons("qc_labels_check", "coder2_check", choices = c("Not checked" = "", "agree", "revise"),
+                 selected = tab$coder2_check[i], inline = TRUE),
+    textInput("qc_labels_note", "coder2_note", value = tab$coder2_note[i], width = "100%",
+              placeholder = "Why it changed"),
+    tags$p(class = "qc-tip", tags$strong("Top words: "), tab$top_words[i]),
+    tags$ol(class = "qc-units", lapply(examples[!is.na(examples)], tags$li))
+  )
+})
+
+qc_labels_set <- function(column, value) {
+  tab <- qc_labels_rv()
+  i <- qc_labels_row()
+  req(tab, i <= nrow(tab))
+  if (identical(tab[[column]][i], value)) return()
+  tab[[column]][i] <- value
+  qc_labels_rv(tab)
+  qc_labels_confirm_rv(NULL)
+}
+
+observeEvent(input$qc_labels_custom, qc_labels_set("custom_label", trimws(input$qc_labels_custom)), ignoreInit = TRUE)
+observeEvent(input$qc_labels_check, qc_labels_set("coder2_check", input$qc_labels_check), ignoreInit = TRUE)
+observeEvent(input$qc_labels_note, qc_labels_set("coder2_note", input$qc_labels_note), ignoreInit = TRUE)
+
+output$qc_labels_agreement <- renderUI({
+  tab <- qc_labels_rv()
+  req(tab)
+  has_llm <- !is.na(tab$llm_label)
+  checked <- tab$coder2_check %in% c("agree", "revise")
+  if (!any(has_llm)) return(tags$p(class = "qc-tip", "Suggest labels, upload a coded file, or type a custom_label for each topic."))
+  tags$p(class = "qc-tip",
+         sprintf("Coder 1 kept %d of %d LLM labels. Coder 2 agreed with %d of %d checked labels. %d themes.",
+                 sum(tab$custom_label[has_llm] == tab$llm_label[has_llm]), sum(has_llm),
+                 sum(tab$coder2_check == "agree"), sum(checked),
+                 length(unique(tab$custom_label[nzchar(tab$custom_label)]))))
+})
+
+output$qc_labels_download <- downloadHandler(
+  filename = function() "topic-labels.xlsx",
+  content = function(file) TextAnalysisR::write_label_workbook(qc_labels_rv(), file)
+)
+
+observeEvent(input$qc_labels_upload, {
+  tab <- qc_labels_rv()
+  req(tab)
+  path <- input$qc_labels_upload$datapath
+  sheet <- if ("topics" %in% readxl::excel_sheets(path)) "topics" else 1
+  coded <- readxl::read_excel(path, sheet = sheet, col_types = "text")
+  needed <- c("topic", "custom_label", "coder2_check", "coder2_note")
+  if (!all(needed %in% names(coded))) {
+    showNotification("The file needs topic, custom_label, coder2_check and coder2_note columns.",
+                     type = "error", duration = 10)
+    return()
+  }
+  row <- match(tab$topic, coded$topic)
+  tab$llm_label <- dplyr::coalesce(tab$llm_label, coded$llm_label[row])
+  tab$llm_definition <- dplyr::coalesce(tab$llm_definition, coded$llm_definition[row])
+  tab$custom_label <- dplyr::coalesce(coded$custom_label[row], tab$custom_label)
+  tab$coder2_check <- dplyr::coalesce(coded$coder2_check[row], "")
+  tab$coder2_note <- dplyr::coalesce(coded$coder2_note[row], "")
+  qc_labels_rv(tab)
+  qc_labels_confirm_rv(NULL)
+  qc_labels_version(qc_labels_version() + 1L)
+  showNotification(sprintf("Labels loaded for %d topics.", sum(!is.na(row))), type = "message", duration = 4)
+})
+
+observeEvent(input$qc_labels_confirm, {
+  inp <- qc_label_inputs()
+  tab <- qc_labels_rv()
+  req(inp, tab)
+  theme <- tab$custom_label[match(inp$topics, tab$topic)]
+  keep <- !is.na(theme) & nzchar(theme)
+  if (length(unique(theme[keep])) < 2) {
+    showNotification("Give at least two topics a custom_label first.", type = "warning", duration = 7)
+    return()
+  }
+  feature_sets <- list(`TF-IDF words` = TextAnalysisR::tfidf_features(inp$texts[keep], min_docfreq = 2),
+                       `Embeddings` = inp$vectors[keep, , drop = FALSE])
+  rows <- list()
+  for (features in names(feature_sets)) {
+    result <- tryCatch(
+      TextAnalysisR::validate_categories(feature_sets[[features]], theme[keep], method = "glmnet",
+                                         folds = 5, seed = 123),
+      error = function(e) {
+        showNotification(conditionMessage(e), type = "error", duration = 10)
+        NULL
+      })
+    req(result)
+    levels_use <- sort(unique(result$predictions$actual))
+    result$kappa <- irr::kappa2(cbind(match(result$predictions$actual, levels_use),
+                                      match(result$predictions$predicted, levels_use)))$value
+    result$features <- features
+    rows[[features]] <- result
+  }
+  rows$majority <- max(table(theme[keep])) / sum(keep)
+  qc_labels_confirm_rv(rows)
+})
+
+output$qc_labels_confirmation <- renderUI({
+  rows <- qc_labels_confirm_rv()
+  req(rows)
+  words <- rows[["TF-IDF words"]]
+  vectors <- rows[["Embeddings"]]
+  overall <- data.frame(Features = c(words$features, vectors$features),
+                        Accuracy = round(c(words$overall$accuracy, vectors$overall$accuracy), 2),
+                        `Macro F1` = round(c(words$overall$macro_f1, vectors$overall$macro_f1), 2),
+                        `Cohen's κ` = round(c(words$kappa, vectors$kappa), 2), check.names = FALSE)
+  by_theme <- merge(data.frame(Theme = words$by_category$category, Sentences = words$by_category$support,
+                               `F1, words` = round(words$by_category$f1, 2), check.names = FALSE),
+                    data.frame(Theme = vectors$by_category$category,
+                               `F1, embeddings` = round(vectors$by_category$f1, 2), check.names = FALSE),
+                    by = "Theme")
+  by_theme <- by_theme[order(-by_theme$Sentences), ]
+  tagList(
+    tags$h4("Pattern Confirmation"),
+    tags$p(class = "qc-tip",
+           sprintf("Elastic-net classifier, 5-fold CV. Guessing the largest theme gives %.2f. Themes with low F1 on both go back to labeling to merge or rename.",
+                   rows$majority)),
+    DT::datatable(overall, rownames = FALSE, options = list(dom = "t", ordering = FALSE)),
+    tags$br(),
+    DT::datatable(by_theme, rownames = FALSE, options = list(pageLength = 25, dom = "tip"))
+  )
+})

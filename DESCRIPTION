@@ -55,6 +55,7 @@ Suggests:
     dbscan,
     digest,
     ggwordcloud,
+    glmnet,
     httr,
     irr,
     jsonlite,

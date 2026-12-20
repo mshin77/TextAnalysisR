@@ -4126,11 +4126,27 @@ qualitative_coding_ui_content <- function() {
   tags$p(class = "qc-autosave-note", textOutput("qc_autosave_note", inline = TRUE)),
   uiOutput("qc_file_banner"),
   uiOutput("qc_restore_banner"),
-  uiOutput("qc_holdout_notice"),
+  conditionalPanel("input.qual_coding_tabs != 'qc_labels'", uiOutput("qc_holdout_notice")),
   sidebarLayout(
     sidebarPanel(
       width = 3,
       class = "sidebar-panel qc-sidebar",
+      conditionalPanel(
+        condition = "input.qual_coding_tabs == 'qc_labels'",
+        tags$h5(strong("Label the topics"), style = "color: #4269BF; margin-bottom: 10px;"),
+        uiOutput("qc_labels_source"),
+        textInput("qc_labels_context", "Texts are", placeholder = "e.g., survey responses from teachers"),
+        actionButton("qc_labels_suggest", "Suggest Labels", class = "btn-primary btn-block", icon = .ai_mark()),
+        tags$p("Each topic's label starts as the AI label. Keep it, pick another topic's label to merge, or type a new one.",
+               class = "qc-tip"),
+        tags$hr(),
+        downloadButton("qc_labels_download", "Download Labels", class = "btn-default btn-block",
+                       title = "Excel file with dropdowns for custom_label and coder2_check"),
+        fileInput("qc_labels_upload", "Upload coded labels (.xlsx)", accept = ".xlsx"),
+        tags$hr(),
+        actionButton("qc_labels_confirm", "Confirm Themes", class = "btn-default btn-block",
+                     title = "Cross-validated elastic net on words and on embeddings")
+      ),
       conditionalPanel(
         condition = "input.qual_coding_tabs == 'qc_ruling'",
         tags$h5(strong("Rule on the groups"), style = "color: #4269BF; margin-bottom: 10px;"),
@@ -4229,7 +4245,10 @@ qualitative_coding_ui_content <- function() {
           condition = "output.has_topic_assignments == true",
           tags$div(title = "Draws proportionally from each topic instead of taking the first documents",
                    checkboxInput("qc_stratify_by_topic", "Spread the sample across topics", value = TRUE))
-        ),
+        )
+      ),
+      conditionalPanel(
+        condition = "input.qual_coding_tabs == 'qc_ai' || input.qual_coding_tabs == 'qc_labels'",
         tags$details(
           class = "ai-provider",
           tags$summary("AI provider", tags$span(class = "ai-provider-name")),
@@ -4269,7 +4288,10 @@ qualitative_coding_ui_content <- function() {
                 icon("check-circle"), " Key stored. Enter new key to override.")
             )
           )
-        ),
+        )
+      ),
+      conditionalPanel(
+        condition = "input.qual_coding_tabs == 'qc_ai'",
         actionButton("qc_suggest", "Suggest Codes", class = "btn-primary btn-block", icon = .ai_mark())
       ),
       conditionalPanel(
@@ -4364,6 +4386,29 @@ qualitative_coding_ui_content <- function() {
       uiOutput("qc_progress"),
       tabsetPanel(
         id = "qual_coding_tabs",
+        selected = "qc_labels",
+        tabPanel(
+          "Labels",
+          value = "qc_labels",
+          div(
+            style = "padding: 20px;",
+            conditionalPanel(
+              condition = "output.has_qc_labels == true",
+              uiOutput("qc_labels_agreement"),
+              DT::dataTableOutput("qc_labels_table"),
+              uiOutput("qc_labels_editor"),
+              uiOutput("qc_labels_confirmation")
+            ),
+            conditionalPanel(
+              condition = "output.has_qc_labels == false",
+              .tab_placeholder(
+                tags$i(class = "fas fa-tags", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
+                "Needs a topic model from ", .hl("Topic Modeling"), ", BERTopic or STM.",
+                width = NULL
+              )
+            )
+          )
+        ),
         tabPanel(
           "Codebook",
           value = "qc_codebook",

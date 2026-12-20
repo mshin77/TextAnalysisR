@@ -335,3 +335,20 @@ test_that("discovery output feeds confirmation without a phantom category", {
   expect_equal(res$overall$n_excluded, 20)
   expect_equal(res$overall$n_categories, length(setdiff(unique(emitted), 0)))
 })
+
+test_that("tfidf_features gives unit-length word rows and zero rows for empty texts", {
+  texts <- c(a = "Tools help students read", b = "Students read with tools",
+             c = "Training helps teachers", d = "Teachers need training", e = "the and of")
+  x <- tfidf_features(texts)
+  expect_equal(rownames(x), names(texts))
+  expect_equal(unname(sqrt(rowSums(x[1:4, ]^2))), rep(1, 4))
+  expect_equal(sum(x["e", ]), 0)
+})
+
+test_that("validate_categories runs the penalized glmnet classifier", {
+  skip_if_not_installed("glmnet")
+  f <- .confirm_fixture(n_per = 40)
+  res <- validate_categories(f$x, f$y, method = "glmnet", folds = 4)
+  expect_equal(res$overall$method, "glmnet")
+  expect_gt(res$overall$accuracy, 0.5)
+})

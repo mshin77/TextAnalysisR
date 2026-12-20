@@ -16,7 +16,9 @@ NULL
 
 
 globalVariables(names = c(
-  ".", ".max_idx", ".row_idx", "categorical_var", "centrality", "col_idx",
+  ".", "unit_id", "unit_text", "similarity", "sentence", "participant",
+  "llm_label", "custom_label", "coder2_check", "coder2_note", "llm_definition", "sentences", "clustered_sentences", "participants",
+  ".max_idx", ".row_idx", "categorical_var", "centrality", "col_idx",
   "collocation", "community", "continuous_var", "cooccur_count", "correlation",
   "correlation_rounded", "degree_log", "document", "eigenvector", "emotion",
   "entity", "estimate", "feature", "frequency", "from", "generated_content", "group", "size_metric_log",

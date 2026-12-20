@@ -48,6 +48,14 @@
     k_use <- max(1L, min(as.integer(k), length(y_train) - 1L))
     return(as.character(withr::with_seed(seed, class::knn(x_train, x_test, cl = factor(y_train), k = k_use))))
   }
+  if (method == "glmnet") {
+    if (!requireNamespace("glmnet", quietly = TRUE)) {
+      stop("Package 'glmnet' is required for method = 'glmnet'.", call. = FALSE)
+    }
+    fit <- withr::with_seed(seed, glmnet::cv.glmnet(x_train, factor(y_train), family = "multinomial",
+                                                    alpha = 0.5, standardize = FALSE, nfolds = 5))
+    return(as.character(stats::predict(fit, newx = x_test, s = "lambda.min", type = "class")))
+  }
   if (!requireNamespace("nnet", quietly = TRUE)) {
     stop("Package 'nnet' is required for method = 'multinom'.", call. = FALSE)
   }
@@ -55,6 +63,37 @@
   df_train$.y <- factor(y_train)
   fit <- nnet::multinom(.y ~ ., data = df_train, trace = FALSE, MaxNWts = 1e6)
   return(as.character(stats::predict(fit, newdata = as.data.frame(x_test))))
+}
+
+#' @title Word Features for Pattern Confirmation
+#'
+#' @description
+#' Builds a TF-IDF word table, one row per text, to use as features in
+#' [validate_categories()]. Categories found by clustering embeddings are
+#' then tested on a different representation: a theme with high F1 on words
+#' has its own vocabulary, not only a region of the embedding space.
+#'
+#' @param texts Character vector of texts, one per unit.
+#' @param min_docfreq Keep words used in at least this many texts (default 2).
+#' @param stop_words Stop word list passed to [quanteda::stopwords()]
+#'   (default "en").
+#'
+#' @return A numeric matrix with one row per text and one column per word,
+#'   TF-IDF weighted and scaled to unit length; texts with no remaining words
+#'   are rows of zeros.
+#'
+#' @seealso [validate_categories()]
+#' @concept qualitative-coding
+#' @export
+tfidf_features <- function(texts, min_docfreq = 2, stop_words = "en") {
+  tokens <- quanteda::tokens(as.character(texts), remove_punct = TRUE, remove_numbers = TRUE)
+  tokens <- quanteda::tokens_remove(tokens, quanteda::stopwords(stop_words))
+  words <- quanteda::dfm_trim(quanteda::dfm(tokens), min_docfreq = min_docfreq, docfreq_type = "count")
+  x <- as.matrix(quanteda::dfm_tfidf(words))
+  norms <- sqrt(rowSums(x^2))
+  x <- x / ifelse(norms > 0, norms, 1)
+  rownames(x) <- names(texts)
+  return(x)
 }
 
 #' @title Confirm Categories With Supervised Learning
@@ -68,7 +107,10 @@
 #' @param embeddings Numeric matrix or data frame, one row per document.
 #' @param categories Category labels, one per row. `NA` and any value in
 #'   `unassigned` are excluded; place them first with [assign_noise()].
-#' @param method "knn" (default) or "multinom".
+#' @param method "knn" (default), "multinom" (unpenalized multinomial logistic
+#'   regression), or "glmnet" (elastic-net multinomial logistic regression,
+#'   alpha 0.5, features not rescaled, penalty chosen by 5-fold cross-validation
+#'   within each training fold; suited to many word features such as [tfidf_features()]).
 #' @param folds Cross-validation folds (default 5), stratified by category.
 #' @param k Neighbors for `method = "knn"` (default 5).
 #' @param balance "none" (default) or "downsample" to equalize category sizes
@@ -89,7 +131,7 @@
 #' @concept qualitative-coding
 #' @export
 validate_categories <- function(embeddings, categories,
-                                method = c("knn", "multinom"),
+                                method = c("knn", "multinom", "glmnet"),
                                 folds = 5, k = 5,
                                 balance = c("none", "downsample"),
                                 unassigned = 0,
