@@ -19007,9 +19007,11 @@ NULL
     showNotification("Refitting with five seeds...", type = "message", duration = NULL, id = "embedding_stability_note")
     on.exit(removeNotification("embedding_stability_note"), add = TRUE)
     stability_model <- if (is.null(emb)) pick_model(input$topic_embedding_st_model, "all-MiniLM-L6-v2") else embeddings_cache$model
+    fitted <- topic_model_result()
+    fitted_emb <- if (!is.null(fitted$embeddings) && nrow(fitted$embeddings) == length(texts)) fitted$embeddings else emb
     res <- if (identical(input$embedding_backend, "python")) tryCatch(TextAnalysisR::assess_embedding_stability(
-      texts, n_runs = 5, embedding_model = stability_model,
-      precomputed_embeddings = emb, verbose = FALSE, base_seed = input$embedding_seed %||% 123,
+      texts, n_runs = 5, embedding_model = fitted$embedding_model %||% stability_model,
+      precomputed_embeddings = fitted_emb, verbose = FALSE, base_seed = input$embedding_seed %||% 123,
       method = "umap_hdbscan", backend = "python",
       umap_neighbors = input$embedding_umap_neighbors,
       umap_n_components = input$embedding_umap_n_components %||% 5,
