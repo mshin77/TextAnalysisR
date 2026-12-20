@@ -333,6 +333,12 @@ embedding_labels <- generate_topic_labels(topics$topic_terms, provider = "openai
 | OpenAI | text-embedding-3-small, text-embedding-3-large | API key |
 | Gemini | gemini-embedding-001 | API key |
 
+For results that others can reproduce, set `seed`, and set
+`reduce_outliers = TRUE` with `outlier_strategy = "c-tf-idf"` to move
+outliers to their nearest topic and `stop_words = "english"` to keep
+stop words out of the topic keywords. The Shiny app offers the same
+settings for the Python backend.
+
 R backend methods follow `{dimred}_{clustering}` (e.g., `"umap_dbscan"`,
 `"tsne_kmeans"`, `"pca_hierarchical"`). See:
 [BERTopic](https://maartengr.github.io/BERTopic/) ·

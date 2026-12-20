@@ -1048,6 +1048,52 @@ topic_modeling_ui_content <- function() {
                   "Leaf (smaller, focused topics)" = "leaf"
                 ),
                 selected = "eom"
+              ),
+              checkboxInput(
+                "embedding_reduce_outliers",
+                "Reassign outliers to the nearest topic",
+                value = FALSE
+              ),
+              conditionalPanel(
+                condition = "input.embedding_reduce_outliers",
+                selectInput(
+                  "embedding_outlier_strategy",
+                  "Reassign by",
+                  choices = c(
+                    "c-TF-IDF (topic words)" = "c-tf-idf",
+                    "Embeddings (meaning)" = "embeddings",
+                    "Topic distributions" = "distributions",
+                    "HDBSCAN probabilities" = "probabilities"
+                  ),
+                  selected = "c-tf-idf"
+                ),
+                sliderInput(
+                  "embedding_outlier_threshold",
+                  "Minimum similarity to reassign (0 = reassign all)",
+                  value = 0,
+                  min = 0,
+                  max = 1,
+                  step = 0.05
+                )
+              ),
+              numericInput(
+                "embedding_min_samples",
+                "HDBSCAN min samples (blank = same as min cluster size; lower leaves fewer outliers)",
+                value = NA,
+                min = 1,
+                step = 1
+              ),
+              checkboxInput(
+                "embedding_stop_words",
+                "Remove English stop words from topic keywords",
+                value = FALSE
+              ),
+              numericInput(
+                "embedding_seed",
+                "Seed",
+                value = 123,
+                min = 1,
+                step = 1
               )
             ),
 

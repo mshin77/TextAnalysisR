@@ -19185,8 +19185,13 @@ NULL
             umap_metric = input$embedding_umap_metric %||% "cosine",
             min_topic_size = input$embedding_min_topic_size,
             cluster_selection_method = input$embedding_cluster_selection %||% "eom",
+            reduce_outliers = isTRUE(input$embedding_reduce_outliers),
+            outlier_strategy = input$embedding_outlier_strategy %||% "c-tf-idf",
+            outlier_threshold = input$embedding_outlier_threshold %||% 0,
+            min_samples = if (is.na(input$embedding_min_samples %||% NA)) NULL else input$embedding_min_samples,
+            stop_words = if (isTRUE(input$embedding_stop_words)) "english" else NULL,
             precomputed_embeddings = precomputed,
-            seed = 123,
+            seed = input$embedding_seed %||% 123,
             verbose = TRUE
           )
         }

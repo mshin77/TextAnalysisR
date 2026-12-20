@@ -9,7 +9,9 @@ calculate_topic_words_by_period(
   topics,
   periods,
   n_words = 5,
-  outlier_topics = c(-1, 0)
+  outlier_topics = c(-1, 0),
+  stop_words = quanteda::stopwords("en"),
+  min_docs = 1
 )
 }
 \arguments{
@@ -23,6 +25,11 @@ year ranges). Factor levels set the period order.}
 \item{n_words}{Number of top words per topic and period (default: 5).}
 
 \item{outlier_topics}{Topic ids to leave out (default: -1 and 0).}
+
+\item{stop_words}{Words to remove (default: quanteda English stop words).}
+
+\item{min_docs}{Keep only words that appear in at least this many documents
+(default: 1).}
 }
 \value{
 A tibble with columns topic, period, documents and words.

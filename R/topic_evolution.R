@@ -13,22 +13,27 @@
 #'   year ranges). Factor levels set the period order.
 #' @param n_words Number of top words per topic and period (default: 5).
 #' @param outlier_topics Topic ids to leave out (default: -1 and 0).
+#' @param stop_words Words to remove (default: quanteda English stop words).
+#' @param min_docs Keep only words that appear in at least this many documents
+#'   (default: 1).
 #'
 #' @return A tibble with columns topic, period, documents and words.
 #'
 #' @concept topic-modeling
 #' @export
 calculate_topic_words_by_period <- function(texts, topics, periods, n_words = 5,
-                                            outlier_topics = c(-1, 0)) {
+                                            outlier_topics = c(-1, 0),
+                                            stop_words = quanteda::stopwords("en"), min_docs = 1) {
   period_levels <- if (is.factor(periods)) levels(periods) else sort(unique(as.character(periods)))
   kept <- !topics %in% outlier_topics
   topic_period <- paste(topics[kept], as.character(periods[kept]), sep = "_")
 
   period_tokens <- quanteda::tokens(texts[kept], remove_punct = TRUE, remove_symbols = TRUE) %>%
     quanteda::tokens_tolower() %>%
-    quanteda::tokens_remove(quanteda::stopwords("en")) %>%
+    quanteda::tokens_remove(stop_words) %>%
     quanteda::tokens_select(min_nchar = 2)
   class_matrix <- quanteda::dfm(period_tokens) %>%
+    quanteda::dfm_trim(min_docfreq = min_docs) %>%
     quanteda::dfm_group(groups = topic_period) %>%
     as.matrix()
   word_idf <- log(1 + mean(rowSums(class_matrix)) / colSums(class_matrix))
