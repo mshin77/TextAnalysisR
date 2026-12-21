@@ -4149,7 +4149,13 @@ qualitative_coding_ui_content <- function() {
         fileInput("qc_labels_upload", "Upload coded labels (.xlsx)", accept = ".xlsx"),
         tags$hr(),
         actionButton("qc_labels_confirm", "Confirm Themes", class = "btn-default btn-block",
-                     title = "Cross-validated elastic net on words and on embeddings")
+                     title = "Cross-validated elastic net on words and on embeddings"),
+        tags$hr(),
+        actionButton("qc_labels_report", "Report Themes", class = "btn-default btn-block",
+                     title = "Themes, counts and two representative quotes per theme"),
+        downloadButton("qc_labels_report_download", "Download Report", class = "btn-default btn-block",
+                       title = "Excel file with themes, quotes and sentences sheets"),
+        tags$p("Topics with the same Custom Label merge into one theme.", class = "qc-tip")
       ),
       conditionalPanel(
         condition = "input.qual_coding_tabs == 'qc_ruling'",
@@ -4401,7 +4407,8 @@ qualitative_coding_ui_content <- function() {
               uiOutput("qc_labels_agreement"),
               DT::dataTableOutput("qc_labels_table"),
               uiOutput("qc_labels_editor"),
-              uiOutput("qc_labels_confirmation")
+              uiOutput("qc_labels_confirmation"),
+              uiOutput("qc_labels_report_view")
             ),
             conditionalPanel(
               condition = "output.has_qc_labels == false",

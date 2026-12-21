@@ -75,6 +75,7 @@ Suggests:
     progress,
     proxy,
     pscl,
+    psych,
     purrr,
     ragg,
     readxl,

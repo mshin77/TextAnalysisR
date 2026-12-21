@@ -1458,7 +1458,14 @@ observeEvent(input$qc_labels_suggest, {
   showNotification("Labels suggested.", type = "message", duration = 5)
 })
 
-qc_labels_columns <- c("topic", "sentences", "llm_label", "custom_label", "coder2_check", "coder2_note")
+qc_labels_columns <- c("topic", "sentences", "llm_label", "custom_label", "coder1_vs_llm", "coder2_check", "coder2_note")
+
+qc_labels_shown <- function(tab) {
+  tab$coder1_vs_llm <- dplyr::case_when(is.na(tab$llm_label) ~ "",
+                                        tab$custom_label == tab$llm_label ~ "agree",
+                                        .default = "revise")
+  tab[, qc_labels_columns]
+}
 
 output$qc_labels_table <- DT::renderDataTable({
   qc_labels_version()
@@ -1482,26 +1489,26 @@ output$qc_labels_table <- DT::renderDataTable({
     "                      {priority: 'event'});",
     "});"
   )
-  DT::datatable(tab[, qc_labels_columns],
+  DT::datatable(qc_labels_shown(tab),
                 rownames = FALSE, selection = list(mode = "single", selected = 1),
-                colnames = c("Topic", "N", "LLM Label", "Custom Label", "Coder 2 Check", "Coder 2 Note"),
+                colnames = c("Topic", "N", "LLM Label", "Custom Label", "Coder 1 vs LLM", "Coder 2 Check", "Coder 2 Note"),
                 caption = tags$caption(style = "caption-side: bottom;",
                                        "Double-click Custom Label or Coder 2 Note to edit, then press Enter. ",
                                        "For revise, write the suggested label and why in Coder 2 Note."),
-                editable = list(target = "cell", disable = list(columns = c(0, 1, 2, 4))),
+                editable = list(target = "cell", disable = list(columns = c(0, 1, 2, 4, 5))),
                 callback = check_change,
                 extensions = "Buttons",
                 options = list(pageLength = 25, dom = "Bfrtip", scrollX = TRUE,
                                buttons = c("copy", "csv", "excel", "pdf", "print"),
-                               columnDefs = list(list(targets = 4, render = check_select),
-                                                 list(targets = c(4, 5), orderable = FALSE))))
+                               columnDefs = list(list(targets = 5, render = check_select),
+                                                 list(targets = c(5, 6), orderable = FALSE))))
 })
 
 qc_labels_proxy <- DT::dataTableProxy("qc_labels_table")
 
 observeEvent(qc_labels_rv(), {
   tab <- qc_labels_rv()
-  DT::replaceData(qc_labels_proxy, tab[, qc_labels_columns],
+  DT::replaceData(qc_labels_proxy, qc_labels_shown(tab),
                   rownames = FALSE, resetPaging = FALSE, clearSelection = "none")
 })
 
@@ -1607,8 +1614,10 @@ observeEvent(input$qc_labels_confirm, {
       })
     req(result)
     levels_use <- sort(unique(result$predictions$actual))
-    result$kappa <- irr::kappa2(cbind(match(result$predictions$actual, levels_use),
-                                      match(result$predictions$predicted, levels_use)))$value
+    theme_kappa <- psych::cohen.kappa(cbind(match(result$predictions$actual, levels_use),
+                                            match(result$predictions$predicted, levels_use)))
+    result$kappa <- theme_kappa$kappa
+    result$kappa_ci <- theme_kappa$confid["unweighted kappa", c("lower", "upper")]
     result$features <- features
     rows[[features]] <- result
   }
@@ -1635,9 +1644,16 @@ output$qc_labels_confirmation <- renderUI({
   words <- rows[["TF-IDF words"]]
   vectors <- rows[["Embeddings"]]
   overall <- data.frame(Features = c(words$features, vectors$features),
+                        Sentences = c(words$overall$n_documents, vectors$overall$n_documents),
+                        Themes = c(words$overall$n_categories, vectors$overall$n_categories),
+                        Folds = c(words$overall$folds, vectors$overall$folds),
                         Accuracy = round(c(words$overall$accuracy, vectors$overall$accuracy), 2),
+                        `Majority-class accuracy` = round(rows$majority, 2),
                         `Macro F1` = round(c(words$overall$macro_f1, vectors$overall$macro_f1), 2),
-                        `Cohen's κ` = round(c(words$kappa, vectors$kappa), 2), check.names = FALSE)
+                        `Cohen's κ` = round(c(words$kappa, vectors$kappa), 2),
+                        `κ 95% CI` = sprintf("[%.2f; %.2f]", c(words$kappa_ci[1], vectors$kappa_ci[1]),
+                                             c(words$kappa_ci[2], vectors$kappa_ci[2])),
+                        check.names = FALSE)
   by_theme <- merge(data.frame(Theme = words$by_category$category, Sentences = words$by_category$support,
                                `F1, words` = round(words$by_category$f1, 2), check.names = FALSE),
                     data.frame(Theme = vectors$by_category$category,
@@ -1647,10 +1663,82 @@ output$qc_labels_confirmation <- renderUI({
   tagList(
     tags$h4("Pattern Confirmation"),
     tags$p(class = "qc-tip",
-           sprintf("Elastic-net classifier, 5-fold CV. Guessing the largest theme gives %.2f. Themes with low F1 on both go back to labeling to merge or rename.",
-                   rows$majority)),
-    DT::datatable(overall, rownames = FALSE, options = list(dom = "t", ordering = FALSE)),
+           "Elastic-net classifier, 5-fold CV. Majority-class accuracy is what guessing the largest theme gives. Themes with low F1 on both go back to labeling to merge or rename."),
+    DT::datatable(overall, rownames = FALSE, options = list(dom = "t", ordering = FALSE, scrollX = TRUE)),
     tags$br(),
     DT::datatable(by_theme, rownames = FALSE, options = list(pageLength = 25, dom = "tip"))
   )
 })
+
+qc_themes_report <- reactive({
+  inp <- qc_label_inputs()
+  tab <- qc_labels_rv()
+  req(inp, tab)
+  row <- match(inp$topics, tab$topic)
+  units <- tibble::tibble(unit_id = inp$ids, document = sub("\\..*$", "", inp$ids), person = inp$participants,
+                          topic = inp$topics, llm_label = tab$llm_label[row], theme = tab$custom_label[row],
+                          unit_text = inp$texts)
+  theme_units <- dplyr::filter(units, !is.na(theme), nzchar(theme))
+  if (nrow(theme_units) == 0) return(NULL)
+  person_col <- input$qc_labels_person %||% "None"
+  count_name <- if (person_col == "None") "Documents" else person_col
+  n_people <- dplyr::n_distinct(units$person)
+  themes_tab <- theme_units %>%
+    dplyr::summarize(Topics = paste(unique(topic), collapse = ", "),
+                     `LLM labels` = paste(unique(llm_label), collapse = "; "),
+                     Sentences = dplyr::n(), people = dplyr::n_distinct(person), .by = theme) %>%
+    dplyr::mutate(percent = 100 * people / n_people) %>%
+    dplyr::rename(Theme = theme) %>%
+    dplyr::arrange(dplyr::desc(Sentences))
+  names(themes_tab)[5:6] <- c(count_name, paste("% of", count_name))
+
+  unit_vectors <- inp$vectors / sqrt(rowSums(inp$vectors^2))
+  theme_rows <- match(theme_units$unit_id, inp$ids)
+  centroids <- rowsum(unit_vectors[theme_rows, , drop = FALSE], theme_units$theme)
+  centroids <- centroids / sqrt(rowSums(centroids^2))
+  theme_units$similarity <- rowSums(unit_vectors[theme_rows, , drop = FALSE] *
+                                      centroids[theme_units$theme, , drop = FALSE])
+  quotes_tab <- theme_units %>%
+    dplyr::slice_max(similarity, n = 2, by = theme, with_ties = FALSE) %>%
+    dplyr::transmute(Theme = theme, Document = document, Similarity = similarity, Quote = unit_text)
+
+  doc_columns <- united_tbl()[as.integer(sub("^doc", "", theme_units$document)),
+                              setdiff(names(united_tbl()), "united_texts")]
+  sentences_tab <- dplyr::bind_cols(dplyr::select(theme_units, unit_id, document), doc_columns,
+                                    dplyr::select(theme_units, topic, theme, unit_text))
+  list(themes = themes_tab, quotes = quotes_tab, sentences = sentences_tab)
+})
+
+qc_themes_report_shown <- reactiveVal(FALSE)
+
+observeEvent(input$qc_labels_report, {
+  if (is.null(qc_themes_report())) {
+    showNotification("Give the topics a Custom Label first.", type = "warning", duration = 7)
+    return()
+  }
+  qc_themes_report_shown(TRUE)
+})
+
+output$qc_labels_report_view <- renderUI({
+  req(qc_themes_report_shown())
+  report <- qc_themes_report()
+  req(report)
+  tagList(
+    tags$h4("Themes"),
+    tags$p(class = "qc-tip",
+           sprintf("Topics with the same Custom Label form one theme. Percent is out of %d distinct %s.",
+                   dplyr::n_distinct(qc_label_inputs()$participants), names(report$themes)[5])),
+    DT::formatRound(DT::datatable(report$themes, rownames = FALSE,
+                                  options = list(pageLength = 25, dom = "tip", scrollX = TRUE)), 6, 1),
+    tags$br(),
+    tags$h4("Representative Quotes"),
+    tags$p(class = "qc-tip", "The two sentences closest to each theme's center in embedding space."),
+    DT::formatRound(DT::datatable(report$quotes, rownames = FALSE,
+                                  options = list(pageLength = 10, dom = "tip", scrollX = TRUE)), 3, 3)
+  )
+})
+
+output$qc_labels_report_download <- downloadHandler(
+  filename = function() "themes-report.xlsx",
+  content = function(file) openxlsx::write.xlsx(qc_themes_report(), file)
+)

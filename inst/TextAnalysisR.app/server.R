@@ -21936,10 +21936,10 @@ NULL
       NULL
     })
     if (is.null(combined)) return()
-    shared_units <- combined |>
-      dplyr::distinct(unit_id, coder) |>
-      dplyr::count(unit_id) |>
-      dplyr::filter(n > 1) |>
+    shared_units <- combined %>%
+      dplyr::distinct(unit_id, coder) %>%
+      dplyr::count(unit_id) %>%
+      dplyr::filter(n > 1) %>%
       nrow()
     coder_names <- unique(combined$coder)
     agreement_note <- dplyr::case_when(
