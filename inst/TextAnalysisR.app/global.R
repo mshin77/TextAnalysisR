@@ -4138,7 +4138,7 @@ qualitative_coding_ui_content <- function() {
         uiOutput("qc_labels_source"),
         textInput("qc_labels_context", "Texts are", placeholder = "e.g., survey responses from teachers"),
         actionButton("qc_labels_suggest", "Suggest Labels", class = "btn-primary btn-block", icon = .ai_mark()),
-        tags$p("Each topic's label starts as the AI label. Keep it, pick another topic's label to merge, or type a new one.",
+        tags$p("Custom Label starts empty, which uses the AI label. Type a new label, or another topic's label to merge.",
                class = "qc-tip"),
         tags$hr(),
         downloadButton("qc_labels_download", "Download Labels", class = "btn-default btn-block",

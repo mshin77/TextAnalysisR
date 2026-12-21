@@ -1402,8 +1402,7 @@ observe({
   names(fresh)[names(fresh) == "participants"] <- "documents"
   old <- isolate(qc_labels_rv())
   row <- match(fresh$topic, old$topic)
-  edited <- !is.na(row) & old$custom_label[row] != dplyr::coalesce(old$llm_label[row], "")
-  fresh$custom_label[edited] <- old$custom_label[row[edited]]
+  fresh$custom_label <- dplyr::coalesce(old$custom_label[row], "")
   fresh$coder2_check <- dplyr::coalesce(old$coder2_check[row], "")
   fresh$coder2_note <- dplyr::coalesce(old$coder2_note[row], "")
   qc_labels_rv(fresh)
@@ -1451,7 +1450,7 @@ observeEvent(input$qc_labels_suggest, {
 qc_labels_columns <- c("topic", "sentences", "llm_label", "custom_label", "coder1_vs_llm", "coder2_check", "coder2_note")
 
 qc_labels_shown <- function(tab) {
-  tab$coder1_vs_llm <- dplyr::case_when(is.na(tab$llm_label) ~ "",
+  tab$coder1_vs_llm <- dplyr::case_when(is.na(tab$llm_label) | !nzchar(tab$custom_label) ~ "",
                                         tab$custom_label == tab$llm_label ~ "agree",
                                         .default = "revise")
   tab[, qc_labels_columns]
@@ -1541,14 +1540,16 @@ output$qc_labels_agreement <- renderUI({
   checked <- tab$coder2_check %in% c("agree", "revise")
   if (!any(has_llm)) return(tags$p(class = "qc-tip", "Suggest labels, upload a coded file, or type a custom_label for each topic."))
   unit <- c(sentence = "sentences", paragraph = "paragraphs", document = "rows")[[input$analysis_unit %||% "sentence"]]
+  labeled <- nzchar(tab$custom_label)
+  theme_label <- dplyr::if_else(labeled, tab$custom_label, tab$llm_label)
   tags$p(class = "qc-tip",
          sprintf("Unit of analysis: %s. N is the number of %s in each topic.", unit, unit), tags$br(),
-         sprintf("Coder 1 kept %d of %d LLM labels. %s %d themes.",
-                 sum(tab$custom_label[has_llm] == tab$llm_label[has_llm]), sum(has_llm),
+         sprintf("Coder 1 labeled %d of %d topics and kept %d LLM labels. %s %d themes.",
+                 sum(labeled), nrow(tab), sum(tab$custom_label[has_llm] == tab$llm_label[has_llm]),
                  if (any(checked)) sprintf("Coder 2 agreed with %d of %d checked labels.",
                                            sum(tab$coder2_check == "agree"), sum(checked))
                  else "Coder 2 has not checked labels.",
-                 length(unique(tab$custom_label[nzchar(tab$custom_label)]))))
+                 length(unique(theme_label[!is.na(theme_label) & nzchar(theme_label)]))))
 })
 
 output$qc_labels_download <- downloadHandler(
@@ -1585,7 +1586,9 @@ observeEvent(input$qc_labels_confirm, {
   inp <- qc_label_inputs()
   tab <- qc_labels_rv()
   req(inp, tab)
-  theme <- tab$custom_label[match(inp$topics, tab$topic)]
+  labeled <- nzchar(tab$custom_label)
+  theme_label <- dplyr::if_else(labeled, tab$custom_label, tab$llm_label)
+  theme <- theme_label[match(inp$topics, tab$topic)]
   keep <- !is.na(theme) & nzchar(theme)
   if (length(unique(theme[keep])) < 2) {
     showNotification("Give at least two topics a custom_label first.", type = "warning", duration = 7)
@@ -1618,10 +1621,10 @@ observeEvent(input$qc_labels_confirm, {
   checked <- sum(tab$coder2_check %in% c("agree", "revise"))
   summary_lines <- c(
     sprintf("Themes: %d", length(unique(theme[keep]))),
-    sprintf("Coder 1: kept %d of %d LLM labels", kept, sum(has_llm)),
+    sprintf("Coder 1: labeled %d of %d topics, kept %d LLM labels", sum(labeled), nrow(tab), kept),
     sprintf("Coder 2: checked %d of %d labels", checked, nrow(tab)),
     "",
-    if (kept == sum(has_llm)) "Validate each LLM label in Custom Label.",
+    if (!all(labeled)) "Empty Custom Labels use the LLM label. Validate each one in Custom Label.",
     if (checked == 0) "Pick agree or revise in Coder 2 Check.")
   showModal(modalDialog(title = "Themes Confirmed",
                         tags$pre(class = "shiny-text-output", paste(summary_lines, collapse = "\n")),
@@ -1665,8 +1668,9 @@ qc_themes_report <- reactive({
   tab <- qc_labels_rv()
   req(inp, tab)
   row <- match(inp$topics, tab$topic)
+  theme_label <- dplyr::if_else(nzchar(tab$custom_label), tab$custom_label, tab$llm_label)
   units <- tibble::tibble(unit_id = inp$ids, document = inp$documents,
-                          topic = inp$topics, llm_label = tab$llm_label[row], theme = tab$custom_label[row],
+                          topic = inp$topics, llm_label = tab$llm_label[row], theme = theme_label[row],
                           unit_text = inp$texts)
   theme_units <- dplyr::filter(units, !is.na(theme), nzchar(theme))
   if (nrow(theme_units) == 0) return(NULL)
