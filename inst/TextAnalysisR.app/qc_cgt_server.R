@@ -1385,20 +1385,9 @@ qc_label_inputs <- reactive({
                              score = unlist(scores) %||% NA_real_)
   word_tab$word <- dplyr::if_else(is.na(word_tab$score), word_tab$word, sprintf("%s (%.3f)", word_tab$word, word_tab$score))
   top_words <- tibble::deframe(dplyr::summarize(word_tab, words = paste(word, collapse = ", "), .by = topic))
-  doc_ids <- sub("\\..*$", "", u$ids)
-  doc_row <- as.integer(sub("^doc", "", doc_ids))
-  person_col <- input$qc_labels_person %||% "None"
-  people <- if (person_col %in% names(united_tbl())) as.character(united_tbl()[[person_col]][doc_row]) else doc_ids
   list(ids = u$ids, texts = u$texts, vectors = u$emb, topics = stats::setNames(topics, u$ids),
        core = clustered != "0" & !is.na(topics), top_words = top_words,
-       participants = people, model_name = if (is_stm) "STM" else "BERTopic")
-})
-
-observe({
-  req(input$qual_coding_tabs == "qc_labels")
-  cols <- setdiff(names(united_tbl()), "united_texts")
-  updateSelectizeInput(session, "qc_labels_person", choices = c("None" = "None", cols),
-                       selected = isolate(input$qc_labels_person) %||% "None")
+       documents = sub("\\..*$", "", u$ids), model_name = if (is_stm) "STM" else "BERTopic")
 })
 
 output$has_qc_labels <- reactive(!is.null(qc_label_inputs()))
@@ -1409,7 +1398,8 @@ observe({
   req(inp)
   fresh <- TextAnalysisR::topic_label_table(inp$texts, inp$topics, inp$vectors, core = inp$core,
                                             labels = qc_labels_llm(), top_words = inp$top_words,
-                                            participants = inp$participants, n_examples = 10)
+                                            participants = inp$documents, n_examples = 10)
+  names(fresh)[names(fresh) == "participants"] <- "documents"
   old <- isolate(qc_labels_rv())
   row <- match(fresh$topic, old$topic)
   edited <- !is.na(row) & old$custom_label[row] != dplyr::coalesce(old$llm_label[row], "")
@@ -1675,22 +1665,19 @@ qc_themes_report <- reactive({
   tab <- qc_labels_rv()
   req(inp, tab)
   row <- match(inp$topics, tab$topic)
-  units <- tibble::tibble(unit_id = inp$ids, document = sub("\\..*$", "", inp$ids), person = inp$participants,
+  units <- tibble::tibble(unit_id = inp$ids, document = inp$documents,
                           topic = inp$topics, llm_label = tab$llm_label[row], theme = tab$custom_label[row],
                           unit_text = inp$texts)
   theme_units <- dplyr::filter(units, !is.na(theme), nzchar(theme))
   if (nrow(theme_units) == 0) return(NULL)
-  person_col <- input$qc_labels_person %||% "None"
-  count_name <- if (person_col == "None") "Documents" else person_col
-  n_people <- dplyr::n_distinct(units$person)
+  n_documents <- dplyr::n_distinct(units$document)
   themes_tab <- theme_units %>%
     dplyr::summarize(Topics = paste(unique(topic), collapse = ", "),
                      `LLM labels` = paste(unique(llm_label), collapse = "; "),
-                     Sentences = dplyr::n(), people = dplyr::n_distinct(person), .by = theme) %>%
-    dplyr::mutate(percent = 100 * people / n_people) %>%
+                     Sentences = dplyr::n(), Documents = dplyr::n_distinct(document), .by = theme) %>%
+    dplyr::mutate(`% of documents` = 100 * Documents / n_documents) %>%
     dplyr::rename(Theme = theme) %>%
     dplyr::arrange(dplyr::desc(Sentences))
-  names(themes_tab)[5:6] <- c(count_name, paste("% of", count_name))
 
   unit_vectors <- inp$vectors / sqrt(rowSums(inp$vectors^2))
   theme_rows <- match(theme_units$unit_id, inp$ids)
@@ -1726,8 +1713,8 @@ output$qc_labels_report_view <- renderUI({
   tagList(
     tags$h4("Themes"),
     tags$p(class = "qc-tip",
-           sprintf("Topics with the same Custom Label form one theme. Percent is out of %d distinct %s.",
-                   dplyr::n_distinct(qc_label_inputs()$participants), names(report$themes)[5])),
+           sprintf("Topics with the same Custom Label form one theme. Percent is out of %d documents.",
+                   dplyr::n_distinct(qc_label_inputs()$documents))),
     DT::formatRound(DT::datatable(report$themes, rownames = FALSE,
                                   options = list(pageLength = 25, dom = "tip", scrollX = TRUE)), 6, 1),
     tags$br(),
