@@ -695,6 +695,8 @@ server <- shinyServer(function(input, output, session) {
           if (is.null(df) || nrow(df) == 0) {
             return(list(note = stats::setNames("the vision model returned no description", row$name)))
           }
+          df$category <- NULL
+          df$.app_file <- label
           return(list(data = df, images = nrow(df)))
         }
 
@@ -738,7 +740,7 @@ server <- shinyServer(function(input, output, session) {
             df <- TextAnalysisR:::.pdf_rows(df$text, df$page, input$pdf_unit %||% "document")
           }
 
-          if (!"category" %in% names(df)) df$category <- label
+          df$.app_file <- label
           return(list(data = df, images = res$num_images %||% 0, text_only = text_only))
         }
 
@@ -784,7 +786,6 @@ server <- shinyServer(function(input, output, session) {
         # renaming its first column, often an ID, to text would discard the responses
         tabular <- ext %in% c("xlsx", "xls", "xlsm", "csv") && ncol(df) > 1
         if (!tabular && !"text" %in% names(df) && ncol(df) >= 1) names(df)[1] <- "text"
-        if (!"category" %in% names(df)) df$category <- label
 
         dropped <- 0L
         merged <- 0L
@@ -803,6 +804,7 @@ server <- shinyServer(function(input, output, session) {
           return(list(note = stats::setNames("only metadata found", row$name)))
         }
 
+        df$.app_file <- label
         list(data = df, dropped = dropped, merged = merged, articles = if (parsed_export) nrow(df) else 0L)
       }
 
@@ -1135,21 +1137,19 @@ server <- shinyServer(function(input, output, session) {
   skipped_files <- reactiveVal(NULL)
 
   combined_corpus <- reactive({
-    parts <- list(file_upload_result(), paste_stack())
-    parts <- parts[!vapply(parts, function(x) is.null(x) || nrow(x) == 0, logical(1))]
-    if (length(parts) == 0) return(NULL)
-    tagged <- Map(function(df, src) {
-      df$source <- src
-      df
-    }, parts, c("file", "pasted")[seq_along(parts)])
-    dplyr::bind_rows(tagged)
+    corpus <- dplyr::bind_rows(file_upload_result(), paste_stack())
+    if (nrow(corpus) == 0) return(NULL)
+    several_files <- length(unique(corpus$.app_file)) > 1 && !"category" %in% names(corpus)
+    corpus$category <- if (several_files) corpus$.app_file else corpus[["category"]]
+    corpus$.app_file <- NULL
+    corpus
   })
 
 
   observeEvent(input$add_paste, {
     parsed <- parse_pasted_text(input$text_input)
     if (is.null(parsed) || nrow(parsed) == 0) return()
-    parsed$category <- if ("category" %in% names(parsed)) parsed$category else "Custom"
+    parsed$.app_file <- "Pasted text"
     paste_stack(dplyr::bind_rows(paste_stack(), parsed))
     updateTextAreaInput(session, "text_input", value = "")
     TextAnalysisR:::show_completion_notification(
@@ -1173,7 +1173,8 @@ server <- shinyServer(function(input, output, session) {
   output$paste_manifest <- renderUI({
     corpus <- combined_corpus()
     if (is.null(corpus) || nrow(corpus) == 0) return(NULL)
-    by_source <- table(corpus$source)
+    by_source <- c(file = NROW(file_upload_result()), pasted = NROW(paste_stack()))
+    by_source <- by_source[by_source > 0]
     tags$div(
       style = "font-size: var(--font-size-sm); color: #475569; margin-bottom: 12px;",
       tags$strong(paste0(nrow(corpus), " documents")),
