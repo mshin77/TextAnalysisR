@@ -16,8 +16,8 @@ The file path, invisibly.
 }
 \description{
 Saves a \code{\link[=topic_label_table]{topic_label_table()}} as a one-sheet Excel workbook with the same
-columns. Coder 1 keeps or edits \code{custom_label}, which starts as the LLM
-label (paste another topic's label to merge topics, or type a new name).
+columns. Coder 1 leaves \code{custom_label} empty to keep the LLM label or types
+a revised one (paste another topic's label to merge topics, or type a new name).
 Coder 2 picks "agree" or "revise" in \code{coder2_check} from a dropdown and,
 for "revise", writes the suggested label and reason in \code{coder2_note}.
 }

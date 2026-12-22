@@ -45,7 +45,7 @@ pairs.
 }
 \description{
 Builds one row per topic for coders to label: the LLM label, a
-\code{custom_label} column prefilled with it, Coder 2 columns, counts, top words,
+\code{custom_label} column left empty, Coder 2 columns, counts, top words,
 and the sentences closest to the topic's center. Works for embedding topic
 models (pass embeddings and the HDBSCAN core) and for STM (pass the
 document-topic proportions \code{theta}).

@@ -2,7 +2,7 @@
 #'
 #' @description
 #' Builds one row per topic for coders to label: the LLM label, a
-#' `custom_label` column prefilled with it, Coder 2 columns, counts, top words,
+#' `custom_label` column left empty, Coder 2 columns, counts, top words,
 #' and the sentences closest to the topic's center. Works for embedding topic
 #' models (pass embeddings and the HDBSCAN core) and for STM (pass the
 #' document-topic proportions `theta`).
@@ -66,7 +66,7 @@ topic_label_table <- function(texts, topics, vectors, core = !is.na(topics), lab
     dplyr::left_join(label_cols, by = "topic") %>%
     dplyr::left_join(word_cols, by = "topic") %>%
     dplyr::left_join(representative, by = "topic") %>%
-    dplyr::mutate(custom_label = dplyr::coalesce(llm_label, ""), coder2_check = "", coder2_note = "") %>%
+    dplyr::mutate(custom_label = "", coder2_check = "", coder2_note = "") %>%
     dplyr::relocate(topic, llm_label, custom_label, coder2_check, coder2_note, llm_definition,
                     sentences, percent, clustered_sentences, reassigned_sentences, participants) %>%
     dplyr::arrange(dplyr::desc(sentences))
@@ -76,8 +76,8 @@ topic_label_table <- function(texts, topics, vectors, core = !is.na(topics), lab
 #'
 #' @description
 #' Saves a [topic_label_table()] as a one-sheet Excel workbook with the same
-#' columns. Coder 1 keeps or edits `custom_label`, which starts as the LLM
-#' label (paste another topic's label to merge topics, or type a new name).
+#' columns. Coder 1 leaves `custom_label` empty to keep the LLM label or types
+#' a revised one (paste another topic's label to merge topics, or type a new name).
 #' Coder 2 picks "agree" or "revise" in `coder2_check` from a dropdown and,
 #' for "revise", writes the suggested label and reason in `coder2_note`.
 #'

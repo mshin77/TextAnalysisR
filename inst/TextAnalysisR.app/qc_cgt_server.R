@@ -24,6 +24,7 @@ qc_colors_rv <- reactiveVal(character(0))
 qc_locked_rv <- reactiveVal(FALSE)
 qc_ai_drafts <- reactiveVal(NULL)
 qc_opened <- reactiveVal(0L)
+qc_loaded <- reactiveVal(0L)
 qc_new_groups <- reactiveVal(tibble::tibble(label = character(0), definition = character(0),
                                             unit_id = character(0), memo = character(0)))
 
@@ -79,7 +80,7 @@ qc_path_for <- function(coder) {
 qc_autosave_path <- reactive(qc_path_for(qc_coder()))
 
 qc_has_work <- function(p) {
-  nrow(p$rulings) + nrow(p$assignments) + nrow(p$memos) + nrow(p$holdout) > 0
+  nrow(p$rulings) + nrow(p$assignments) + nrow(p$memos) + nrow(p$holdout) + nrow(p$topic_labels) > 0
 }
 
 qc_check_saved_file <- function(coder) {
@@ -157,6 +158,7 @@ qc_device_payload <- function(p) {
        rulings = keep(p$rulings[, setdiff(names(p$rulings), c("own_definition", "draft_definition"))]),
        new_units = keep(p$new_units %||% list()),
        units_read = keep(p$units_read), holdout = keep(p$holdout), ai_runs = keep(p$ai_runs),
+       topic_labels = keep(p$topic_labels),
        detection = p$detection,
        codebook_locked = if (is.null(p$codebook_locked)) NA else format(p$codebook_locked, "%Y-%m-%dT%H:%M:%S", tz = "UTC"))
 }
@@ -207,6 +209,7 @@ qc_load_project <- function(p) {
   qc_ai_drafts(NULL)
   qc_new_groups(qc_new_groups()[0, ])
   qc_opened(isolate(qc_opened()) + 1L)
+  qc_loaded(isolate(qc_loaded()) + 1L)
   if (nrow(p$codebook) > 0) qc_codebook(p$codebook)
 }
 
@@ -237,7 +240,8 @@ observeEvent(input$qc_device_copy, {
 output$qc_restore_banner <- renderUI({
   copy <- qc_device_copy()
   if (is.null(copy) || !is_remote) return(NULL)
-  n <- length(copy$rulings$group %||% list()) + length(copy$assignments$unit_id %||% list())
+  n <- length(copy$rulings$group %||% list()) + length(copy$assignments$unit_id %||% list()) +
+    length(copy$topic_labels$topic %||% list())
   if (n == 0) return(NULL)
   div(class = "qc-restore-banner", role = "status",
       tags$i(class = "fa fa-history", `aria-hidden` = "true"),
@@ -271,7 +275,7 @@ qc_from_device <- function(copy) {
     d[shared] <- Map(qc_coerce_like, d[shared], template[shared])
     dplyr::bind_rows(template, d)
   }
-  tbls <- c("codebook", "assignments", "memos", "rulings", "units_read", "holdout", "ai_runs")
+  tbls <- c("codebook", "assignments", "memos", "rulings", "units_read", "holdout", "ai_runs", "topic_labels")
   p[tbls] <- Map(to_tbl, copy[tbls], p[tbls])
   new_units_template <- tibble::tibble(round = integer(0), group = character(0), unit_id = character(0))
   p$new_units <- to_tbl(copy$new_units, new_units_template)
@@ -1390,6 +1394,12 @@ qc_label_inputs <- reactive({
        documents = sub("\\..*$", "", u$ids), model_name = if (is_stm) "STM" else "BERTopic")
 })
 
+qc_labels_key <- function(tab) sort(paste(tab$topic, tab$sentences, tab$top_words))
+
+qc_labels_coded <- function(tab) {
+  any(nzchar(dplyr::coalesce(c(tab$custom_label, tab$coder2_check, tab$coder2_note), "")))
+}
+
 output$has_qc_labels <- reactive(!is.null(qc_label_inputs()))
 outputOptions(output, "has_qc_labels", suspendWhenHidden = FALSE)
 
@@ -1401,7 +1411,18 @@ observe({
                                             participants = inp$documents, n_examples = 10)
   names(fresh)[names(fresh) == "participants"] <- "documents"
   old <- isolate(qc_labels_rv())
+  saved <- isolate(qc_project())$topic_labels
+  saved_fits <- identical(qc_labels_key(saved), qc_labels_key(fresh))
+  old_fits <- identical(qc_labels_key(old), qc_labels_key(fresh))
+  if (qc_labels_coded(saved) && !saved_fits && !old_fits) {
+    showNotification("Saved labels belong to another topic model; labeling this one replaces them.",
+                     type = "warning", duration = 7)
+  }
+  if (saved_fits && !old_fits) old <- saved
   row <- match(fresh$topic, old$topic)
+  if (!identical(qc_labels_key(old), qc_labels_key(fresh))) row[] <- NA_integer_
+  fresh$llm_label <- dplyr::coalesce(fresh$llm_label, old$llm_label[row])
+  fresh$llm_definition <- dplyr::coalesce(fresh$llm_definition, old$llm_definition[row])
   fresh$custom_label <- dplyr::coalesce(old$custom_label[row], "")
   fresh$coder2_check <- dplyr::coalesce(old$coder2_check[row], "")
   fresh$coder2_note <- dplyr::coalesce(old$coder2_note[row], "")
@@ -1500,6 +1521,41 @@ observeEvent(qc_labels_rv(), {
   DT::replaceData(qc_labels_proxy, qc_labels_shown(tab),
                   rownames = FALSE, resetPaging = FALSE, clearSelection = "none")
 })
+
+observeEvent(qc_labels_rv(), {
+  tab <- qc_labels_rv()
+  p <- isolate(qc_project())
+  other_model <- !identical(qc_labels_key(p$topic_labels), qc_labels_key(tab))
+  if (other_model && qc_labels_coded(p$topic_labels) && !qc_labels_coded(tab)) return()
+  if (nrow(p$topic_labels) == 0 && !qc_labels_coded(tab) && all(is.na(tab$llm_label))) return()
+  labels <- tibble::tibble(topic = tab$topic, sentences = as.integer(tab$sentences), top_words = tab$top_words,
+                           llm_label = tab$llm_label, llm_definition = tab$llm_definition,
+                           custom_label = tab$custom_label, coder2_check = tab$coder2_check,
+                           coder2_note = tab$coder2_note)
+  if (identical(labels, p$topic_labels)) return()
+  p$topic_labels <- labels
+  qc_project(p)
+})
+
+observeEvent(qc_loaded(), {
+  tab <- qc_labels_rv()
+  saved <- qc_project()$topic_labels
+  req(tab, nrow(saved) > 0)
+  if (!identical(qc_labels_key(saved), qc_labels_key(tab))) {
+    showNotification("Saved labels belong to another topic model; labeling this one replaces them.",
+                     type = "warning", duration = 7)
+    return()
+  }
+  row <- match(tab$topic, saved$topic)
+  restored <- c("llm_label", "llm_definition", "custom_label", "coder2_check", "coder2_note")
+  tab[restored] <- saved[row, restored]
+  tab$custom_label <- dplyr::coalesce(tab$custom_label, "")
+  tab$coder2_check <- dplyr::coalesce(tab$coder2_check, "")
+  tab$coder2_note <- dplyr::coalesce(tab$coder2_note, "")
+  qc_labels_rv(tab)
+  qc_labels_confirm_rv(NULL)
+  qc_labels_version(qc_labels_version() + 1L)
+}, ignoreInit = TRUE)
 
 observeEvent(input$qc_labels_table_cell_edit, {
   edit <- input$qc_labels_table_cell_edit

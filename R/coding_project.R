@@ -53,6 +53,10 @@
     rulings = .ruling_columns(),
     units_read = .read_columns(),
     holdout = tibble::tibble(unit_id = character(0)),
+    topic_labels = tibble::tibble(topic = character(0), sentences = integer(0), top_words = character(0),
+                                  llm_label = character(0), llm_definition = character(0),
+                                  custom_label = character(0), coder2_check = character(0),
+                                  coder2_note = character(0)),
     ai_runs = tibble::tibble(step = character(0), run_time = character(0), provider = character(0),
                              model = character(0), served_model = character(0),
                              system_fingerprint = character(0), temperature = numeric(0),
@@ -68,7 +72,8 @@
 #' Creates the project record one coder works in: the codebook, code
 #' assignments, memos, positionality, the refinement rounds and the verdict on
 #' every group, the units read during refinement, the holdout drawn for
-#' confirmation, and the settings of each AI coding run ([code_provenance()]).
+#' confirmation, the topic labels, and the settings of each AI coding run
+#' ([code_provenance()]).
 #' One coder per project; [merge_codes()] combines coders.
 #'
 #' @param coder Coder name, recorded on every assignment and verdict.
