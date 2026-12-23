@@ -1468,14 +1468,7 @@ observeEvent(input$qc_labels_suggest, {
   showNotification("Labels suggested.", type = "message", duration = 5)
 })
 
-qc_labels_columns <- c("topic", "sentences", "llm_label", "custom_label", "coder1_vs_llm", "coder2_check", "coder2_note")
-
-qc_labels_shown <- function(tab) {
-  tab$coder1_vs_llm <- dplyr::case_when(is.na(tab$llm_label) | !nzchar(tab$custom_label) ~ "",
-                                        tab$custom_label == tab$llm_label ~ "agree",
-                                        .default = "revise")
-  tab[, qc_labels_columns]
-}
+qc_labels_columns <- c("topic", "sentences", "llm_label", "custom_label", "coder2_check", "coder2_note")
 
 output$qc_labels_table <- DT::renderDataTable({
   qc_labels_version()
@@ -1499,26 +1492,26 @@ output$qc_labels_table <- DT::renderDataTable({
     "                      {priority: 'event'});",
     "});"
   )
-  DT::datatable(qc_labels_shown(tab),
+  DT::datatable(tab[, qc_labels_columns],
                 rownames = FALSE, selection = list(mode = "single", selected = 1),
-                colnames = c("Topic", "N", "LLM Label", "Custom Label", "Coder 1 vs LLM", "Coder 2 Check", "Coder 2 Note"),
+                colnames = c("Topic", "N", "LLM Label", "Custom Label", "Coder 2 Check", "Coder 2 Note"),
                 caption = tags$caption(style = "caption-side: bottom;",
                                        "Double-click Custom Label or Coder 2 Note to edit, then press Enter. ",
                                        "For revise, write the suggested label and why in Coder 2 Note."),
-                editable = list(target = "cell", disable = list(columns = c(0, 1, 2, 4, 5))),
+                editable = list(target = "cell", disable = list(columns = c(0, 1, 2, 4))),
                 callback = check_change,
                 extensions = "Buttons",
                 options = list(pageLength = 25, dom = "Bfrtip", scrollX = TRUE,
                                buttons = c("copy", "csv", "excel", "pdf", "print"),
-                               columnDefs = list(list(targets = 5, render = check_select),
-                                                 list(targets = c(5, 6), orderable = FALSE))))
+                               columnDefs = list(list(targets = 4, render = check_select),
+                                                 list(targets = c(4, 5), orderable = FALSE))))
 })
 
 qc_labels_proxy <- DT::dataTableProxy("qc_labels_table")
 
 observeEvent(qc_labels_rv(), {
   tab <- qc_labels_rv()
-  DT::replaceData(qc_labels_proxy, qc_labels_shown(tab),
+  DT::replaceData(qc_labels_proxy, tab[, qc_labels_columns],
                   rownames = FALSE, resetPaging = FALSE, clearSelection = "none")
 })
 
@@ -1600,8 +1593,8 @@ output$qc_labels_agreement <- renderUI({
   theme_label <- dplyr::if_else(labeled, tab$custom_label, tab$llm_label)
   tags$p(class = "qc-tip",
          sprintf("Unit of analysis: %s. N is the number of %s in each topic.", unit, unit), tags$br(),
-         sprintf("Coder 1 labeled %d of %d topics and kept %d LLM labels. %s %d themes.",
-                 sum(labeled), nrow(tab), sum(tab$custom_label[has_llm] == tab$llm_label[has_llm]),
+         sprintf("Coder 1 labeled %d of %d topics. %s %d themes.",
+                 sum(labeled), nrow(tab),
                  if (any(checked)) sprintf("Coder 2 agreed with %d of %d checked labels.",
                                            sum(tab$coder2_check == "agree"), sum(checked))
                  else "Coder 2 has not checked labels.",
@@ -1672,12 +1665,10 @@ observeEvent(input$qc_labels_confirm, {
   }
   rows$majority <- max(table(theme[keep])) / sum(keep)
   qc_labels_confirm_rv(rows)
-  has_llm <- !is.na(tab$llm_label)
-  kept <- sum(tab$custom_label[has_llm] == tab$llm_label[has_llm])
   checked <- sum(tab$coder2_check %in% c("agree", "revise"))
   summary_lines <- c(
     sprintf("Themes: %d", length(unique(theme[keep]))),
-    sprintf("Coder 1: labeled %d of %d topics, kept %d LLM labels", sum(labeled), nrow(tab), kept),
+    sprintf("Coder 1: labeled %d of %d topics", sum(labeled), nrow(tab)),
     sprintf("Coder 2: checked %d of %d labels", checked, nrow(tab)),
     "",
     if (!all(labeled)) "Empty Custom Labels use the LLM label. Validate each one in Custom Label.",
@@ -1708,14 +1699,30 @@ output$qc_labels_confirmation <- renderUI({
                     data.frame(Theme = vectors$by_category$category,
                                `F1, embeddings` = round(vectors$by_category$f1, 2), check.names = FALSE),
                     by = "Theme")
-  by_theme <- by_theme[order(-by_theme$Sentences), ]
+  by_theme <- by_theme[order(-by_theme$`F1, embeddings`), ]
+  misclassified <- dplyr::bind_rows(words = words$predictions, embeddings = vectors$predictions, .id = "features") %>%
+    dplyr::count(features, actual, predicted) %>%
+    dplyr::mutate(share = round(100 * n / sum(n), 1), .by = c(features, actual)) %>%
+    dplyr::filter(actual != predicted) %>%
+    dplyr::slice_max(share, n = 1, by = c(features, actual)) %>%
+    dplyr::summarize(`Misclassified as` = paste(predicted, collapse = "; "), `% of sentences` = dplyr::first(share),
+                     .by = c(features, actual)) %>%
+    dplyr::arrange(match(features, c("words", "embeddings"))) %>%
+    tidyr::pivot_wider(names_from = features, values_from = c(`Misclassified as`, `% of sentences`),
+                       names_glue = "{.value}, {features}", names_vary = "slowest") %>%
+    dplyr::rename(Theme = actual) %>%
+    dplyr::arrange(match(Theme, by_theme$Theme))
   tagList(
     tags$h4("Pattern Confirmation"),
     tags$p(class = "qc-tip",
-           "Elastic-net classifier, 5-fold CV. Majority-class accuracy is what guessing the largest theme gives. Themes with low F1 on both go back to labeling to merge or rename."),
+           "Elastic-net classifier, 5-fold CV. Majority-class accuracy is what guessing the largest theme gives. Themes are listed from the highest to the lowest F1. Start rereading from the lowest, then keep, rename or merge."),
     DT::datatable(overall, rownames = FALSE, options = list(dom = "t", ordering = FALSE, scrollX = TRUE)),
     tags$br(),
-    DT::datatable(by_theme, rownames = FALSE, options = list(pageLength = 25, dom = "tip"))
+    DT::datatable(by_theme, rownames = FALSE, options = list(pageLength = 25, dom = "tip")),
+    tags$h4("Most Common Misclassification by Theme"),
+    tags$p(class = "qc-tip",
+           "The theme the classifier most often assigned instead, and the percent of the theme's sentences it did this for. Read both themes before you merge."),
+    DT::datatable(misclassified, rownames = FALSE, options = list(pageLength = 25, dom = "tip", scrollX = TRUE))
   )
 })
 
