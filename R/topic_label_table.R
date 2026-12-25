@@ -20,6 +20,8 @@
 #' @param participants Optional participant or document ID of each text.
 #' @param n_examples Representative texts per topic, closest to its center
 #'   (default 10). Texts can be sentences, responses, documents or dialogue turns.
+#' @param shares Optional share of its topic in each text (`theta`). When given,
+#'   the representative texts are those with the highest share.
 #'
 #' @return A tibble, one row per topic, largest first, with `topic`,
 #'   `llm_label`, `custom_label`, `coder2_check`, `coder2_note`,
@@ -31,7 +33,7 @@
 #' @concept qualitative-coding
 #' @export
 topic_label_table <- function(texts, topics, vectors, core = !is.na(topics), labels = NULL,
-                              top_words = NULL, participants = NULL, n_examples = 10) {
+                              top_words = NULL, participants = NULL, n_examples = 10, shares = NULL) {
   ids <- names(texts)
   units <- tibble::tibble(unit_id = ids, topic = as.character(topics), core = core & !is.na(topics),
                           participant = participants %||% ids, unit_text = unname(as.character(texts)))
@@ -44,8 +46,8 @@ topic_label_table <- function(texts, topics, vectors, core = !is.na(topics), lab
   centroids <- centroids / sqrt(rowSums(centroids^2))
 
   representative <- core_units %>%
-    dplyr::mutate(similarity = round(rowSums(unit_vectors[unit_id, , drop = FALSE] *
-                                               centroids[topic, , drop = FALSE]), 3)) %>%
+    dplyr::mutate(similarity = round(shares[match(unit_id, ids)] %||% rowSums(unit_vectors[unit_id, , drop = FALSE] *
+                                                                                centroids[topic, , drop = FALSE]), 3)) %>%
     dplyr::slice_max(similarity, n = n_examples, by = topic, with_ties = FALSE) %>%
     dplyr::mutate(rank = dplyr::row_number(), .by = topic) %>%
     dplyr::select(topic, rank, similarity, sentence = unit_text) %>%

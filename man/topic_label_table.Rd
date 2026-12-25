@@ -12,7 +12,8 @@ topic_label_table(
   labels = NULL,
   top_words = NULL,
   participants = NULL,
-  n_examples = 10
+  n_examples = 10,
+  shares = NULL
 )
 }
 \arguments{
@@ -36,6 +37,9 @@ per topic.}
 
 \item{n_examples}{Representative texts per topic, closest to its center
 (default 10). Texts can be sentences, responses, documents or dialogue turns.}
+
+\item{shares}{Optional share of its topic in each text (\code{theta}). When given,
+the representative texts are those with the highest share.}
 }
 \value{
 A tibble, one row per topic, largest first, with \code{topic},

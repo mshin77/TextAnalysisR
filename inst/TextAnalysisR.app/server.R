@@ -18721,10 +18721,15 @@ NULL
   })
 
   # the corpus at the chosen unit; every analysis stage reads this, not the raw column
-  analysis_texts <- reactive({
+  document_texts <- reactive({
     raw <- united_tbl()$united_texts
     req(length(raw) > 0)
     named <- stats::setNames(raw, paste0("doc", seq_along(raw)))
+    named[nzchar(trimws(named))]
+  })
+
+  analysis_texts <- reactive({
+    named <- document_texts()
     unit <- input$analysis_unit %||% "paragraph"
     if (unit == "document") return(named)
     split <- TextAnalysisR::split_texts(named, unit)
@@ -19430,30 +19435,21 @@ NULL
     # indexed by topic_assignments, so it must be the same units the model saw
     texts <- analysis_texts()
 
-    topic_docs <- which(model$topic_assignments == selected_topic)
+    clustered <- model$cluster_assignments %||% model$topic_assignments
+    topic_docs <- which(model$topic_assignments == selected_topic & clustered != 0)
 
     if (length(topic_docs) > 0) {
-      if ("reduced_embeddings" %in% names(model)) {
-        cluster_embeddings <- model$reduced_embeddings[topic_docs, , drop = FALSE]
-        centroid <- colMeans(cluster_embeddings)
-
-        distances <- apply(cluster_embeddings, 1, function(x) {
-          sqrt(sum((x - centroid)^2))
-        })
-
-        n_quotes <- input$embedding_quote_number %||% 5
-        closest_indices <- topic_docs[order(distances)[seq_len(min(n_quotes, length(topic_docs)))]]
-      } else {
-        n_quotes <- input$embedding_quote_number %||% 5
-        closest_indices <- head(topic_docs, n_quotes)
-      }
+      topic_vectors <- (model$embeddings %||% embeddings_cache$embeddings)[topic_docs, , drop = FALSE]
+      topic_vectors <- topic_vectors / sqrt(rowSums(topic_vectors^2))
+      closeness <- drop(topic_vectors %*% colSums(topic_vectors))
+      closest_indices <- head(topic_docs[order(-closeness)], input$embedding_quote_number %||% 5)
 
       example_texts <- texts[closest_indices]
       embedding_quotes(closest_indices)
 
       output$embedding_quote_table <- DT::renderDataTable({
         data.frame(
-          `Unit ID` = closest_indices,
+          `Unit ID` = names(example_texts),
           `Example Text` = substr(example_texts, 1, 500),
           stringsAsFactors = FALSE,
           check.names = FALSE,
@@ -21142,6 +21138,7 @@ NULL
   observeEvent(input$analysis_unit, {
     if (is.null(topic_model_result()) && is.null(embeddings_cache$embeddings)) return()
     clear_embeddings_cache()
+    if (identical(topic_model_type(), "stm")) return()
     topic_model_result(NULL)
     confirm_categories_result(NULL)
     showNotification("Unit of analysis changed, so the topic model was cleared. Run it again.",

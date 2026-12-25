@@ -11,7 +11,8 @@ split_texts(texts, unit = c("sentence", "paragraph", "document"))
 \code{doc_id}; positions are used when absent.}
 
 \item{unit}{"sentence" (default), "paragraph", or "document". Paragraphs split
-on blank lines; sentences split after \code{.}, \code{!}, or \verb{?}.}
+on blank lines; sentences split after \code{.}, \code{!}, or \verb{?}, and between
+columns joined by \code{\link[=unite_cols]{unite_cols()}}.}
 }
 \value{
 A tibble with \code{doc_id}, \code{unit_id}, \code{unit_text}, \code{start}, and \code{end}.

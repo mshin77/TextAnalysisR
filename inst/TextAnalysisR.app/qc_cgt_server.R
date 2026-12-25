@@ -11,6 +11,7 @@ qc_saved_this_session <- reactiveVal(FALSE)
 qc_pending_file <- reactiveVal(NULL)
 
 qc_loaded <- reactiveVal(0L)
+qc_reassign_rv <- reactiveVal(TRUE)
 
 # project file, autosave, and coder name
 
@@ -105,6 +106,7 @@ qc_device_payload <- function(p) {
        units_read = keep(p$units_read), holdout = keep(p$holdout), ai_runs = keep(p$ai_runs),
        topic_labels = keep(p$topic_labels),
        original_labels = keep(p$original_labels),
+       reassign_outliers = !isFALSE(p$reassign_outliers),
        detection = p$detection,
        codebook_locked = if (is.null(p$codebook_locked)) NA else format(p$codebook_locked, "%Y-%m-%dT%H:%M:%S", tz = "UTC"))
 }
@@ -148,7 +150,9 @@ output$qc_project_download <- downloadHandler(
 qc_load_project <- function(p) {
   qc_project(p)
   qc_coder(p$coder)
+  qc_reassign_rv(!isFALSE(p$reassign_outliers))
   updateTextInput(session, "qc_coder_name", value = p$coder)
+  updateCheckboxInput(session, "qc_reassign", value = qc_reassign_rv())
   qc_loaded(isolate(qc_loaded()) + 1L)
 }
 
@@ -222,6 +226,7 @@ qc_from_device <- function(copy) {
     p$detection <- list(unit_ids = as.character(unlist(copy$detection$unit_ids)),
                         groups = as.character(unlist(copy$detection$groups)))
   }
+  p$reassign_outliers <- copy$reassign_outliers %||% TRUE
   locked <- copy$codebook_locked %||% NA
   if (!is.na(locked)) p$codebook_locked <- qc_coerce_like(locked, Sys.time())
   p
@@ -241,14 +246,15 @@ observeEvent(input$qc_discard_device, {
 # texts and topics of the current model
 
 qc_stm_units <- reactive({
-  texts <- analysis_texts()
+  texts <- document_texts()
   ids <- names(texts)
-  doc_index <- as.integer(sub("^doc", "", sub("\\..*$", "", ids)))
+  doc_index <- as.integer(sub("^doc", "", ids))
   row <- match(paste0("text", doc_index), names(out()$documents))
   theta <- topic_model_result()$theta[row, , drop = FALSE]
   groups0 <- as.character(max.col(theta, ties.method = "first"))
   groups0[is.na(row)] <- "0"
   theta[is.na(row), ] <- 1 / ncol(theta)
+  base::colnames(theta) <- paste0("g", seq_len(ncol(theta)))
   clean <- gsub("\r\n?", "\n", unname(as.character(texts)))
   list(ids = ids, texts = stats::setNames(clean, ids), emb = theta, groups0 = groups0)
 })
@@ -284,6 +290,16 @@ qc_labels_seen <- list(model = "", loaded = 0L)
 qc_labels_earlier <- NULL
 qc_labels_owned <- TRUE
 
+qc_top_words <- function(texts, topics, stop_words) {
+  words <- TextAnalysisR::top_topic_words(TextAnalysisR::score_topic_words(texts, topics, stop_words = stop_words))
+  vapply(words, function(x) paste(sprintf("%s (%.3f)", names(x), x), collapse = ", "), character(1))
+}
+
+qc_frex_words <- function(word_scores, word_counts, vocab) {
+  top <- if (nrow(word_scores) == 1) matrix(order(-word_scores[1, ])) else stm::calcfrex(log(word_scores), wordcounts = word_counts)
+  stats::setNames(apply(top[1:10, , drop = FALSE], 2, function(i) toString(vocab[i])), rownames(word_scores))
+}
+
 qc_topic_inputs <- reactive({
   model <- topic_model_result()
   is_stm <- identical(topic_model_type(), "stm")
@@ -292,9 +308,11 @@ qc_topic_inputs <- reactive({
   assigned <- if (is_stm) u$groups0 else as.character(model$topic_assignments)
   clustered <- if (is_stm) u$groups0 else as.character(model$cluster_assignments %||% model$topic_assignments)
   topics <- dplyr::na_if(paste0("g", assigned), "g0")
-  stm_words <- if (is_stm) stm::labelTopics(model, n = 10)$frex else NULL
-  keywords <- if (is_stm) split(stm_words, row(stm_words)) else model$topic_keywords
-  scores <- if (is_stm) NULL else model$topic_keyword_scores[names(keywords)]
+  if (is_stm) return(qc_stm_inputs(u, model, topics))
+  model_name <- if (!is.null(model$bertopic_model)) "BERTopic"
+                else if (identical(model$method, "embedding_clustering")) "Specified" else "Emerged (R)"
+  keywords <- model$topic_keywords
+  scores <- model$topic_keyword_scores[names(keywords)]
   word_tab <- tibble::tibble(topic = paste0("g", rep(names(keywords), lengths(keywords))),
                              word = unlist(keywords),
                              score = unlist(scores) %||% NA_real_)
@@ -302,23 +320,56 @@ qc_topic_inputs <- reactive({
   top_words <- tibble::deframe(dplyr::summarize(word_tab, words = paste(word, collapse = ", "), .by = topic))
   topic_names <- unique(topics[!is.na(topics)])
   topic_names <- topic_names[order(as.numeric(sub("^g", "", topic_names)))]
+  core <- clustered != "0" & !is.na(topics)
+  stop_words <- if (is.null(model$bertopic_model)) quanteda::stopwords("en") else "english"
+  shown_topics <- if (qc_reassign_rv()) topics else replace(topics, !core, NA)
+  shown_words <- if (identical(shown_topics, topics)) top_words else qc_top_words(u$texts, shown_topics, stop_words)
   list(model = rlang::hash(list(u$ids, unname(u$texts), topics)), topic_names = topic_names,
        members = stats::setNames(topic_names, topic_names),
-       stop_words = if (is.null(model$bertopic_model)) quanteda::stopwords("en") else "english",
-       ids = u$ids, texts = u$texts, vectors = u$emb, topics = stats::setNames(topics, u$ids),
-       core = clustered != "0" & !is.na(topics), top_words = top_words,
-       documents = sub("\\..*$", "", u$ids), model_name = if (is_stm) "STM" else "BERTopic")
+       stop_words = stop_words, can_reassign = any(!core & !is.na(topics)),
+       model_sizes = table(topics), model_words = top_words,
+       ids = u$ids, texts = u$texts, vectors = u$emb, topics = stats::setNames(shown_topics, u$ids),
+       core = core, top_words = shown_words,
+       documents = sub("\\..*$", "", u$ids), model_name = model_name)
 })
+
+qc_stm_inputs <- function(u, model, topics) {
+  word_scores <- exp(model$beta$logbeta[[1]])
+  dimnames(word_scores) <- list(base::colnames(u$emb), model$vocab)
+  word_counts <- model$settings$dim$wcounts$x
+  top_words <- qc_frex_words(word_scores, word_counts, model$vocab)
+  document_words <- vapply(out()$documents, function(document) sum(document[2, ]), numeric(1))
+  topic_names <- intersect(base::colnames(u$emb), topics)
+  list(model = rlang::hash(list(u$ids, unname(u$texts), topics)), topic_names = topic_names,
+       members = stats::setNames(topic_names, topic_names), can_reassign = FALSE,
+       model_sizes = table(topics), model_words = top_words,
+       ids = u$ids, texts = u$texts, vectors = u$emb, topics = stats::setNames(topics, u$ids),
+       shares = u$emb[cbind(seq_along(topics), match(topics, base::colnames(u$emb)))],
+       word_scores = word_scores, word_counts = word_counts, topic_weights = colSums(model$theta * document_words),
+       core = !is.na(topics), top_words = top_words,
+       documents = sub("\\..*$", "", u$ids), model_name = "STM")
+}
 
 qc_merge_topics <- function(inp, groups) {
   if (length(groups) == 0) return(inp)
   first <- vapply(groups, function(group) group[1], character(1))
   merged <- stats::setNames(rep(first, lengths(groups)), unlist(groups))
-  topics <- dplyr::coalesce(unname(merged[inp$topics]), unname(inp$topics))
-  words <- TextAnalysisR::top_topic_words(TextAnalysisR::score_topic_words(inp$texts, topics, stop_words = inp$stop_words))
-  inp$topics <- stats::setNames(topics, inp$ids)
-  inp$top_words <- vapply(words, function(x) paste(sprintf("%s (%.3f)", names(x), x), collapse = ", "), character(1))
   inp$members[first] <- vapply(groups, paste, character(1), collapse = ", ")
+  if (inp$model_name == "STM") {
+    group <- dplyr::coalesce(unname(merged[rownames(inp$word_scores)]), rownames(inp$word_scores))
+    weights <- rowsum(inp$topic_weights, group, reorder = FALSE)[, 1]
+    inp$word_scores <- rowsum(inp$word_scores * inp$topic_weights, group, reorder = FALSE) / weights
+    inp$topic_weights <- weights
+    inp$vectors <- t(rowsum(t(inp$vectors), group, reorder = FALSE))
+    topics <- base::colnames(inp$vectors)[max.col(inp$vectors, ties.method = "first")]
+    inp$topics <- stats::setNames(replace(topics, is.na(inp$topics), NA), inp$ids)
+    inp$shares <- inp$vectors[cbind(seq_along(topics), match(topics, base::colnames(inp$vectors)))]
+    inp$top_words <- qc_frex_words(inp$word_scores, inp$word_counts, base::colnames(inp$word_scores))
+    return(inp)
+  }
+  topics <- dplyr::coalesce(unname(merged[inp$topics]), unname(inp$topics))
+  inp$topics <- stats::setNames(topics, inp$ids)
+  inp$top_words <- qc_top_words(inp$texts, topics, inp$stop_words)
   inp
 }
 
@@ -331,7 +382,7 @@ qc_inputs_key <- function(inp) {
 
 qc_saved_groups <- function(saved, inp) {
   groups <- strsplit(dplyr::coalesce(saved$topics, saved$topic), ", ", fixed = TRUE)
-  if (nrow(saved) == 0 || !setequal(unlist(groups), inp$topic_names)) return(NULL)
+  if (nrow(saved) == 0 || !all(unlist(groups) %in% inp$topic_names)) return(NULL)
   groups <- groups[lengths(groups) > 1]
   if (identical(qc_labels_key(saved), qc_inputs_key(qc_merge_topics(inp, groups)))) groups else NULL
 }
@@ -371,7 +422,8 @@ observe({
   newly_loaded <- !identical(qc_labels_seen$loaded, qc_loaded())
   fresh <- TextAnalysisR::topic_label_table(inp$texts, inp$topics, inp$vectors, core = inp$core,
                                             labels = if (same_model) qc_labels_llm(), top_words = inp$top_words,
-                                            participants = inp$documents, n_examples = 10)
+                                            participants = inp$documents, n_examples = 10,
+                                            shares = inp$shares)
   fresh <- fresh[order(as.numeric(sub("^g", "", fresh$topic))), ]
   names(fresh)[names(fresh) == "participants"] <- "documents"
   fresh$topics <- unname(inp$members[fresh$topic])
@@ -412,13 +464,13 @@ observe({
   qc_labels_version(isolate(qc_labels_version()) + 1L)
 })
 
-qc_word_scores <- reactive({
-  inp <- qc_topic_inputs()
-  req(inp)
-  TextAnalysisR::score_topic_words(inp$texts, inp$topics, stop_words = inp$stop_words)
-})
+qc_word_scores <- function(inp, topics) {
+  if (inp$model_name == "STM") return(inp$word_scores[rownames(inp$word_scores) %in% topics, , drop = FALSE])
+  TextAnalysisR::score_topic_words(inp$texts, topics, stop_words = inp$stop_words)
+}
 
 qc_text_unit <- reactive({
+  if (identical(topic_model_type(), "stm")) return("Text")
   c(sentence = "Sentence", paragraph = "Paragraph", document = "Text")[[input$analysis_unit %||% "sentence"]]
 })
 
@@ -426,8 +478,8 @@ qc_original_labels <- reactive({
   inp <- qc_topic_inputs()
   req(inp)
   saved <- qc_project()$original_labels
-  sentences <- as.integer(table(inp$topics)[inp$topic_names])
-  row <- match(paste(inp$topic_names, sentences, inp$top_words[inp$topic_names]),
+  sentences <- as.integer(inp$model_sizes[inp$topic_names])
+  row <- match(paste(inp$topic_names, sentences, inp$model_words[inp$topic_names]),
                paste(saved$topic, saved$sentences, saved$top_words))
   tibble::tibble(topic = inp$topic_names, sentences = sentences, llm_label = saved$llm_label[row],
                  llm_definition = saved$llm_definition[row])
@@ -442,32 +494,32 @@ qc_step_topics <- function(step) {
   if (length(qc_merges())) qc_label_inputs()$topics
 }
 
-qc_step_view <- function(step, title) {
+qc_step_view <- function(step) {
   renderUI({
     topics <- qc_step_topics(step)
     if (is.null(topics)) return(NULL)
     n_topics <- dplyr::n_distinct(topics, na.rm = TRUE)
-    units <- tolower(paste0(qc_text_unit(), "s"))
     tree <- if (n_topics < 2) tags$p(class = "qc-tip", "One topic has no tree.")
             else plotly::plotlyOutput(paste0("qc_", step, "_tree"), height = max(320, 120 + 29 * n_topics), width = "100%")
-    tagList(tags$h4(title),
-            tags$p(class = "qc-tip", sprintf("%d topics, %d %s in topics, %d outliers",
-                                             n_topics, sum(!is.na(topics)), units, sum(is.na(topics)))),
-            tree,
+    tagList(tree,
             DT::dataTableOutput(paste0("qc_", step, "_table")))
   })
 }
 
-qc_step_tree <- function(step) {
+qc_step_tree <- function(step, title) {
   plotly::renderPlotly({
     topics <- qc_step_topics(step)
     req(dplyr::n_distinct(topics, na.rm = TRUE) > 1)
-    scores <- TextAnalysisR::score_topic_words(qc_topic_inputs()$texts, topics, stop_words = qc_topic_inputs()$stop_words)
-    TextAnalysisR::plot_topic_hierarchy(scores, sizes = table(topics), unit = tolower(paste0(qc_text_unit(), "s")))
+    inp <- if (step == "merged") qc_label_inputs() else qc_topic_inputs()
+    scores <- qc_word_scores(inp, topics)
+    TextAnalysisR::plot_topic_hierarchy(scores, sizes = table(topics), unit = tolower(paste0(qc_text_unit(), "s")),
+                                        top_words = if (inp$model_name == "STM") inp$top_words,
+                                        title = sprintf("%s: %d Topics, %d %ss, %d Outliers", title, nrow(scores),
+                                                        sum(!is.na(topics)), qc_text_unit(), sum(is.na(topics))))
   })
 }
 
-qc_step_table <- function(step) {
+qc_step_table <- function(step, title) {
   DT::renderDataTable({
     topics <- qc_step_topics(step)
     req(topics)
@@ -483,27 +535,55 @@ qc_step_table <- function(step) {
     shown <- dplyr::bind_rows(shown, outliers[outliers$Sentences > 0, ])
     shown <- shown[c("Topic", if (step == "merged") "Includes", "LLM Label", "Sentences", if (step == "reassigned") "Added")]
     names(shown)[names(shown) == "Sentences"] <- paste0(qc_text_unit(), "s")
-    caption <- if (all(is.na(shown$`LLM Label`))) "Suggest labels in Codebook to see the LLM labels here."
+    caption <- paste(title, if (all(is.na(shown$`LLM Label`))) "(No LLM Labels Yet)" else "With LLM Labels")
     DT::datatable(shown, rownames = FALSE, selection = "none", caption = caption,
                   options = list(pageLength = 5, dom = "tip", scrollX = TRUE))
   }, server = FALSE)
 }
 
-output$qc_first_step <- qc_step_view("first", "First Topics")
-output$qc_first_tree <- qc_step_tree("first")
-output$qc_first_table <- qc_step_table("first")
-output$qc_reassigned_step <- qc_step_view("reassigned", "Topics After Reassigning Outliers")
-output$qc_reassigned_tree <- qc_step_tree("reassigned")
-output$qc_reassigned_table <- qc_step_table("reassigned")
-output$qc_merged_step <- qc_step_view("merged", "Topics After Merging")
-output$qc_merged_tree <- qc_step_tree("merged")
-output$qc_merged_table <- qc_step_table("merged")
+output$qc_first_step <- qc_step_view("first")
+output$qc_first_tree <- qc_step_tree("first", "First Topics")
+output$qc_first_table <- qc_step_table("first", "First Topics")
+output$qc_reassigned_step <- qc_step_view("reassigned")
+output$qc_reassigned_tree <- qc_step_tree("reassigned", "Topics After Reassigning Outliers")
+output$qc_reassigned_table <- qc_step_table("reassigned", "Topics After Reassigning Outliers")
+output$qc_merged_step <- qc_step_view("merged")
+output$qc_merged_tree <- qc_step_tree("merged", "Topics After Merging")
+output$qc_merged_table <- qc_step_table("merged", "Topics After Merging")
+
+output$has_qc_outliers <- reactive(isTRUE(qc_topic_inputs()$can_reassign))
+outputOptions(output, "has_qc_outliers", suspendWhenHidden = FALSE)
+
+output$qc_reassign_tip <- renderUI({
+  inp <- qc_topic_inputs()
+  if (is.null(inp) || inp$can_reassign) return(NULL)
+  tags$p(class = "qc-tip",
+         if (inp$model_name == "STM") "STM gives each text a topic, so there are no outliers to reassign."
+         else if (all(inp$core)) "This model has no outliers."
+         else "To reassign outliers, tick Reassign outliers in Topic Modeling and run the model again.")
+})
+
+observeEvent(input$qc_reassign, {
+  if (identical(input$qc_reassign, qc_reassign_rv())) return()
+  p <- qc_project()
+  p$reassign_outliers <- input$qc_reassign
+  qc_project(p)
+  qc_reassign_rv(input$qc_reassign)
+})
+
+output$qc_reassign_code <- renderUI({
+  inp <- qc_topic_inputs()
+  req(inp)
+  tags$pre(paste("reassign_outliers <-", inp$can_reassign && qc_reassign_rv()))
+})
 
 output$qc_compare_selects <- renderUI({
-  scores <- qc_word_scores()
-  topics <- qc_topic_inputs()$topic_names
-  words <- TextAnalysisR::top_topic_words(scores, n = 3)[topics]
-  labels <- paste0(topics, ": ", vapply(words, function(x) paste(names(x), collapse = ", "), character(1)))
+  inp <- qc_topic_inputs()
+  req(inp)
+  topics <- inp$topic_names
+  words <- if (inp$model_name == "STM") strsplit(inp$top_words, ", ", fixed = TRUE)
+           else lapply(TextAnalysisR::top_topic_words(qc_word_scores(inp, inp$topics), n = 3), names)
+  labels <- paste0(topics, ": ", vapply(words[topics], function(x) toString(x[1:3]), character(1)))
   choices <- stats::setNames(topics, labels)
   fluidRow(
     column(6, selectInput("qc_compare_first", "First topic", choices = choices, selected = topics[1], width = "100%")),
@@ -517,7 +597,8 @@ qc_topic_texts <- function(topic) {
   req(inp, topic %in% inp$topic_names)
   rows <- which(inp$topics == topic)
   vectors <- inp$vectors[rows, , drop = FALSE] / sqrt(rowSums(inp$vectors[rows, , drop = FALSE]^2))
-  texts <- unname(inp$texts[rows])[order(-drop(vectors %*% colSums(vectors)))]
+  fit <- inp$shares[rows] %||% drop(vectors %*% colSums(vectors))
+  texts <- unname(inp$texts[rows])[order(-fit)]
   div(class = "qc-compare-box",
       tags$p(class = "qc-tip", sprintf("%s: %d %s", topic, length(rows), tolower(paste0(qc_text_unit(), "s")))),
       div(class = "qc-compare-texts", tabindex = "0", role = "region", `aria-label` = paste("Texts in", topic),
@@ -600,7 +681,10 @@ output$qc_merged_list <- renderUI({
   }
   first <- rep(vapply(groups, function(group) group[1], character(1)), lengths(groups))
   topic <- unlist(groups)
-  tagList(merge_code, Map(function(topic, first) {
+  stm_tip <- if (qc_topic_inputs()$model_name == "STM") {
+    tags$p(class = "qc-tip", "STM adds the shares of merged topics, so some texts can move to the merged topic.")
+  }
+  tagList(merge_code, stm_tip, Map(function(topic, first) {
     div(class = "qc-merged-row",
         tags$span(sprintf("%s is part of %s", topic, first)),
         tags$button(type = "button", class = "btn btn-default btn-sm", `aria-label` = paste("Undo merging", topic),
@@ -632,7 +716,10 @@ output$qc_texts_download <- downloadHandler(
                                            merged = merged %||% character(0), labels = labels,
                                            llm_labels = tibble::deframe(qc_original_labels()[c("topic", "llm_label")]),
                                            sources = inp$documents, unit = qc_text_unit(),
-                                           stop_words = inp$stop_words)
+                                           stop_words = inp$stop_words, shares = inp$shares,
+                                           word_scores = if (inp$model_name == "STM") qc_word_scores(inp, inp$topics),
+                                           top_words = if (inp$model_name == "STM") inp$top_words,
+                                           merged_topics = if (length(groups)) qc_label_inputs()$topics)
   }
 )
 
@@ -677,7 +764,8 @@ observeEvent(input$qc_labels_suggest, {
   showNotification("Labels suggested.", type = "message", duration = 5)
 })
 
-qc_labels_columns <- c("topic", "topics", "llm_label", "custom_label", "sentences", "coder2_check", "coder2_note")
+qc_labels_columns <- c("topic", "topics", "llm_label", "custom_label", "sentences", "percent", "documents", "top_words",
+                       "coder2_check", "coder2_note")
 
 output$qc_labels_table <- DT::renderDataTable({
   qc_labels_version()
@@ -705,23 +793,27 @@ output$qc_labels_table <- DT::renderDataTable({
   DT::datatable(tab[, qc_labels_columns],
                 rownames = FALSE, selection = list(mode = "single", selected = 1),
                 colnames = c("Topic", "Includes", "LLM Label", "Final Label", paste0(qc_text_unit(), "s"),
+                             sprintf("%% of %ss", tolower(qc_text_unit())), "Documents", "Top words",
                              "Coder 2 Check", "Coder 2 Note"),
-                caption = tags$caption(style = "caption-side: bottom;",
+                caption = tags$caption("Topics With LLM and Final Labels. ",
                                        "Double-click Final Label or Coder 2 Note to edit, then press Enter. ",
                                        "For revise, write the suggested label and why in Coder 2 Note."),
-                editable = list(target = "cell", disable = list(columns = c(0, 1, 2, 4, 5))),
+                editable = list(target = "cell", disable = list(columns = c(0, 1, 2, 4:8))),
                 callback = check_change,
                 extensions = "Buttons",
                 options = list(pageLength = 5, dom = "Bfrtip", scrollX = TRUE,
                                buttons = c("copy", "csv", "excel", "pdf", "print"),
                                columnDefs = list(list(targets = 1, visible = length(isolate(qc_merges())) > 0),
-                                                 list(targets = 5, render = check_select),
-                                                 list(targets = c(5, 6), orderable = FALSE))))
+                                                 list(targets = 7, className = "qc-top-words"),
+                                                 list(targets = 8, render = check_select),
+                                                 list(targets = c(8, 9), orderable = FALSE)))) %>%
+    DT::formatRound("percent", 2)
 }, server = FALSE)
 
 observeEvent(qc_labels_rv(), {
   tab <- qc_labels_rv()
   p <- isolate(qc_project())
+  inp <- isolate(qc_topic_inputs())
   if (!qc_labels_owned && !qc_labels_coded(tab)) return()
   qc_labels_owned <<- TRUE
   if (nrow(p$topic_labels) == 0 && !qc_labels_coded(tab) && all(is.na(tab$llm_label))) return()
@@ -730,7 +822,8 @@ observeEvent(qc_labels_rv(), {
                            custom_label = tab$custom_label, coder2_check = tab$coder2_check,
                            coder2_note = tab$coder2_note)
   original <- if (any(grepl(",", labels$topics, fixed = TRUE)) || all(is.na(labels$llm_label))) p$original_labels
-              else labels[c("topic", "sentences", "top_words", "llm_label", "llm_definition")]
+              else dplyr::mutate(labels[c("topic", "sentences", "top_words", "llm_label", "llm_definition")],
+                                 sentences = as.integer(inp$model_sizes[topic]), top_words = unname(inp$model_words[topic]))
   if (identical(labels, p$topic_labels) && identical(original, p$original_labels)) return()
   p$topic_labels <- labels
   p$original_labels <- original
@@ -868,20 +961,38 @@ observeEvent(input$qc_labels_confirm, {
                         easyClose = TRUE, footer = modalButton("Close")))
 })
 
+output$qc_stm_quality <- renderUI({
+  inp <- qc_topic_inputs()
+  req(inp, inp$model_name == "STM")
+  topics <- rownames(inp$word_scores)
+  quality <- tibble::tibble(Topic = topics, `Top words` = unname(inp$top_words[topics]),
+                            `Semantic coherence` = stm::semanticCoherence(topic_model_result(), out()$documents),
+                            Exclusivity = stm::exclusivity(topic_model_result()))
+  quality_view <- DT::datatable(quality, rownames = FALSE, selection = "none",
+                                caption = "STM Topic Quality Before Merging",
+                                options = list(pageLength = 5, dom = "tip", scrollX = TRUE))
+  tagList(DT::formatRound(quality_view, 3:4, 2),
+          tags$p(class = "qc-tip", "Higher is better for both. They describe the STM topics, not your themes."))
+})
+
 output$qc_labels_confirmation <- renderUI({
   result <- qc_labels_confirm_rv()
-  req(result)
+  if (is.null(result)) {
+    return(tags$p(class = "qc-tip", if (is.null(qc_themes_report())) "Label the topics in Label the Themes first."
+                                    else "Click Confirm Themes to see the results here."))
+  }
   overall <- data.frame(Sentences = result$overall$n_documents, Themes = result$overall$n_categories,
                         Folds = result$overall$folds, Accuracy = result$overall$accuracy,
                         `Majority-class accuracy` = result$majority, `Macro F1` = result$overall$macro_f1,
                         `Cohen's κ` = result$kappa,
                         `κ 95% CI` = sprintf("[%.2f; %.2f]", result$kappa_ci[1], result$kappa_ci[2]),
                         check.names = FALSE)
+  names(overall)[1] <- paste0(qc_text_unit(), "s")
   tagList(
-    tags$h4("Confirm the Themes"),
     tags$p(class = "qc-tip",
            "Elastic-net classifier on TF-IDF words, 5-fold CV. Majority-class accuracy is what guessing the largest theme gives."),
     DT::formatRound(DT::datatable(overall, rownames = FALSE,
+                                  caption = "Pattern Confirmation With Cross-Validated Elastic-Net Classification",
                                   options = list(dom = "t", ordering = FALSE, scrollX = TRUE)), 4:7, 2),
     tags$br()
   )
@@ -909,22 +1020,25 @@ qc_themes_report <- reactive({
     theme_f1 <- dplyr::select(confirmation$by_category, Theme = category, F1 = f1)
     themes_tab <- dplyr::left_join(themes_tab, theme_f1, by = "Theme")
   }
+  names(themes_tab)[names(themes_tab) == "Sentences"] <- paste0(qc_text_unit(), "s")
 
   unit_vectors <- inp$vectors / sqrt(rowSums(inp$vectors^2))
   theme_rows <- match(theme_units$unit_id, inp$ids)
   centroids <- rowsum(unit_vectors[theme_rows, , drop = FALSE], theme_units$theme)
   centroids <- centroids / sqrt(rowSums(centroids^2))
-  theme_units$similarity <- rowSums(unit_vectors[theme_rows, , drop = FALSE] *
-                                      centroids[theme_units$theme, , drop = FALSE])
+  theme_units$similarity <- inp$shares[theme_rows] %||% rowSums(unit_vectors[theme_rows, , drop = FALSE] *
+                                                                  centroids[theme_units$theme, , drop = FALSE])
   quotes_tab <- theme_units %>%
     dplyr::slice_max(similarity, n = 2, by = theme, with_ties = FALSE) %>%
     dplyr::transmute(Theme = theme, Document = document, Similarity = similarity, Quote = unit_text)
+  if (inp$model_name == "STM") names(quotes_tab)[3] <- "Topic share"
 
   doc_columns <- united_tbl()[as.integer(sub("^doc", "", theme_units$document)),
                               setdiff(names(united_tbl()), "united_texts")]
   sentences_tab <- dplyr::bind_cols(dplyr::select(theme_units, unit_id, document), doc_columns,
                                     dplyr::select(theme_units, topic, theme, unit_text))
-  list(themes = themes_tab, quotes = quotes_tab, sentences = sentences_tab)
+  stats::setNames(list(themes_tab, quotes_tab, sentences_tab),
+                  c("themes", "quotes", tolower(paste0(qc_text_unit(), "s"))))
 })
 
 output$has_qc_report <- reactive(!is.null(qc_label_inputs()) && !is.null(qc_themes_report()))
@@ -940,23 +1054,33 @@ qc_theme_topics <- reactive({
 output$qc_theme_tree <- plotly::renderPlotly({
   themes <- qc_theme_topics()
   inp <- qc_label_inputs()
-  scores <- TextAnalysisR::score_topic_words(inp$texts, themes, stop_words = inp$stop_words)
+  if (inp$model_name == "STM") {
+    tab <- qc_labels_rv()
+    named <- stats::setNames(dplyr::na_if(qc_final_labels(tab), ""), tab$topic)[rownames(inp$word_scores)]
+    kept <- !is.na(named)
+    weights <- rowsum(inp$topic_weights[kept], named[kept])[, 1]
+    scores <- rowsum(inp$word_scores[kept, , drop = FALSE] * inp$topic_weights[kept], named[kept]) / weights
+  } else {
+    scores <- TextAnalysisR::score_topic_words(inp$texts, themes, stop_words = inp$stop_words)
+  }
   req(nrow(scores) > 1)
   TextAnalysisR::plot_topic_hierarchy(scores, labels = stats::setNames(rownames(scores), rownames(scores)),
                                       sizes = table(themes), level = "themes",
                                       unit = tolower(paste0(qc_text_unit(), "s")),
-                                      title = "Theme Hierarchy by Word Similarity")
+                                      title = "Theme Hierarchy by Word Similarity",
+                                      top_words = if (inp$model_name == "STM") {
+                                        qc_frex_words(scores, inp$word_counts, base::colnames(scores))
+                                      })
 })
 
 output$qc_labels_report_view <- renderUI({
   report <- qc_themes_report()
-  if (is.null(report)) return(tags$p(class = "qc-tip", "Label the topics in Codebook first."))
-  themes_view <- DT::datatable(report$themes, rownames = FALSE,
+  if (is.null(report)) return(tags$p(class = "qc-tip", "Label the topics in Label the Themes first."))
+  themes_view <- DT::datatable(report$themes, rownames = FALSE, caption = "Themes",
                                options = list(pageLength = 5, dom = "tip", scrollX = TRUE,
                                               columnDefs = list(list(className = "qc-theme-name", targets = 0))))
   merged <- nrow(report$themes) < length(qc_topic_inputs()$topic_names)
   tagList(
-    tags$h4("Report the Themes"),
     tags$p(class = "qc-tip",
            sprintf("Topics with the same Final Label form one theme. Percent is out of %d documents.",
                    dplyr::n_distinct(qc_label_inputs()$documents))),

@@ -3927,3 +3927,7 @@ html:not(.keyboard-nav) .plotly:has(:focus-visible) {
 td.qc-theme-name {
   min-width: 180px;
 }
+
+td.qc-top-words {
+  min-width: 420px;
+}

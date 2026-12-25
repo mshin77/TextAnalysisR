@@ -551,7 +551,7 @@ Supports:
                           "Whole rows" = "document"),
               selected = "sentence"
             ),
-            tags$p("Used by embedding topic modeling and AI coding.",
+            tags$p("Used by embedding topic models. STM uses whole rows.",
                    style = "font-size: var(--font-size-sm); color: #475569; margin-top: -8px;")
           ),
           conditionalPanel(

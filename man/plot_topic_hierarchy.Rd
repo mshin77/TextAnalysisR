@@ -10,11 +10,13 @@ plot_topic_hierarchy(
   sizes = NULL,
   level = "topics",
   unit = "sentences",
-  title = "Topic Hierarchy by Word Similarity"
+  title = "Topic Hierarchy by Word Similarity",
+  top_words = NULL
 )
 }
 \arguments{
-\item{word_scores}{Matrix from \code{\link[=score_topic_words]{score_topic_words()}}, at least two topics.}
+\item{word_scores}{Matrix from \code{\link[=score_topic_words]{score_topic_words()}}, or an STM's topic-word
+probabilities with topics as row names; at least two topics.}
 
 \item{labels}{Optional named character vector of topic labels. The default is
 the topic and its first three words.}
@@ -26,13 +28,18 @@ the topic and its first three words.}
 \item{unit}{Name of the texts in the tooltip (default \code{"sentences"}).}
 
 \item{title}{Plot title.}
+
+\item{top_words}{Optional named character vector of words to show, one
+comma-separated string per topic, such as the FREX words of an STM. The
+default is the highest-scoring words.}
 }
 \value{
 A plotly object.
 }
 \description{
 Draws topics as a tree that joins topics using similar words (Ward linkage on
-the cosine distance between c-TF-IDF word scores). The tree suggests which
+the cosine distance between word scores: c-TF-IDF, or the topic-word
+probabilities of an STM). The tree suggests which
 topics to read side by side; it does not show that two topics mean the same
 thing. Hover a point for the topic's size, top words and closest topics.
 }

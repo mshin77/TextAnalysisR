@@ -97,17 +97,22 @@ top_topic_words <- function(word_scores, n = 10) {
 #'
 #' @description
 #' Draws topics as a tree that joins topics using similar words (Ward linkage on
-#' the cosine distance between c-TF-IDF word scores). The tree suggests which
+#' the cosine distance between word scores: c-TF-IDF, or the topic-word
+#' probabilities of an STM). The tree suggests which
 #' topics to read side by side; it does not show that two topics mean the same
 #' thing. Hover a point for the topic's size, top words and closest topics.
 #'
-#' @param word_scores Matrix from [score_topic_words()], at least two topics.
+#' @param word_scores Matrix from [score_topic_words()], or an STM's topic-word
+#'   probabilities with topics as row names; at least two topics.
 #' @param labels Optional named character vector of topic labels. The default is
 #'   the topic and its first three words.
 #' @param sizes Optional named vector with the number of texts in each topic.
 #' @param level What the tree shows, `"topics"` (default) or `"themes"`.
 #' @param unit Name of the texts in the tooltip (default `"sentences"`).
 #' @param title Plot title.
+#' @param top_words Optional named character vector of words to show, one
+#'   comma-separated string per topic, such as the FREX words of an STM. The
+#'   default is the highest-scoring words.
 #'
 #' @return A plotly object.
 #'
@@ -115,16 +120,19 @@ top_topic_words <- function(word_scores, n = 10) {
 #' @concept topic-modeling
 #' @export
 plot_topic_hierarchy <- function(word_scores, labels = NULL, sizes = NULL, level = "topics",
-                                 unit = "sentences", title = "Topic Hierarchy by Word Similarity") {
+                                 unit = "sentences", title = "Topic Hierarchy by Word Similarity",
+                                 top_words = NULL) {
   if (!requireNamespace("plotly", quietly = TRUE)) {
     stop("Package 'plotly' is required to draw the topic hierarchy.", call. = FALSE)
   }
   if (nrow(word_scores) < 2) stop("The topic hierarchy needs at least two topics.", call. = FALSE)
   topics <- rownames(word_scores)
-  labels <- labels %||% stats::setNames(paste0(topics, ": ", .plain_words(word_scores, n = 3)), topics)
+  top_words <- top_words[topics] %||% .plain_words(word_scores)
+  first_words <- vapply(strsplit(top_words, ", ", fixed = TRUE), function(x) toString(utils::head(x, 3)), character(1))
+  labels <- labels %||% stats::setNames(paste0(topics, ": ", first_words), topics)
   similarity <- .compare_topic_words(word_scores)
   tree <- stats::hclust(stats::as.dist(1 - similarity), method = "ward.D2")
-  words <- vapply(strwrap(.plain_words(word_scores), width = 60, simplify = FALSE),
+  words <- vapply(strwrap(top_words, width = 60, simplify = FALSE),
                   paste, character(1), collapse = "<br>")
   safe_labels <- stats::setNames(htmltools::htmlEscape(labels[topics]), topics)
   size_line <- if (is.null(sizes)) "" else sprintf("<br>%s: %d", tools::toTitleCase(unit), as.integer(sizes[topics]))
@@ -192,6 +200,12 @@ plot_topic_hierarchy <- function(word_scores, labels = NULL, sizes = NULL, level
 #'   sheet and its columns.
 #' @param stop_words Words to leave out of the top words, as in
 #'   [score_topic_words()].
+#' @param word_scores,top_words Optional topic-word probabilities and top words
+#'   of an STM, as in [plot_topic_hierarchy()], used instead of c-TF-IDF.
+#' @param shares Optional share of its topic in each text (`theta`), used to
+#'   order the texts instead of the distance to the topic's center.
+#' @param merged_topics Optional topic of each text after merging, for models
+#'   such as STM where a merge can move a text to the merged topic.
 #'
 #' @return The file path, invisibly.
 #'
@@ -202,13 +216,14 @@ plot_topic_hierarchy <- function(word_scores, labels = NULL, sizes = NULL, level
 write_sentence_workbook <- function(texts, topics, vectors, file, merged = character(0),
                                     labels = character(0), llm_labels = character(0),
                                     sources = NULL, source_name = "Document", unit = "Sentence",
-                                    stop_words = quanteda::stopwords("en")) {
+                                    stop_words = quanteda::stopwords("en"), word_scores = NULL,
+                                    top_words = NULL, shares = NULL, merged_topics = NULL) {
   if (!requireNamespace("openxlsx", quietly = TRUE)) {
     stop("Package 'openxlsx' is required to write the sentence workbook.", call. = FALSE)
   }
   units_name <- paste0(unit, "s")
-  word_scores <- score_topic_words(texts, topics, stop_words = stop_words)
-  top_words <- .plain_words(word_scores)
+  word_scores <- word_scores %||% score_topic_words(texts, topics, stop_words = stop_words)
+  top_words <- top_words %||% .plain_words(word_scores)
   topic_ids <- stats::setNames(rownames(word_scores), rownames(word_scores))
   closest <- if (length(topic_ids) > 1) .closest_topics(.compare_topic_words(word_scores), topic_ids, ", ")
              else character(0)
@@ -219,7 +234,8 @@ write_sentence_workbook <- function(texts, topics, vectors, file, merged = chara
   kept_vectors <- unit_vectors[has_topic, , drop = FALSE]
   centers <- rowsum(kept_vectors, topic)
   centers <- centers / sqrt(rowSums(centers^2))
-  similarity <- rowSums(kept_vectors * centers[topic, , drop = FALSE])
+  similarity <- shares[has_topic] %||% rowSums(kept_vectors * centers[topic, , drop = FALSE])
+  merged_topic <- unname(merged_topics)[has_topic] %||% unname(merged[topic])
   topic_order <- unique(topic)[order(suppressWarnings(as.numeric(gsub("\\D", "", unique(topic)))), unique(topic))]
 
   theme_topic <- function(x) dplyr::coalesce(unname(merged[x]), x)
@@ -229,12 +245,13 @@ write_sentence_workbook <- function(texts, topics, vectors, file, merged = chara
     `Merged topic` = unname(merged[topic_order]), `Final label` = unname(labels[theme_topic(topic_order)]))
   names(topics_sheet)[4] <- units_name
   sentences_sheet <- tibble::tibble(
-    `Final label` = unname(labels[theme_topic(topic)]), `Merged topic` = unname(merged[topic]), Topic = topic,
+    `Final label` = unname(labels[dplyr::coalesce(merged_topic, topic)]), `Merged topic` = merged_topic, Topic = topic,
     Source = if (is.null(sources)) NA_character_ else as.character(sources)[has_topic],
     Similarity = round(similarity, 2), Text = unname(as.character(texts))[has_topic],
     ID = names(texts)[has_topic] %||% as.character(which(has_topic)))
   sentences_sheet <- sentences_sheet[order(match(topic, topic_order), -similarity), ]
-  names(sentences_sheet)[c(4, 6, 7)] <- c(source_name, unit, paste(unit, "ID"))
+  names(sentences_sheet)[4:7] <- c(source_name, if (is.null(shares)) "Similarity" else "Topic share",
+                                 unit, paste(unit, "ID"))
 
   book <- openxlsx::createWorkbook()
   header_style <- openxlsx::createStyle(textDecoration = "bold", fgFill = "#EDEDED")

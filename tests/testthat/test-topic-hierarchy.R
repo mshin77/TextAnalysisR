@@ -87,3 +87,24 @@ test_that("projects saved before merging existed open with an empty topics colum
   saveRDS(old, path)
   expect_identical(read_coding_project(path)$topic_labels$topics, NA_character_)
 })
+
+test_that("STM words, shares and merged topics replace the c-TF-IDF defaults", {
+  skip_if_not_installed("plotly")
+  skip_if_not_installed("openxlsx")
+  scores <- score_topic_words(topic_texts, topic_ids)
+  words <- c(g1 = "aa, bb, cc, dd", g2 = "ee, ff, gg, hh", g10 = "ii, jj, kk, ll")
+  tree <- plotly::plotly_build(plot_topic_hierarchy(scores, top_words = words))
+  expect_setequal(tree$x$layout$yaxis$ticktext, c("g1: aa, bb, cc", "g2: ee, ff, gg", "g10: ii, jj, kk"))
+  shares <- c(0.4, 0.9, 0.5, 0.6, 0.7, 0.3, NA)
+  examples <- topic_label_table(topic_texts, topic_ids, topic_vectors, shares = shares)
+  expect_equal(examples$sentence_1[match("g1", examples$topic)], topic_texts[["u2"]])
+  expect_equal(examples$similarity_1[match("g1", examples$topic)], 0.9)
+  file <- withr::local_tempfile(fileext = ".xlsx")
+  write_sentence_workbook(topic_texts, topic_ids, topic_vectors, file, labels = c(g1 = "one", g2 = "two"),
+                          word_scores = scores, top_words = words, shares = shares,
+                          merged_topics = c("g1", "g1", "g2", "g1", "g2", "g2", NA))
+  sentences <- openxlsx::read.xlsx(file, sheet = 2, sep.names = " ")
+  expect_equal(sentences$`Merged topic`[sentences$`Sentence ID` == "u4"], "g1")
+  expect_equal(sentences$`Final label`[sentences$`Sentence ID` == "u4"], "one")
+  expect_equal(sentences$`Topic share`[sentences$`Sentence ID` == "u2"], 0.9)
+})

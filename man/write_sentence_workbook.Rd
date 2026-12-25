@@ -15,7 +15,11 @@ write_sentence_workbook(
   sources = NULL,
   source_name = "Document",
   unit = "Sentence",
-  stop_words = quanteda::stopwords("en")
+  stop_words = quanteda::stopwords("en"),
+  word_scores = NULL,
+  top_words = NULL,
+  shares = NULL,
+  merged_topics = NULL
 )
 }
 \arguments{
@@ -45,6 +49,15 @@ sheet and its columns.}
 
 \item{stop_words}{Words to leave out of the top words, as in
 \code{\link[=score_topic_words]{score_topic_words()}}.}
+
+\item{word_scores, top_words}{Optional topic-word probabilities and top words
+of an STM, as in \code{\link[=plot_topic_hierarchy]{plot_topic_hierarchy()}}, used instead of c-TF-IDF.}
+
+\item{shares}{Optional share of its topic in each text (\code{theta}), used to
+order the texts instead of the distance to the topic's center.}
+
+\item{merged_topics}{Optional topic of each text after merging, for models
+such as STM where a merge can move a text to the merged topic.}
 }
 \value{
 The file path, invisibly.

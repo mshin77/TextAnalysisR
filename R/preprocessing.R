@@ -851,7 +851,8 @@ process_pdf_unified <- function(file_path,
 #'
 #' @description
 #' This function unites specified text columns in a data frame into a single
-#' column named "united_texts" while retaining the original columns.
+#' column named "united_texts" while retaining the original columns. Two
+#' blank lines separate the columns, so [split_texts()] never joins two of them.
 #'
 #' @param df A data frame that contains text data.
 #' @param listed_vars A character vector of column names to be united into
@@ -878,9 +879,11 @@ unite_cols <- function(df, listed_vars) {
   united_texts_tbl <- df %>%
     dplyr::select(all_of(unname(listed_vars))) %>%
     dplyr::mutate(dplyr::across(dplyr::everything(), ~ tidyr::replace_na(as.character(.x), ""))) %>%
-    tidyr::unite(col = "united_texts", sep = " ", remove = FALSE) %>%
-    dplyr::mutate(united_texts = trimws(gsub("\u0001", "\n\n", gsub("\\s+", " ",
-      gsub("[ \t]*\r?\n([ \t]*\r?\n)+[ \t]*", "\u0001", united_texts)), fixed = TRUE)))
+    tidyr::unite(col = "united_texts", sep = "\u0002", remove = FALSE) %>%
+    dplyr::mutate(united_texts = gsub("[ \t]*\r?\n([ \t]*\r?\n)+[ \t]*", "\u0001", united_texts),
+                  united_texts = gsub("\\s+", " ", united_texts),
+                  united_texts = gsub("[ \u0001]*\u0002[ \u0001\u0002]*", "\n\n\n", united_texts),
+                  united_texts = trimws(gsub("\u0001", "\n\n", united_texts, fixed = TRUE)))
 
   docvar_tbl <- df %>%
     dplyr::select(-all_of(unname(listed_vars)))

@@ -18,7 +18,8 @@ the specified variables.
 }
 \description{
 This function unites specified text columns in a data frame into a single
-column named "united_texts" while retaining the original columns.
+column named "united_texts" while retaining the original columns. Two
+blank lines separate the columns, so \code{\link[=split_texts]{split_texts()}} never joins two of them.
 }
 \examples{
 \donttest{

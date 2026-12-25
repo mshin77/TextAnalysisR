@@ -58,7 +58,7 @@
   if (unit == "document") {
     return(tibble::tibble(unit_text = text, start = 1L, end = nchar(text)))
   }
-  pattern <- if (unit == "paragraph") "\\n[ \\t]*\\n+" else "(?<=[.!?])\\s+"
+  pattern <- if (unit == "paragraph") "\\n[ \\t]*\\n+" else "(?<=[.!?])\\s+|\\n{3,}"
   parts <- trimws(strsplit(text, pattern, perl = TRUE)[[1]])
   parts <- parts[nzchar(parts)]
   if (length(parts) == 0) return(empty)
@@ -83,7 +83,8 @@
 #' @param texts Character vector of documents, optionally named. Names become
 #'   `doc_id`; positions are used when absent.
 #' @param unit "sentence" (default), "paragraph", or "document". Paragraphs split
-#'   on blank lines; sentences split after `.`, `!`, or `?`.
+#'   on blank lines; sentences split after `.`, `!`, or `?`, and between
+#'   columns joined by [unite_cols()].
 #'
 #' @return A tibble with `doc_id`, `unit_id`, `unit_text`, `start`, and `end`.
 #'   `unit_id` is the `doc_id` itself for whole documents, and `doc_id.n`

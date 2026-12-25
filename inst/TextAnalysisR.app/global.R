@@ -4123,15 +4123,7 @@ qualitative_coding_ui_content <- function() {
       class = "sidebar-panel qc-sidebar",
       uiOutput("qc_labels_source"),
       conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_groups'",
-        tags$h5(strong("Merge Topics"), style = "color: #4269BF; margin-bottom: 10px;"),
-        tags$p("The tree suggests which topics to compare. You decide by reading.", class = "qc-tip"),
-        downloadButton("qc_texts_download", "Download Texts", class = "btn-default btn-block",
-                       title = "Excel file with topics, their closest topics and every text")
-      ),
-      conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_codebook'",
-        tags$h5(strong("Label the Themes"), style = "color: #4269BF; margin-bottom: 10px;"),
+        condition = "['qc_first', 'qc_label'].includes(input.qual_coding_tabs)",
         textInput("qc_labels_context", "Texts are", placeholder = "e.g., survey responses from teachers"),
         actionButton("qc_labels_suggest", "Suggest Labels", class = "btn-primary btn-block", icon = .ai_mark()),
         tags$details(
@@ -4173,7 +4165,24 @@ qualitative_coding_ui_content <- function() {
                 icon("check-circle"), " Key stored. Enter new key to override.")
             )
           )
+        )
+      ),
+      conditionalPanel(
+        condition = "input.qual_coding_tabs == 'qc_reassign'",
+        conditionalPanel(
+          condition = "output.has_qc_outliers == true",
+          checkboxInput("qc_reassign", "Reassign outliers", value = TRUE)
         ),
+        uiOutput("qc_reassign_tip")
+      ),
+      conditionalPanel(
+        condition = "input.qual_coding_tabs == 'qc_merge'",
+        tags$p("The tree suggests which topics to compare. You decide by reading.", class = "qc-tip"),
+        downloadButton("qc_texts_download", "Download Texts", class = "btn-default btn-block",
+                       title = "Excel file with topics, their closest topics and every text")
+      ),
+      conditionalPanel(
+        condition = "input.qual_coding_tabs == 'qc_label'",
         tags$p("An empty Final Label uses the LLM label. Topics with the same Final Label form one theme.",
                class = "qc-tip"),
         tags$hr(),
@@ -4182,15 +4191,21 @@ qualitative_coding_ui_content <- function() {
         fileInput("qc_labels_upload", "Upload coded labels (.xlsx)", accept = ".xlsx")
       ),
       conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_check'",
-        tags$h5(strong("Confirm and Report the Themes"), style = "color: #4269BF; margin-bottom: 10px;"),
+        condition = "input.qual_coding_tabs == 'qc_confirm'",
         tags$p("Themes use your final labels.", class = "qc-tip"),
         conditionalPanel(
           condition = "output.has_qc_report == true",
           actionButton("qc_labels_confirm", "Confirm Themes", class = "btn-primary btn-block",
-                       title = "Cross-validated elastic net on the words of each theme"),
+                       title = "Cross-validated elastic net on the words of each theme")
+        )
+      ),
+      conditionalPanel(
+        condition = "input.qual_coding_tabs == 'qc_report'",
+        tags$p("Topics with the same Final Label form one theme.", class = "qc-tip"),
+        conditionalPanel(
+          condition = "output.has_qc_report == true",
           downloadButton("qc_labels_report_download", "Download Report", class = "btn-default btn-block",
-                         title = "Excel file with themes, quotes and sentences sheets")
+                         title = "Excel file with themes, quotes and coded texts")
         )
       )
     ),
@@ -4198,16 +4213,32 @@ qualitative_coding_ui_content <- function() {
       width = 9,
       tabsetPanel(
         id = "qual_coding_tabs",
-        selected = "qc_groups",
+        selected = "qc_first",
         tabPanel(
-          "Groups",
-          value = "qc_groups",
+          "First Topics",
+          value = "qc_first",
           conditionalPanel(
             condition = "output.has_qc_labels == true",
             style = "padding: 20px;",
-            uiOutput("qc_first_step"),
-            uiOutput("qc_reassigned_step"),
-            tags$h4("Merge Topics"),
+            uiOutput("qc_first_step")
+          )
+        ),
+        tabPanel(
+          "Reassign Outliers",
+          value = "qc_reassign",
+          conditionalPanel(
+            condition = "output.has_qc_labels == true",
+            style = "padding: 20px;",
+            uiOutput("qc_reassign_code"),
+            uiOutput("qc_reassigned_step")
+          )
+        ),
+        tabPanel(
+          "Merge Topics",
+          value = "qc_merge",
+          conditionalPanel(
+            condition = "output.has_qc_labels == true",
+            style = "padding: 20px;",
             uiOutput("qc_compare_selects"),
             actionButton("qc_merge_topics", "Merge", class = "btn-primary",
                          title = "The merged topic takes the name of the first topic"),
@@ -4220,8 +4251,8 @@ qualitative_coding_ui_content <- function() {
           )
         ),
         tabPanel(
-          "Codebook",
-          value = "qc_codebook",
+          "Label the Themes",
+          value = "qc_label",
           conditionalPanel(
             condition = "output.has_qc_labels == true",
             style = "padding: 20px;",
@@ -4231,12 +4262,21 @@ qualitative_coding_ui_content <- function() {
           )
         ),
         tabPanel(
-          "Check",
-          value = "qc_check",
+          "Confirm the Themes",
+          value = "qc_confirm",
           conditionalPanel(
             condition = "output.has_qc_labels == true",
             style = "padding: 20px;",
             uiOutput("qc_labels_confirmation"),
+            uiOutput("qc_stm_quality")
+          )
+        ),
+        tabPanel(
+          "Report the Themes",
+          value = "qc_report",
+          conditionalPanel(
+            condition = "output.has_qc_labels == true",
+            style = "padding: 20px;",
             uiOutput("qc_labels_report_view")
           )
         )
@@ -4246,7 +4286,7 @@ qualitative_coding_ui_content <- function() {
         style = "padding: 20px;",
         .tab_placeholder(
           tags$i(class = "fas fa-layer-group", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
-          "Needs a topic model from ", .hl("Topic Modeling"), ", BERTopic or STM.",
+          "Needs a topic model from ", .hl("Topic Modeling"), ".",
           width = NULL
         )
       )
