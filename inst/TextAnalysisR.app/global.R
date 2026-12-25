@@ -916,16 +916,6 @@ topic_modeling_ui_content <- function() {
               style = "font-size: var(--font-size-sm); color: #475569; margin-top: -6px;"
             ),
 
-            conditionalPanel(
-              condition = "output.has_residue_texts == true",
-              div(
-                style = "border: 1px dashed #B4531E; background: #FBF0E9; border-radius: 5px; padding: 10px 12px; margin-bottom: 14px;",
-                textOutput("residue_texts_label"),
-                actionLink("clear_residue_texts", "Use the full corpus instead",
-                           style = "font-size: var(--font-size-sm);")
-              )
-            ),
-
             uiOutput("embedding_topic_provider_status"),
 
             conditionalPanel(
@@ -4127,135 +4117,23 @@ qualitative_coding_ui_content <- function() {
   tags$p(class = "qc-autosave-note", textOutput("qc_autosave_note", inline = TRUE)),
   uiOutput("qc_file_banner"),
   uiOutput("qc_restore_banner"),
-  conditionalPanel("input.qual_coding_tabs != 'qc_labels'", uiOutput("qc_holdout_notice")),
   sidebarLayout(
     sidebarPanel(
       width = 3,
       class = "sidebar-panel qc-sidebar",
+      uiOutput("qc_labels_source"),
       conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_labels'",
-        tags$h5(strong("Label the topics"), style = "color: #4269BF; margin-bottom: 10px;"),
-        uiOutput("qc_labels_source"),
-        textInput("qc_labels_context", "Texts are", placeholder = "e.g., survey responses from teachers"),
-        actionButton("qc_labels_suggest", "Suggest Labels", class = "btn-primary btn-block", icon = .ai_mark()),
-        tags$p("Custom Label starts empty, which uses the AI label. Type a new label, or another topic's label to merge.",
-               class = "qc-tip"),
-        tags$hr(),
-        downloadButton("qc_labels_download", "Download Labels", class = "btn-default btn-block",
-                       title = "One-sheet Excel file: custom_label to edit, coder2_check to pick agree or revise"),
-        fileInput("qc_labels_upload", "Upload coded labels (.xlsx)", accept = ".xlsx"),
-        tags$hr(),
-        actionButton("qc_labels_confirm", "Confirm Themes", class = "btn-default btn-block",
-                     title = "Cross-validated elastic net on words and on embeddings"),
-        tags$hr(),
-        actionButton("qc_labels_report", "Report Themes", class = "btn-default btn-block",
-                     title = "Themes, counts and two representative quotes per theme"),
-        downloadButton("qc_labels_report_download", "Download Report", class = "btn-default btn-block",
-                       title = "Excel file with themes, quotes and sentences sheets"),
-        tags$p("Topics with the same Custom Label merge into one theme.", class = "qc-tip")
-      ),
-      conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_ruling'",
-        tags$h5(strong("Rule on the groups"), style = "color: #4269BF; margin-bottom: 10px;"),
-        uiOutput("qc_src_groups"),
-        conditionalPanel(
-          condition = "output.has_qc_groups == false",
-          NULL
-        ),
-        textAreaInput("qc_reflexivity", "Reflexivity statement", rows = 3, width = "100%",
-                      placeholder = "Your background and expectations"),
-        actionButton("qc_reflexivity_save", "Save", class = "btn-default btn-block"),
-        conditionalPanel(
-        condition = "output.has_qc_groups == true",
-        hr(),
-        uiOutput("qc_ruling_status"),
-        textInput("qc_context", "Texts are", placeholder = "e.g., survey responses from teachers"),
-        div(
-          class = "qc-btn-row",
-          actionButton("qc_show_ai_labels", "AI Labels", title = "Show AI labels for each group",
-                       class = "btn-default", icon = .ai_mark()),
-          actionButton("qc_close_round", "Close Round", class = "btn-primary")
-        ),
-        tags$p("Split re-runs a group; merge joins groups. Rounds end when every group is kept and none is added.",
-               class = "qc-tip"),
-        hr(),
-        tags$h5(strong("New category"), style = "color: #4269BF; margin-bottom: 10px;"),
-        actionButton("qc_read_loose", "Read Loose Units", class = "btn-default btn-block"),
-        textInput("qc_new_label", "Label"),
-        textAreaInput("qc_new_definition", "Definition", rows = 2, width = "100%"),
-        textAreaInput("qc_new_units", "Unit IDs", rows = 2, width = "100%", placeholder = "doc3.2, doc7.1"),
-        textAreaInput("qc_new_memo", "Memo", rows = 2, width = "100%"),
-        div(
-          class = "qc-btn-row",
-          actionButton("qc_new_add", "Add Category", class = "btn-default"),
-          downloadButton("qc_download_rulings", "Rulings", title = "Export rulings", class = "btn-default")
-        ),
-        uiOutput("qc_new_list")
-        )
-      ),
-      conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_annotate'",
-        tags$h5(strong("Annotate units"), style = "color: #4269BF; margin-bottom: 10px;"),
-        tags$div(title = "Units in no group are loose.",
-                 selectInput("qc_ann_source", "Show units from",
-                             choices = c("Loose units (no group)" = "loose", "Blind holdout" = "holdout"))),
-        textAreaInput("qc_ann_memo", "Memo on this unit", rows = 3, width = "100%"),
-        actionButton("qc_ann_save_memo", "Save", class = "btn-default btn-block"),
-        uiOutput("qc_ann_memo_list")
+        condition = "input.qual_coding_tabs == 'qc_groups'",
+        tags$h5(strong("Merge Topics"), style = "color: #4269BF; margin-bottom: 10px;"),
+        tags$p("The tree suggests which topics to compare. You decide by reading.", class = "qc-tip"),
+        downloadButton("qc_texts_download", "Download Texts", class = "btn-default btn-block",
+                       title = "Excel file with topics, their closest topics and every text")
       ),
       conditionalPanel(
         condition = "input.qual_coding_tabs == 'qc_codebook'",
-        tags$h5(strong("Build the codebook"), style = "color: #4269BF; margin-bottom: 10px;"),
-        uiOutput("qc_src_codebook"),
-        tags$div(title = "Columns: code, definition, optional example and theme",
-                 fileInput("qc_codebook_file", "Upload codebook (CSV)", accept = c(".csv"))),
-        actionButton("qc_add_code", "Add Code", class = "btn-primary btn-block"),
-        conditionalPanel(
-          condition = "output.has_generated_labels == true",
-          actionButton("qc_seed_labels", "Use Topic Labels", class = "btn-primary btn-block")
-        ),
-
-        conditionalPanel(
-          condition = "output.has_qc_codebook == true",
-          tags$p(class = "qc-tip qc-export-links", "Export: ",
-                 downloadLink("qc_download_qdpx", "Project",
-                              title = "Export the whole project"))
-        ),
-        conditionalPanel(
-          condition = "output.has_stm_model == true",
-          tags$hr(),
-          tags$h5(strong("Name topics with two coders"), style = "color: #4269BF; margin-bottom: 10px;"),
-          tags$p("Each coder fills in the label column without seeing the other's.", class = "qc-tip"),
-          downloadButton("qc_label_sheet", "Labels", title = "Export label sheet", class = "btn-default btn-block"),
-          fileInput("qc_coder_labels", "Coder label sheets (CSV)", multiple = TRUE, accept = c(".csv"))
-        ),
-        tags$hr(),
-        tags$h5(strong("Memo on a code"), style = "color: #4269BF; margin-bottom: 10px;"),
-        selectInput("qc_cat_memo_code", "Code", choices = NULL),
-        radioButtons("qc_cat_action", NULL, choices = c("Note" = "note", "Merge" = "merge", "Split" = "split", "Drop" = "drop"),
-                     selected = "note", inline = TRUE),
-        conditionalPanel("input.qc_cat_action == 'merge'", selectInput("qc_cat_merge_into", "Merge into", choices = NULL)),
-        conditionalPanel("input.qc_cat_action == 'split'", textInput("qc_cat_split_name", "New code")),
-        textAreaInput("qc_cat_memo", "Memo", rows = 3, width = "100%", placeholder = "Why this code, and what changed"),
-        div(class = "qc-button-row",
-            actionButton("qc_cat_memo_save", "Save", class = "btn-default btn-sm"),
-            downloadButton("qc_download_memos", "Export", class = "btn-default btn-sm", icon = NULL, title = "Export all memos to a file")),
-        uiOutput("qc_cat_memo_list")
-      ),
-      conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_ai'",
-        tags$h5(strong("Configure AI coding"), style = "color: #4269BF; margin-bottom: 10px;"),
-        uiOutput("qc_src_coding"),
-        sliderInput("qc_max_codes", "Max codes per unit", min = 1, max = 5, value = 3, step = 1),
-        sliderInput("qc_n_docs", "Rows to code", min = 1, max = 500, value = 20, step = 1),
-        conditionalPanel(
-          condition = "output.has_topic_assignments == true",
-          tags$div(title = "Draw proportionally from each topic instead of taking the first documents",
-                   checkboxInput("qc_stratify_by_topic", "Spread the sample across topics", value = TRUE))
-        )
-      ),
-      conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_ai' || input.qual_coding_tabs == 'qc_labels'",
+        tags$h5(strong("Label the Themes"), style = "color: #4269BF; margin-bottom: 10px;"),
+        textInput("qc_labels_context", "Texts are", placeholder = "e.g., survey responses from teachers"),
+        actionButton("qc_labels_suggest", "Suggest Labels", class = "btn-primary btn-block", icon = .ai_mark()),
         tags$details(
           class = "ai-provider",
           tags$summary("AI provider", tags$span(class = "ai-provider-name")),
@@ -4295,318 +4173,80 @@ qualitative_coding_ui_content <- function() {
                 icon("check-circle"), " Key stored. Enter new key to override.")
             )
           )
-        )
-      ),
-      conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_ai'",
-        actionButton("qc_suggest", "Suggest Codes", class = "btn-primary btn-block", icon = .ai_mark())
-      ),
-      conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_ai' && output.has_qc_suggestions == true",
+        ),
+        tags$p("An empty Final Label uses the LLM label. Topics with the same Final Label form one theme.",
+               class = "qc-tip"),
         tags$hr(),
-        tags$h5(strong("Review suggestions"), style = "color: #4269BF; margin-bottom: 10px;"),
-        tags$p(class = "qc-tip", "Double-click a code to correct it."),
-        tags$label("Selected rows", class = "control-label"),
-        div(
-          class = "qc-btn-row",
-          actionButton("qc_accept_selected", "Accept", class = "btn-primary"),
-          actionButton("qc_reject_selected", "Reject", class = "btn-default"),
-          actionButton("qc_reset_selected", "Reset", class = "btn-default")
-        ),
-        actionButton("qc_accept_pending", "Accept All", title = "Accept all pending suggestions", class = "btn-default btn-block"),
-        tags$hr(style = "margin: 16px 0 12px;"),
-        conditionalPanel(
-          condition = "output.has_uncoded_units == true",
-          tags$label("Units the codebook did not reach", class = "control-label"),
-          uiOutput("qc_uncoded_summary"),
-          actionButton("qc_cluster_uncoded", "Cluster Uncoded Units",
-                       class = "btn-warning btn-block"),
-          downloadButton("qc_download_uncoded", "Uncoded", title = "Export uncoded units", class = "btn-default btn-block"),
-          tags$p("Read these for content the codebook misses. Clustering sends them to Topic Modeling for another round.",
-                 style = "font-size: var(--font-size-sm); color: #475569; margin-top: 6px;"),
-          tags$hr(style = "margin: 16px 0 12px;")
-        ),
-        tags$label("Export accepted", class = "control-label"),
-        div(
-          class = "qc-btn-row",
-          downloadButton("qc_download_accepted_csv", "CSV", class = "btn-default"),
-          downloadButton("qc_download_accepted_xlsx", "Excel", class = "btn-default")
-        )
+        downloadButton("qc_labels_download", "Download Labels", class = "btn-default btn-block",
+                       title = "One-sheet Excel file: custom_label to edit, coder2_check to pick agree or revise"),
+        fileInput("qc_labels_upload", "Upload coded labels (.xlsx)", accept = ".xlsx")
       ),
       conditionalPanel(
-        condition = "input.qual_coding_tabs == 'qc_agree'",
-        tags$h5(strong("Codebook"), style = "color: #4269BF; margin-bottom: 10px;"),
-        actionButton("qc_lock_codebook", "Lock", class = "btn-default btn-block",
-                     title = "Lock the codebook before confirmation coding"),
-        uiOutput("qc_lock_status"),
-        hr(),
-        tags$h5(strong("Blind holdout"), style = "color: #4269BF; margin-bottom: 10px;"),
-        uiOutput("qc_holdout_summary"),
-        div(class = "qc-button-row qc-align-end",
-            numericInput("qc_holdout_n", "Size", value = 50, min = 10, max = 500, step = 5),
-            actionButton("qc_draw_holdout", "Draw", class = "btn-default btn-sm",
-                         title = "Draw a holdout from units not opened yet")),
-        tags$details(
-          class = "qc-options",
-          tags$summary("Options"),
-          selectInput("qc_holdout_strata", "Spread across", choices = c("None" = "")),
-          selectInput("qc_holdout_clusters", "Keep together", choices = c("None" = ""))
-        ),
-        hr(),
-        tags$h5(strong("AI retest"), style = "color: #4269BF; margin-bottom: 10px;"),
-        div(class = "qc-button-row",
-            numericInput("qc_retest_runs", "Runs", value = 2, min = 2, max = 5, step = 1),
-            numericInput("qc_retest_sample", if (is_remote) "Units (max 20)" else "Documents", value = 10, min = 2, max = if (is_remote) 20 else 100, step = 1)),
-        actionButton("qc_run_retest", "Run Retest", class = "btn-primary btn-block", icon = .ai_mark()),
-        hr(),
-        tags$h5(strong("Agreement"), style = "color: #4269BF; margin-bottom: 10px;"),
-        tags$div(title = "One coded export (CSV or Excel) per coder",
-                 fileInput("qc_coder_files", "Coder files",
-                           accept = c(".csv", ".xlsx", ".xls", ".txt"), multiple = TRUE)),
-        actionButton("qc_run_agreement", "Compute Agreement", class = "btn-primary btn-block"),
-        tags$details(
-          class = "qc-options",
-          tags$summary("Options"),
-          checkboxInput("qc_include_own", "Include my codes", value = TRUE),
-          checkboxInput("qc_agree_holdout_only", "Holdout units only", value = TRUE),
-          checkboxInput("qc_include_ai", "Include AI codes on the holdout", value = FALSE),
-          radioButtons(
-            "qc_align", "Unit alignment",
-            choices = c("Several codes per unit" = "presence",
-                        "One code per unit" = "grid",
-                        "Span overlap" = "coverage"),
-            selected = "presence"
-          ),
-          conditionalPanel(
-            condition = "input.qc_align != 'coverage'",
-            radioButtons(
-              "qc_agree_units", "Units",
-              choices = c("Coded by every coder" = "intersection", "Any coder" = "union"),
-              selected = "intersection"
-            )
-          )
+        condition = "input.qual_coding_tabs == 'qc_check'",
+        tags$h5(strong("Confirm and Report the Themes"), style = "color: #4269BF; margin-bottom: 10px;"),
+        tags$p("Themes use your final labels.", class = "qc-tip"),
+        conditionalPanel(
+          condition = "output.has_qc_report == true",
+          actionButton("qc_labels_confirm", "Confirm Themes", class = "btn-primary btn-block",
+                       title = "Cross-validated elastic net on the words of each theme"),
+          downloadButton("qc_labels_report_download", "Download Report", class = "btn-default btn-block",
+                         title = "Excel file with themes, quotes and sentences sheets")
         )
       )
     ),
     mainPanel(
       width = 9,
-      uiOutput("qc_progress"),
       tabsetPanel(
         id = "qual_coding_tabs",
-        selected = "qc_labels",
+        selected = "qc_groups",
         tabPanel(
-          "Labels",
-          value = "qc_labels",
-          div(
+          "Groups",
+          value = "qc_groups",
+          conditionalPanel(
+            condition = "output.has_qc_labels == true",
             style = "padding: 20px;",
-            conditionalPanel(
-              condition = "output.has_qc_labels == true",
-              uiOutput("qc_labels_agreement"),
-              DT::dataTableOutput("qc_labels_table"),
-              uiOutput("qc_labels_editor"),
-              uiOutput("qc_labels_confirmation"),
-              uiOutput("qc_labels_report_view")
-            ),
-            conditionalPanel(
-              condition = "output.has_qc_labels == false",
-              .tab_placeholder(
-                tags$i(class = "fas fa-tags", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
-                "Needs a topic model from ", .hl("Topic Modeling"), ", BERTopic or STM.",
-                width = NULL
-              )
+            tags$h4("Hierarchical Clustering"),
+            uiOutput("qc_topic_tree_view"),
+            tags$h4("Merge Topics"),
+            uiOutput("qc_compare_selects"),
+            actionButton("qc_merge_topics", "Merge", class = "btn-primary",
+                         title = "The merged topic takes the name of the first topic"),
+            uiOutput("qc_merged_list", style = "margin-top: 12px;"),
+            fluidRow(
+              column(6, uiOutput("qc_compare_first_texts")),
+              column(6, uiOutput("qc_compare_second_texts"))
             )
           )
         ),
         tabPanel(
           "Codebook",
           value = "qc_codebook",
-          div(
+          conditionalPanel(
+            condition = "output.has_qc_labels == true",
             style = "padding: 20px;",
-            conditionalPanel(
-              condition = "output.has_qc_label_compare == true",
-              h4("Coder Labels"),
-              uiOutput("qc_label_compare_note"),
-              DT::dataTableOutput("qc_label_compare_table"),
-              actionButton("qc_use_agreed", "Use Agreed Labels", class = "btn-primary", style = "margin: 8px 0 20px;")
-            ),
-            DT::dataTableOutput("qc_codebook_table"),
-            conditionalPanel(
-              condition = "output.has_qc_themes == true",
-              br(),
-              h4("Themes"),
-              DT::dataTableOutput("qc_themes_table")
-            ),
-            conditionalPanel(
-              condition = "output.has_qc_codebook == true && output.qc_codebook_locked == false",
-              tags$p("Double-click a cell to edit; click a row to read its extracts. Codes without definitions weaken AI suggestions.",
-                     style = "font-size: 16px; color: #475569; margin-top: 10px;")
-            ),
-            uiOutput("qc_code_extracts"),
-            conditionalPanel(
-              condition = "output.has_qc_codebook == false && output.has_qc_label_compare == false",
-              .tab_placeholder(
-                tags$i(class = "fas fa-book", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
-                "Click ",
-                .hl("'Add Code'"),
-                " to start the codebook.",
-                width = NULL
-              )
-            )
-          )
-        ),
-        tabPanel(
-          "Groups",
-          value = "qc_ruling",
-          div(
-            style = "padding: 20px;",
-            conditionalPanel(
-              condition = "output.has_qc_groups == true",
-              conditionalPanel(
-                condition = "output.has_qc_alignment == true",
-                h4("Change From Raw Clusters"),
-                uiOutput("qc_align_note"),
-                DT::dataTableOutput("qc_align_table"),
-                br()
-              ),
-              uiOutput("qc_ruling_cards")
-            ),
-            conditionalPanel(
-              condition = "output.has_qc_groups == false",
-              .tab_placeholder(
-                tags$i(class = "fas fa-layer-group", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
-                "Optional. Needs a topic model from ", .hl("Topic Modeling"), ".",
-                width = NULL
-              )
-            )
-          )
-        ),
-        tabPanel(
-          "Annotate",
-          value = "qc_annotate",
-          div(
-            style = "padding: 20px;",
-            uiOutput("qc_ann_panel"),
-            uiOutput("qc_ann_doc")
-          )
-        ),
-        tabPanel(
-          "AI Coding",
-          value = "qc_ai",
-          div(
-            style = "padding: 20px;",
-            conditionalPanel(
-              condition = "output.has_qc_suggestions == true",
-              uiOutput("qc_suggest_summary"),
-              DT::dataTableOutput("qc_suggest_preview"),
-              br(),
-              h4("Review"),
-              radioButtons("qc_review_view", NULL, choices = c("Table" = "table", "One unit" = "card"),
-                           selected = "table", inline = TRUE),
-              conditionalPanel("input.qc_review_view == 'table'", DT::dataTableOutput("qc_review_table")),
-              conditionalPanel("input.qc_review_view == 'card'", uiOutput("qc_review_card"))
-            ),
-            conditionalPanel(
-              condition = "output.has_qc_suggestions == false",
-              .tab_placeholder(
-                tags$i("✦", class = "icon-ai", `aria-hidden` = "true", style = "font-style: normal; font-size: 48px; opacity: 0.35; margin-bottom: 20px; display: block;"),
-                "Click ", .hl("'Suggest Codes'"), " to code units with the codebook.",
-                width = NULL
-              )
-            )
+            uiOutput("qc_labels_agreement"),
+            DT::dataTableOutput("qc_labels_table"),
+            uiOutput("qc_labels_editor")
           )
         ),
         tabPanel(
           "Check",
-          value = "qc_agree",
-          div(
+          value = "qc_check",
+          conditionalPanel(
+            condition = "output.has_qc_labels == true",
             style = "padding: 20px;",
-            conditionalPanel(
-              condition = "!(output.has_qc_agreement == false && output.has_qc_retest == false && output.has_qc_saturation == false && output.has_qc_cooccurrence == false)",
-              class = "qc-check-view",
-              radioButtons("qc_check_view", NULL, inline = TRUE,
-                           choices = c("Agreement" = "agreement", "Saturation" = "saturation",
-                                       "Co-occurrence" = "cooccurrence", "AI runs" = "ai"),
-                           selected = "saturation")
-            ),
-            conditionalPanel(
-              condition = "input.qc_check_view == 'agreement' && output.has_qc_agreement == false",
-              tags$p(class = "qc-tip", "Combine coder files, then click 'Compute Agreement'.")
-            ),
-            conditionalPanel(
-              condition = "input.qc_check_view == 'saturation' && output.has_qc_saturation == true",
-              h4("Code Saturation"),
-              uiOutput("qc_saturation_note"),
-              plotly::plotlyOutput("qc_saturation_plot", height = "260px"),
-              br()
-            ),
-            conditionalPanel(
-              condition = "input.qc_check_view == 'cooccurrence' && output.has_qc_cooccurrence == true",
-              h4("Code Co-occurrence"),
-              tags$p(class = "qc-tip", "Units with both codes; c runs from 0 (never) to 1 (always)."),
-              DT::dataTableOutput("qc_cooccurrence_table"),
-              h4("Code Map"),
-              tags$p(class = "qc-tip", "Bigger dots have more units; thicker lines mean higher c."),
-              plotly::plotlyOutput("qc_code_map", height = "420px"),
-              br()
-            ),
-            conditionalPanel(
-              condition = "input.qc_check_view == 'cooccurrence' && output.has_qc_topic_by_code == true",
-              h4("Topics by Code"),
-              tags$p(class = "qc-tip", "Coded units by topic. Reread spread-out topics or codes."),
-              DT::dataTableOutput("qc_topic_by_code_table"),
-              br()
-            ),
-            conditionalPanel(
-              condition = "input.qc_check_view == 'agreement'",
-              conditionalPanel(
-                condition = "output.has_qc_agreement == true",
-                h4("Overall"),
-                conditionalPanel(
-                  condition = "input.qc_align == 'presence'",
-                  tags$p("Each value is the mean across codes; Same set of codes is the share of units with identical code sets.",
-                         class = "qc-tip")
-                )
-              ),
-              DT::dataTableOutput("qc_agreement_overall"),
-              conditionalPanel(
-                condition = "output.has_qc_agreement == true",
-                br(),
-                h4("By Code")
-              ),
-              DT::dataTableOutput("qc_agreement_by_code"),
-              conditionalPanel(
-                condition = "output.has_qc_agreement == true",
-                br(),
-                h4("Disagreements")
-              ),
-              DT::dataTableOutput("qc_agreement_disagree")
-            ),
-            conditionalPanel(
-              condition = "input.qc_check_view == 'ai'",
-              conditionalPanel(
-                condition = "output.has_qc_retest == true",
-                br(),
-                h4("AI Retest Stability")
-              ),
-              DT::dataTableOutput("qc_retest_table"),
-              conditionalPanel(
-                condition = "output.has_qc_ai_runs == true",
-                br(),
-                h4("AI Runs")
-              ),
-              DT::dataTableOutput("qc_ai_runs_table")
-            ),
-            conditionalPanel(
-              condition = "output.has_qc_agreement == false && output.has_qc_retest == false && output.has_qc_saturation == false && output.has_qc_cooccurrence == false",
-              .tab_placeholder(
-                tags$i(class = "fas fa-balance-scale", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
-                "Combine coder files, then click ",
-                .hl("'Compute Agreement'"),
-                ".",
-                width = NULL
-              )
-            )
+            uiOutput("qc_labels_confirmation"),
+            uiOutput("qc_labels_report_view")
           )
+        )
+      ),
+      conditionalPanel(
+        condition = "output.has_qc_labels == false",
+        style = "padding: 20px;",
+        .tab_placeholder(
+          tags$i(class = "fas fa-layer-group", style = "font-size: 48px; color: #CBD5E1; margin-bottom: 20px; display: block;"),
+          "Needs a topic model from ", .hl("Topic Modeling"), ", BERTopic or STM.",
+          width = NULL
         )
       )
     )

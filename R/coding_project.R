@@ -53,7 +53,7 @@
     rulings = .ruling_columns(),
     units_read = .read_columns(),
     holdout = tibble::tibble(unit_id = character(0)),
-    topic_labels = tibble::tibble(topic = character(0), sentences = integer(0), top_words = character(0),
+    topic_labels = tibble::tibble(topic = character(0), topics = character(0), sentences = integer(0), top_words = character(0),
                                   llm_label = character(0), llm_definition = character(0),
                                   custom_label = character(0), coder2_check = character(0),
                                   coder2_note = character(0)),

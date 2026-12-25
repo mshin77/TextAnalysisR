@@ -71,9 +71,6 @@
 }
 
 @media (max-width: 767px) {
-  .qc-card-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
 
   .qc-sidebar .btn,
   .qc-project-bar .btn {

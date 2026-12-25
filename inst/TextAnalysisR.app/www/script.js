@@ -785,7 +785,7 @@ $(document).ready(function() {
 
 
 
-// qualitative coding: device copy, code chips, group reading
+// qualitative analysis: device copy
 (function() {
     var storeKey = 'textanalysisr_qc_project';
 
@@ -801,40 +801,6 @@ $(document).ready(function() {
     });
     Shiny.addCustomMessageHandler('qcDeviceClear', function(message) {
         try { window.localStorage.removeItem(storeKey); } catch (e) {}
-    });
-
-    var points = function(text) { return Array.from(text).length; };
-
-    var readSelection = function() {
-        var box = document.getElementById('qc_ann_text');
-        var sel = window.getSelection();
-        var range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
-        if (!box || !range || range.collapsed || !box.contains(range.startContainer) || !box.contains(range.endContainer)) return null;
-        var before = document.createRange();
-        before.selectNodeContents(box);
-        before.setEnd(range.startContainer, range.startOffset);
-        var start = points(before.toString());
-        return { unit: box.getAttribute('data-unit'), start: start, end: start + points(range.toString()) };
-    };
-
-    $(document).on('mousedown', '.qc-chip', function(e) { e.preventDefault(); });
-
-    $(document).on('click', '.qc-chip', function() {
-        Shiny.setInputValue('qc_ann_apply', { code: this.getAttribute('data-code'), selection: readSelection(), nonce: Date.now() }, { priority: 'event' });
-        var sel = window.getSelection();
-        if (sel) sel.removeAllRanges();
-    });
-
-    $(document).on('click', '.qc-span-chip', function() {
-        Shiny.setInputValue('qc_ann_remove', {
-            code: this.getAttribute('data-code'),
-            start: this.getAttribute('data-start'),
-            end: this.getAttribute('data-end')
-        }, { priority: 'event' });
-    });
-
-    $(document).on('click', '.qc-more', function() {
-        Shiny.setInputValue('qc_more', this.getAttribute('data-group'), { priority: 'event' });
     });
 })();
 

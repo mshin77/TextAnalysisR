@@ -396,12 +396,7 @@ ui <- fluidPage(
                     tags$td("Upload")
                   ),
                   tags$tr(
-                    tags$td("Qualitative Coding Suggestions"),
-                    tags$td("OpenAI, Gemini"),
-                    tags$td("Qualitative Analysis")
-                  ),
-                  tags$tr(
-                    tags$td("Qualitative Coding Retest"),
+                    tags$td("Topic Label Suggestions"),
                     tags$td("OpenAI, Gemini"),
                     tags$td("Qualitative Analysis")
                   )
