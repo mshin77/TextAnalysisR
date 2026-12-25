@@ -67,7 +67,8 @@ Saves a workbook for reading and comparing topics before merging them. The
 first sheet has one row per topic with its LLM label, top words and closest topics; the
 second has one row per text, closest to its topic's center first. Both carry
 the merged topic and final label, so each text can be followed to its theme.
-Topics merged into another topic are shaded.
+Topics merged into another topic are shaded. Closest topics are compared by
+meaning with \code{vectors}, or by words when \code{word_scores} is given.
 }
 \seealso{
 \code{\link[=score_topic_words]{score_topic_words()}}, \code{\link[=plot_topic_hierarchy]{plot_topic_hierarchy()}},

@@ -10,8 +10,10 @@ plot_topic_hierarchy(
   sizes = NULL,
   level = "topics",
   unit = "sentences",
-  title = "Topic Hierarchy by Word Similarity",
-  top_words = NULL
+  title = NULL,
+  top_words = NULL,
+  vectors = NULL,
+  topics = NULL
 )
 }
 \arguments{
@@ -27,21 +29,28 @@ the topic and its first three words.}
 
 \item{unit}{Name of the texts in the tooltip (default \code{"sentences"}).}
 
-\item{title}{Plot title.}
+\item{title}{Plot title. The default names the basis of the comparison.}
 
 \item{top_words}{Optional named character vector of words to show, one
 comma-separated string per topic, such as the FREX words of an STM. The
 default is the highest-scoring words.}
+
+\item{vectors}{Optional numeric matrix of embeddings, one row per text, to
+compare topics by meaning.}
+
+\item{topics}{Topic of each row of \code{vectors}, \code{NA} for texts in no topic.}
 }
 \value{
 A plotly object.
 }
 \description{
-Draws topics as a tree that joins topics using similar words (Ward linkage on
-the cosine distance between word scores: c-TF-IDF, or the topic-word
-probabilities of an STM). The tree suggests which
-topics to read side by side; it does not show that two topics mean the same
-thing. Hover a point for the topic's size, top words and closest topics.
+Draws topics as a tree that joins the most similar topics first (Ward linkage
+on the cosine distance between topics). With \code{vectors} and \code{topics}, topics are
+compared by meaning: the mean embedding of their texts. Without them, topics
+are compared by words: c-TF-IDF, or the topic-word probabilities of an STM.
+The tree suggests which topics to read side by side; it does not show that two
+topics mean the same thing. Hover a topic for its size, top words and closest
+topic, and a join for its average similarity, Ward distance and two groups.
 }
 \seealso{
 \code{\link[=score_topic_words]{score_topic_words()}}, \code{\link[=write_sentence_workbook]{write_sentence_workbook()}}

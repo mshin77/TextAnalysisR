@@ -514,6 +514,7 @@ qc_step_tree <- function(step, title) {
     scores <- qc_word_scores(inp, topics)
     TextAnalysisR::plot_topic_hierarchy(scores, sizes = table(topics), unit = tolower(paste0(qc_text_unit(), "s")),
                                         top_words = if (inp$model_name == "STM") inp$top_words,
+                                        vectors = if (inp$model_name != "STM") inp$vectors, topics = topics,
                                         title = sprintf("%s: %d Topics, %d %ss, %d Outliers", title, nrow(scores),
                                                         sum(!is.na(topics)), qc_text_unit(), sum(is.na(topics))))
   })
@@ -921,6 +922,28 @@ observeEvent(input$qc_labels_upload, {
                    type = if (all_loaded) "message" else "warning", duration = if (all_loaded) 5 else 7)
 })
 
+qc_confirm_themes <- function(features, theme) {
+  tryCatch(
+    TextAnalysisR::validate_categories(features, theme, method = "glmnet", folds = 5, seed = 123),
+    error = function(e) {
+      showNotification(conditionMessage(e), type = "error", duration = 10)
+      NULL
+    })
+}
+
+qc_confirm_row <- function(result, texts_used) {
+  actual <- result$predictions$actual
+  theme_levels <- sort(unique(actual))
+  theme_kappa <- psych::cohen.kappa(cbind(match(actual, theme_levels),
+                                          match(result$predictions$predicted, theme_levels)))
+  kappa_ci <- theme_kappa$confid["unweighted kappa", c("lower", "upper")]
+  data.frame(Used = texts_used, Texts = result$overall$n_documents, Themes = result$overall$n_categories,
+             Folds = result$overall$folds, Accuracy = result$overall$accuracy,
+             `Majority-class accuracy` = max(table(actual)) / result$overall$n_documents,
+             `Macro F1` = result$overall$macro_f1, `Cohen's κ` = theme_kappa$kappa,
+             `κ 95% CI` = sprintf("[%.2f; %.2f]", kappa_ci[1], kappa_ci[2]), check.names = FALSE)
+}
+
 observeEvent(input$qc_labels_confirm, {
   inp <- qc_label_inputs()
   tab <- qc_labels_rv()
@@ -933,20 +956,13 @@ observeEvent(input$qc_labels_confirm, {
     showNotification("Give at least two topics a Final Label first.", type = "warning", duration = 7)
     return()
   }
-  result <- tryCatch(
-    TextAnalysisR::validate_categories(TextAnalysisR::tfidf_features(inp$texts[keep], min_docfreq = 2),
-                                       theme[keep], method = "glmnet", folds = 5, seed = 123),
-    error = function(e) {
-      showNotification(conditionMessage(e), type = "error", duration = 10)
-      NULL
-    })
+  features <- TextAnalysisR::tfidf_features(inp$texts[keep], min_docfreq = 2)
+  core <- inp$core[keep]
+  result <- qc_confirm_themes(features, theme[keep])
   req(result)
-  theme_levels <- sort(unique(result$predictions$actual))
-  theme_kappa <- psych::cohen.kappa(cbind(match(result$predictions$actual, theme_levels),
-                                          match(result$predictions$predicted, theme_levels)))
-  result$kappa <- theme_kappa$kappa
-  result$kappa_ci <- theme_kappa$confid["unweighted kappa", c("lower", "upper")]
-  result$majority <- max(table(theme[keep])) / sum(keep)
+  result$summary <- qc_confirm_row(result, "All")
+  clustered <- if (!all(core)) qc_confirm_themes(features[core, , drop = FALSE], theme[keep][core])
+  if (!is.null(clustered)) result$summary <- rbind(result$summary, qc_confirm_row(clustered, "Clustered only"))
   qc_labels_confirm_rv(result)
   checked <- sum(tab$coder2_check %in% c("agree", "revise"))
   summary_lines <- c(
@@ -981,19 +997,22 @@ output$qc_labels_confirmation <- renderUI({
     return(tags$p(class = "qc-tip", if (is.null(qc_themes_report())) "Label the topics in Label the Themes first."
                                     else "Click Confirm Themes to see the results here."))
   }
-  overall <- data.frame(Sentences = result$overall$n_documents, Themes = result$overall$n_categories,
-                        Folds = result$overall$folds, Accuracy = result$overall$accuracy,
-                        `Majority-class accuracy` = result$majority, `Macro F1` = result$overall$macro_f1,
-                        `Cohen's κ` = result$kappa,
-                        `κ 95% CI` = sprintf("[%.2f; %.2f]", result$kappa_ci[1], result$kappa_ci[2]),
-                        check.names = FALSE)
-  names(overall)[1] <- paste0(qc_text_unit(), "s")
+  units_name <- paste0(qc_text_unit(), "s")
+  overall <- result$summary
+  names(overall)[1:2] <- c(paste(units_name, "used"), units_name)
+  by_theme <- result$by_category %>%
+    dplyr::arrange(dplyr::desc(support)) %>%
+    dplyr::transmute(Theme = category, Texts = support, Precision = precision, Recall = recall, F1 = f1)
+  names(by_theme)[2] <- units_name
   tagList(
     tags$p(class = "qc-tip",
            "Elastic-net classifier on TF-IDF words, 5-fold CV. Majority-class accuracy is what guessing the largest theme gives."),
     DT::formatRound(DT::datatable(overall, rownames = FALSE,
                                   caption = "Pattern Confirmation With Cross-Validated Elastic-Net Classification",
-                                  options = list(dom = "t", ordering = FALSE, scrollX = TRUE)), 4:7, 2),
+                                  options = list(dom = "t", ordering = FALSE, scrollX = TRUE)), 5:8, 2),
+    tags$br(),
+    DT::formatRound(DT::datatable(by_theme, rownames = FALSE, caption = "Pattern Confirmation by Theme",
+                                  options = list(pageLength = 5, dom = "tip", scrollX = TRUE)), 3:5, 2),
     tags$br()
   )
 })
@@ -1067,7 +1086,9 @@ output$qc_theme_tree <- plotly::renderPlotly({
   TextAnalysisR::plot_topic_hierarchy(scores, labels = stats::setNames(rownames(scores), rownames(scores)),
                                       sizes = table(themes), level = "themes",
                                       unit = tolower(paste0(qc_text_unit(), "s")),
-                                      title = "Theme Hierarchy by Word Similarity",
+                                      vectors = if (inp$model_name != "STM") inp$vectors, topics = themes,
+                                      title = paste("Theme Hierarchy by", if (inp$model_name == "STM") "Word Similarity"
+                                                                          else "Similarity in Meaning"),
                                       top_words = if (inp$model_name == "STM") {
                                         qc_frex_words(scores, inp$word_counts, base::colnames(scores))
                                       })

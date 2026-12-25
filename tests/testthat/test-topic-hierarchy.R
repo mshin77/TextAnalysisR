@@ -52,10 +52,27 @@ test_that("plot_topic_hierarchy draws one leaf per topic and escapes labels", {
                                                     sizes = c(g1 = 2, g2 = 2, g10 = 2), level = "themes"))
   expect_setequal(tree$x$layout$yaxis$ticktext, c("a &lt;b&gt;", "b", "c"))
   expect_length(tree$x$data[[2]]$x, 5)
-  expect_match(tree$x$data[[2]]$text[1], "Sentences: 2")
+  expect_match(tree$x$data[[2]]$text[1], "2 sentences")
   sized <- plotly::plotly_build(plot_topic_hierarchy(scores, sizes = c(g1 = 2, g2 = 3, g10 = 4)))
   expect_true(any(startsWith(sized$x$layout$yaxis$ticktext, "g10: ")))
   expect_error(plot_topic_hierarchy(scores["g1", , drop = FALSE]), "at least two")
+})
+
+test_that("topics are compared by meaning when embeddings are given", {
+  skip_if_not_installed("plotly")
+  vectors <- rbind(c(1, 0), c(1, 0), c(0, 1), c(0, 1), c(1, 0.2), c(1, 0.2), c(5, 5))
+  scores <- score_topic_words(topic_texts, topic_ids)
+  tree <- plotly::plotly_build(plot_topic_hierarchy(scores, vectors = vectors, topics = topic_ids))
+  tips <- tree$x$data[[2]]$text
+  first_join <- tips[grepl("Group 1", tips, fixed = TRUE)][1]
+  expect_match(first_join, sprintf("Similarity in meaning %.2f (average)", 1 / sqrt(1.04)), fixed = TRUE)
+  expect_match(first_join, sprintf("Ward distance %.2f", 1 - 1 / sqrt(1.04)), fixed = TRUE)
+  expect_match(first_join, "1 topic joins 1 topic</b>.*Group 1</span><br>g1(0)?: .*Group 2</span><br>g1(0)?: ")
+  expect_false(grepl("g2:", first_join, fixed = TRUE))
+  expect_match(tree$x$layout$title$text, "Similarity in Meaning")
+  by_words <- plotly::plotly_build(plot_topic_hierarchy(scores))
+  expect_match(by_words$x$layout$title$text, "Word Similarity")
+  expect_true(any(grepl("Closest topic in words", by_words$x$data[[2]]$text, fixed = TRUE)))
 })
 
 test_that("write_sentence_workbook follows each sentence to its final label", {
@@ -75,6 +92,7 @@ test_that("write_sentence_workbook follows each sentence to its final label", {
   expect_equal(nrow(sentences), 6)
   expect_equal(sentences$`Final label`[sentences$Topic == "g10"], c("Tools", "Tools"))
   expect_false("u7" %in% sentences$`Sentence ID`)
+  expect_equal(sentences$Words, lengths(strsplit(sentences$Sentence, " ")))
   write_sentence_workbook(topic_texts, topic_ids, topic_vectors, file, unit = "Text")
   expect_true(all(is.na(readxl::read_excel(file, "Topics")$`Merged topic`)))
 })
