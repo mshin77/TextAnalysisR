@@ -413,6 +413,14 @@ confirmation
   : Topic Label Table for Coders
 - [`write_label_workbook()`](https://mshin77.github.io/TextAnalysisR/reference/write_label_workbook.md)
   : Write the Topic Label Table to Excel
+- [`score_topic_words()`](https://mshin77.github.io/TextAnalysisR/reference/score_topic_words.md)
+  : Score the Words of Each Topic
+- [`top_topic_words()`](https://mshin77.github.io/TextAnalysisR/reference/top_topic_words.md)
+  : Top Words of Each Topic
+- [`plot_topic_hierarchy()`](https://mshin77.github.io/TextAnalysisR/reference/plot_topic_hierarchy.md)
+  : Plot the Topic Hierarchy
+- [`write_sentence_workbook()`](https://mshin77.github.io/TextAnalysisR/reference/write_sentence_workbook.md)
+  : Write Topics and Their Sentences to Excel
 - [`check_ruling()`](https://mshin77.github.io/TextAnalysisR/reference/check_ruling.md)
   : Check One Round of Verdicts
 - [`apply_ruling()`](https://mshin77.github.io/TextAnalysisR/reference/apply_ruling.md)

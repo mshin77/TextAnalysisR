@@ -2,11 +2,11 @@
 
 Saves a
 [`topic_label_table()`](https://mshin77.github.io/TextAnalysisR/reference/topic_label_table.md)
-as a one-sheet Excel workbook with the same columns. Coder 1 keeps or
-edits `custom_label`, which starts as the LLM label (paste another
-topic's label to merge topics, or type a new name). Coder 2 picks
-"agree" or "revise" in `coder2_check` from a dropdown and, for "revise",
-writes the suggested label and reason in `coder2_note`.
+as a one-sheet Excel workbook with the same columns. Coder 1 leaves
+`custom_label` empty to keep the LLM label or types a revised one (paste
+another topic's label to merge topics, or type a new name). Coder 2
+picks "agree" or "revise" in `coder2_check` from a dropdown and, for
+"revise", writes the suggested label and reason in `coder2_note`.
 
 ## Usage
 

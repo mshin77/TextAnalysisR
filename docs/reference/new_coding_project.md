@@ -3,7 +3,7 @@
 Creates the project record one coder works in: the codebook, code
 assignments, memos, positionality, the refinement rounds and the verdict
 on every group, the units read during refinement, the holdout drawn for
-confirmation, and the settings of each AI coding run
+confirmation, the topic labels, and the settings of each AI coding run
 ([`code_provenance()`](https://mshin77.github.io/TextAnalysisR/reference/code_provenance.md)).
 One coder per project;
 [`merge_codes()`](https://mshin77.github.io/TextAnalysisR/reference/merge_codes.md)

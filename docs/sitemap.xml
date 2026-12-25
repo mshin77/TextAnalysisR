@@ -200,6 +200,7 @@
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_topic_effects_categorical.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_topic_effects_continuous.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_topic_evolution.html</loc></url>
+<url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_topic_hierarchy.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_topic_probability.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_topic_trend_curves.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/plot_top_readability_documents.html</loc></url>
@@ -230,6 +231,7 @@
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/sanitize_text_input.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/save_coding_project.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/save_topic_model.html</loc></url>
+<url><loc>https://mshin77.github.io/TextAnalysisR/reference/score_topic_words.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/search_embedding_topics.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/semantic_document_clustering.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/semantic_similarity_analysis.html</loc></url>
@@ -263,6 +265,7 @@
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/TextAnalysisR-package.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/tfidf_features.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/topic_label_table.html</loc></url>
+<url><loc>https://mshin77.github.io/TextAnalysisR/reference/top_topic_words.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/to_utf8.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/transform_topic_model.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/truncate_text_to_words.html</loc></url>
@@ -281,6 +284,7 @@
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/wrap_long_text.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/wrap_text_for_tooltip.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/reference/write_label_workbook.html</loc></url>
+<url><loc>https://mshin77.github.io/TextAnalysisR/reference/write_sentence_workbook.html</loc></url>
 <url><loc>https://mshin77.github.io/TextAnalysisR/SECURITY.html</loc></url>
 </urlset>
 
