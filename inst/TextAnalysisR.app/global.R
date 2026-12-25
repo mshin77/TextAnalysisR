@@ -4205,8 +4205,8 @@ qualitative_coding_ui_content <- function() {
           conditionalPanel(
             condition = "output.has_qc_labels == true",
             style = "padding: 20px;",
-            tags$h4("Hierarchical Clustering"),
-            uiOutput("qc_topic_tree_view"),
+            uiOutput("qc_first_step"),
+            uiOutput("qc_reassigned_step"),
             tags$h4("Merge Topics"),
             uiOutput("qc_compare_selects"),
             actionButton("qc_merge_topics", "Merge", class = "btn-primary",
@@ -4215,7 +4215,8 @@ qualitative_coding_ui_content <- function() {
             fluidRow(
               column(6, uiOutput("qc_compare_first_texts")),
               column(6, uiOutput("qc_compare_second_texts"))
-            )
+            ),
+            uiOutput("qc_merged_step")
           )
         ),
         tabPanel(

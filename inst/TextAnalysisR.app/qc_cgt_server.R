@@ -104,6 +104,7 @@ qc_device_payload <- function(p) {
        new_units = keep(p$new_units %||% list()),
        units_read = keep(p$units_read), holdout = keep(p$holdout), ai_runs = keep(p$ai_runs),
        topic_labels = keep(p$topic_labels),
+       original_labels = keep(p$original_labels),
        detection = p$detection,
        codebook_locked = if (is.null(p$codebook_locked)) NA else format(p$codebook_locked, "%Y-%m-%dT%H:%M:%S", tz = "UTC"))
 }
@@ -213,7 +214,7 @@ qc_from_device <- function(copy) {
     d[shared] <- Map(qc_coerce_like, d[shared], template[shared])
     dplyr::bind_rows(template, d)
   }
-  tbls <- c("codebook", "assignments", "memos", "rulings", "units_read", "holdout", "ai_runs", "topic_labels")
+  tbls <- c("codebook", "assignments", "memos", "rulings", "units_read", "holdout", "ai_runs", "topic_labels", "original_labels")
   p[tbls] <- Map(to_tbl, copy[tbls], p[tbls])
   new_units_template <- tibble::tibble(round = integer(0), group = character(0), unit_id = character(0))
   p$new_units <- to_tbl(copy$new_units, new_units_template)
@@ -371,6 +372,7 @@ observe({
   fresh <- TextAnalysisR::topic_label_table(inp$texts, inp$topics, inp$vectors, core = inp$core,
                                             labels = if (same_model) qc_labels_llm(), top_words = inp$top_words,
                                             participants = inp$documents, n_examples = 10)
+  fresh <- fresh[order(as.numeric(sub("^g", "", fresh$topic))), ]
   names(fresh)[names(fresh) == "participants"] <- "documents"
   fresh$topics <- unname(inp$members[fresh$topic])
   old <- if (same_model) isolate(qc_labels_rv())
@@ -398,6 +400,10 @@ observe({
   row <- match(fresh$topics, old$topics)
   fresh$llm_label <- dplyr::coalesce(fresh$llm_label, old$llm_label[row])
   fresh$llm_definition <- dplyr::coalesce(fresh$llm_definition, old$llm_definition[row])
+  original <- isolate(qc_original_labels())
+  unmerged <- match(fresh$topics, original$topic)
+  fresh$llm_label <- dplyr::coalesce(fresh$llm_label, original$llm_label[unmerged])
+  fresh$llm_definition <- dplyr::coalesce(fresh$llm_definition, original$llm_definition[unmerged])
   fresh$custom_label <- dplyr::coalesce(old$custom_label[row], "")
   fresh$coder2_check <- dplyr::coalesce(old$coder2_check[row], "")
   fresh$coder2_note <- dplyr::coalesce(old$coder2_note[row], "")
@@ -416,17 +422,82 @@ qc_text_unit <- reactive({
   c(sentence = "Sentence", paragraph = "Paragraph", document = "Text")[[input$analysis_unit %||% "sentence"]]
 })
 
-output$qc_topic_tree <- plotly::renderPlotly({
+qc_original_labels <- reactive({
   inp <- qc_topic_inputs()
-  req(inp, nrow(qc_word_scores()) > 1)
-  TextAnalysisR::plot_topic_hierarchy(qc_word_scores(), sizes = table(inp$topics),
-                                      unit = tolower(paste0(qc_text_unit(), "s")))
+  req(inp)
+  saved <- qc_project()$original_labels
+  sentences <- as.integer(table(inp$topics)[inp$topic_names])
+  row <- match(paste(inp$topic_names, sentences, inp$top_words[inp$topic_names]),
+               paste(saved$topic, saved$sentences, saved$top_words))
+  tibble::tibble(topic = inp$topic_names, sentences = sentences, llm_label = saved$llm_label[row],
+                 llm_definition = saved$llm_definition[row])
 })
 
-output$qc_topic_tree_view <- renderUI({
-  if (nrow(qc_word_scores()) < 2) return(tags$p(class = "qc-tip", "One topic has no tree."))
-  plotly::plotlyOutput("qc_topic_tree", height = max(320, 120 + 29 * nrow(qc_word_scores())), width = "100%")
-})
+qc_step_topics <- function(step) {
+  inp <- qc_topic_inputs()
+  req(inp)
+  first <- replace(inp$topics, !inp$core, NA)
+  if (step == "first") return(first)
+  if (step == "reassigned") return(if (sum(is.na(inp$topics)) < sum(is.na(first))) inp$topics)
+  if (length(qc_merges())) qc_label_inputs()$topics
+}
+
+qc_step_view <- function(step, title) {
+  renderUI({
+    topics <- qc_step_topics(step)
+    if (is.null(topics)) return(NULL)
+    n_topics <- dplyr::n_distinct(topics, na.rm = TRUE)
+    units <- tolower(paste0(qc_text_unit(), "s"))
+    tree <- if (n_topics < 2) tags$p(class = "qc-tip", "One topic has no tree.")
+            else plotly::plotlyOutput(paste0("qc_", step, "_tree"), height = max(320, 120 + 29 * n_topics), width = "100%")
+    tagList(tags$h4(title),
+            tags$p(class = "qc-tip", sprintf("%d topics, %d %s in topics, %d outliers",
+                                             n_topics, sum(!is.na(topics)), units, sum(is.na(topics)))),
+            tree,
+            DT::dataTableOutput(paste0("qc_", step, "_table")))
+  })
+}
+
+qc_step_tree <- function(step) {
+  plotly::renderPlotly({
+    topics <- qc_step_topics(step)
+    req(dplyr::n_distinct(topics, na.rm = TRUE) > 1)
+    scores <- TextAnalysisR::score_topic_words(qc_topic_inputs()$texts, topics, stop_words = qc_topic_inputs()$stop_words)
+    TextAnalysisR::plot_topic_hierarchy(scores, sizes = table(topics), unit = tolower(paste0(qc_text_unit(), "s")))
+  })
+}
+
+qc_step_table <- function(step) {
+  DT::renderDataTable({
+    topics <- qc_step_topics(step)
+    req(topics)
+    sizes <- table(topics)
+    names_shown <- names(sizes)[order(as.numeric(sub("^g", "", names(sizes))))]
+    known <- if (step == "merged") qc_labels_rv() else qc_original_labels()
+    shown <- tibble::tibble(Topic = names_shown,
+                            Includes = unname(qc_label_inputs()$members[names_shown]),
+                            `LLM Label` = known$llm_label[match(names_shown, known$topic)],
+                            Sentences = as.integer(sizes[names_shown]),
+                            Added = Sentences - as.integer(table(qc_step_topics("first"))[names_shown]))
+    outliers <- tibble::tibble(Topic = "Outliers", Sentences = sum(is.na(topics)))
+    shown <- dplyr::bind_rows(shown, outliers[outliers$Sentences > 0, ])
+    shown <- shown[c("Topic", if (step == "merged") "Includes", "LLM Label", "Sentences", if (step == "reassigned") "Added")]
+    names(shown)[names(shown) == "Sentences"] <- paste0(qc_text_unit(), "s")
+    caption <- if (all(is.na(shown$`LLM Label`))) "Suggest labels in Codebook to see the LLM labels here."
+    DT::datatable(shown, rownames = FALSE, selection = "none", caption = caption,
+                  options = list(pageLength = 5, dom = "tip", scrollX = TRUE))
+  }, server = FALSE)
+}
+
+output$qc_first_step <- qc_step_view("first", "First Topics")
+output$qc_first_tree <- qc_step_tree("first")
+output$qc_first_table <- qc_step_table("first")
+output$qc_reassigned_step <- qc_step_view("reassigned", "Topics After Reassigning Outliers")
+output$qc_reassigned_tree <- qc_step_tree("reassigned")
+output$qc_reassigned_table <- qc_step_table("reassigned")
+output$qc_merged_step <- qc_step_view("merged", "Topics After Merging")
+output$qc_merged_tree <- qc_step_tree("merged")
+output$qc_merged_table <- qc_step_table("merged")
 
 output$qc_compare_selects <- renderUI({
   scores <- qc_word_scores()
@@ -507,7 +578,7 @@ observeEvent(input$qc_merge_topics, {
   qc_merge_pending(list(first = first, second = second))
   two_typed <- all(nzchar(rows$custom_label)) && rows$custom_label[1] != rows$custom_label[2]
   showModal(modalDialog(
-    sprintf("Merge %s into %s? This clears their LLM labels and Coder 2 checks, and keeps the Final Label%s.",
+    sprintf("Merge %s into %s? This clears their Coder 2 checks and keeps the Final Label%s and the original LLM labels.",
             paste(second, collapse = ", "), first[1], if (two_typed) paste(" of", first[1]) else ""),
     footer = tagList(modalButton("Cancel"), actionButton("qc_merge_confirm", "Merge", class = "btn-primary"))))
 })
@@ -559,6 +630,7 @@ output$qc_texts_download <- downloadHandler(
     labels <- stats::setNames(dplyr::na_if(qc_final_labels(tab), ""), tab$topic)
     TextAnalysisR::write_sentence_workbook(inp$texts, inp$topics, inp$vectors, file,
                                            merged = merged %||% character(0), labels = labels,
+                                           llm_labels = tibble::deframe(qc_original_labels()[c("topic", "llm_label")]),
                                            sources = inp$documents, unit = qc_text_unit(),
                                            stop_words = inp$stop_words)
   }
@@ -585,9 +657,12 @@ observeEvent(input$qc_labels_suggest, {
   context <- trimws(input$qc_labels_context %||% "")
   core_topics <- dplyr::if_else(inp$core, inp$topics, NA_character_)
   TextAnalysisR:::show_loading_notification("Suggesting topic labels...", id = "qcTopicLabels")
+  merged <- unlist(qc_merges())
+  original <- qc_original_labels()
+  kept <- original[length(merged) > 0 & !is.na(original$llm_label) & !original$topic %in% merged, ]
   labels <- tryCatch({
     evidence <- TextAnalysisR::group_evidence(inp$vectors, core_topics, unit_ids = inp$ids, seed = 2026)
-    TextAnalysisR::suggest_group_labels(evidence, core_topics, inp$texts,
+    TextAnalysisR::suggest_group_labels(evidence[!evidence$group %in% kept$topic, ], core_topics, inp$texts,
                                         context = if (nzchar(context)) context else NULL,
                                         provider = provider, model = if (nzchar(model %||% "")) model else NULL,
                                         api_key = api_key, seed = 2026)
@@ -597,7 +672,8 @@ observeEvent(input$qc_labels_suggest, {
   })
   TextAnalysisR:::remove_notification_by_id("qcTopicLabels")
   req(labels)
-  qc_labels_llm(labels)
+  qc_labels_llm(dplyr::bind_rows(labels, tibble::tibble(group = kept$topic, label = kept$llm_label,
+                                                         definition = kept$llm_definition)))
   showNotification("Labels suggested.", type = "message", duration = 5)
 })
 
@@ -653,8 +729,11 @@ observeEvent(qc_labels_rv(), {
                            llm_label = tab$llm_label, llm_definition = tab$llm_definition,
                            custom_label = tab$custom_label, coder2_check = tab$coder2_check,
                            coder2_note = tab$coder2_note)
-  if (identical(labels, p$topic_labels)) return()
+  original <- if (any(grepl(",", labels$topics, fixed = TRUE)) || all(is.na(labels$llm_label))) p$original_labels
+              else labels[c("topic", "sentences", "top_words", "llm_label", "llm_definition")]
+  if (identical(labels, p$topic_labels) && identical(original, p$original_labels)) return()
   p$topic_labels <- labels
+  p$original_labels <- original
   qc_project(p)
 })
 

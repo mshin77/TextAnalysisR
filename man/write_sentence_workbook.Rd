@@ -11,6 +11,7 @@ write_sentence_workbook(
   file,
   merged = character(0),
   labels = character(0),
+  llm_labels = character(0),
   sources = NULL,
   source_name = "Document",
   unit = "Sentence",
@@ -32,6 +33,9 @@ topic. Empty (default) leaves the column blank.}
 \item{labels}{Optional named character vector giving the final label of each
 merged topic.}
 
+\item{llm_labels}{Optional named character vector giving the LLM label of
+each topic before merging.}
+
 \item{sources}{Optional document or item ID of each text.}
 
 \item{source_name}{Column name for \code{sources} (default \code{"Document"}).}
@@ -47,7 +51,7 @@ The file path, invisibly.
 }
 \description{
 Saves a workbook for reading and comparing topics before merging them. The
-first sheet has one row per topic with its top words and closest topics; the
+first sheet has one row per topic with its LLM label, top words and closest topics; the
 second has one row per text, closest to its topic's center first. Both carry
 the merged topic and final label, so each text can be followed to its theme.
 Topics merged into another topic are shaded.

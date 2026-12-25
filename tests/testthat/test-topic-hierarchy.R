@@ -53,6 +53,8 @@ test_that("plot_topic_hierarchy draws one leaf per topic and escapes labels", {
   expect_setequal(tree$x$layout$yaxis$ticktext, c("a &lt;b&gt;", "b", "c"))
   expect_length(tree$x$data[[2]]$x, 5)
   expect_match(tree$x$data[[2]]$text[1], "Sentences: 2")
+  sized <- plotly::plotly_build(plot_topic_hierarchy(scores, sizes = c(g1 = 2, g2 = 3, g10 = 4)))
+  expect_true(any(startsWith(sized$x$layout$yaxis$ticktext, "g10 (4): ")))
   expect_error(plot_topic_hierarchy(scores["g1", , drop = FALSE]), "at least two")
 })
 
@@ -62,12 +64,14 @@ test_that("write_sentence_workbook follows each sentence to its final label", {
   file <- withr::local_tempfile(fileext = ".xlsx")
   write_sentence_workbook(topic_texts, topic_ids, topic_vectors, file,
                           merged = c(g1 = "g1", g2 = "g2", g10 = "g1"), labels = c(g1 = "Tools"),
+                          llm_labels = c(g1 = "using tools", g2 = "reading", g10 = "naming tools"),
                           sources = paste0("doc", 1:7))
   expect_equal(readxl::excel_sheets(file), c("Topics", "Sentences"))
   topics <- readxl::read_excel(file, "Topics")
   sentences <- readxl::read_excel(file, "Sentences")
   expect_equal(topics$Topic, c("g1", "g2", "g10"))
   expect_equal(topics$`Final label`, c("Tools", NA, "Tools"))
+  expect_equal(topics$`LLM label`, c("using tools", "reading", "naming tools"))
   expect_equal(nrow(sentences), 6)
   expect_equal(sentences$`Final label`[sentences$Topic == "g10"], c("Tools", "Tools"))
   expect_false("u7" %in% sentences$`Sentence ID`)

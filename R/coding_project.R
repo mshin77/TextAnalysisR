@@ -57,6 +57,8 @@
                                   llm_label = character(0), llm_definition = character(0),
                                   custom_label = character(0), coder2_check = character(0),
                                   coder2_note = character(0)),
+    original_labels = tibble::tibble(topic = character(0), sentences = integer(0), top_words = character(0),
+                                     llm_label = character(0), llm_definition = character(0)),
     ai_runs = tibble::tibble(step = character(0), run_time = character(0), provider = character(0),
                              model = character(0), served_model = character(0),
                              system_fingerprint = character(0), temperature = numeric(0),

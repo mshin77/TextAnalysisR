@@ -58,6 +58,10 @@
     max-height: 70vh !important;
   }
 
+  div[id^="qc_"][id$="_tree"] {
+    max-height: none !important;
+  }
+
   .modal-body pre {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -71,6 +75,15 @@
 }
 
 @media (max-width: 767px) {
+
+  .qc-project-actions {
+    width: 100%;
+  }
+
+  .qc-project-actions > [data-tip]::after {
+    right: auto;
+    left: 0;
+  }
 
   .qc-sidebar .btn,
   .qc-project-bar .btn {

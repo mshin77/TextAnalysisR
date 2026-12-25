@@ -103,7 +103,7 @@ top_topic_words <- function(word_scores, n = 10) {
 #'
 #' @param word_scores Matrix from [score_topic_words()], at least two topics.
 #' @param labels Optional named character vector of topic labels. The default is
-#'   the topic and its first three words.
+#'   the topic, its size when `sizes` is given, and its first three words.
 #' @param sizes Optional named vector with the number of texts in each topic.
 #' @param level What the tree shows, `"topics"` (default) or `"themes"`.
 #' @param unit Name of the texts in the tooltip (default `"sentences"`).
@@ -121,7 +121,8 @@ plot_topic_hierarchy <- function(word_scores, labels = NULL, sizes = NULL, level
   }
   if (nrow(word_scores) < 2) stop("The topic hierarchy needs at least two topics.", call. = FALSE)
   topics <- rownames(word_scores)
-  labels <- labels %||% stats::setNames(paste0(topics, ": ", .plain_words(word_scores, n = 3)), topics)
+  size_text <- if (is.null(sizes)) "" else sprintf(" (%d)", as.integer(sizes[topics]))
+  labels <- labels %||% stats::setNames(paste0(topics, size_text, ": ", .plain_words(word_scores, n = 3)), topics)
   similarity <- .compare_topic_words(word_scores)
   tree <- stats::hclust(stats::as.dist(1 - similarity), method = "ward.D2")
   words <- vapply(strwrap(.plain_words(word_scores), width = 60, simplify = FALSE),
@@ -171,7 +172,7 @@ plot_topic_hierarchy <- function(word_scores, labels = NULL, sizes = NULL, level
 #'
 #' @description
 #' Saves a workbook for reading and comparing topics before merging them. The
-#' first sheet has one row per topic with its top words and closest topics; the
+#' first sheet has one row per topic with its LLM label, top words and closest topics; the
 #' second has one row per text, closest to its topic's center first. Both carry
 #' the merged topic and final label, so each text can be followed to its theme.
 #' Topics merged into another topic are shaded.
@@ -184,6 +185,8 @@ plot_topic_hierarchy <- function(word_scores, labels = NULL, sizes = NULL, level
 #'   topic. Empty (default) leaves the column blank.
 #' @param labels Optional named character vector giving the final label of each
 #'   merged topic.
+#' @param llm_labels Optional named character vector giving the LLM label of
+#'   each topic before merging.
 #' @param sources Optional document or item ID of each text.
 #' @param source_name Column name for `sources` (default `"Document"`).
 #' @param unit Name of one text (default `"Sentence"`), used for the second
@@ -198,8 +201,9 @@ plot_topic_hierarchy <- function(word_scores, labels = NULL, sizes = NULL, level
 #' @concept qualitative-coding
 #' @export
 write_sentence_workbook <- function(texts, topics, vectors, file, merged = character(0),
-                                    labels = character(0), sources = NULL, source_name = "Document",
-                                    unit = "Sentence", stop_words = quanteda::stopwords("en")) {
+                                    labels = character(0), llm_labels = character(0),
+                                    sources = NULL, source_name = "Document", unit = "Sentence",
+                                    stop_words = quanteda::stopwords("en")) {
   if (!requireNamespace("openxlsx", quietly = TRUE)) {
     stop("Package 'openxlsx' is required to write the sentence workbook.", call. = FALSE)
   }
@@ -221,10 +225,10 @@ write_sentence_workbook <- function(texts, topics, vectors, file, merged = chara
 
   theme_topic <- function(x) dplyr::coalesce(unname(merged[x]), x)
   topics_sheet <- tibble::tibble(
-    Topic = topic_order, `Top words` = unname(top_words[topic_order]),
+    Topic = topic_order, `LLM label` = unname(llm_labels[topic_order]), `Top words` = unname(top_words[topic_order]),
     Count = as.integer(table(topic)[topic_order]), `Closest topics` = unname(closest[topic_order]),
     `Merged topic` = unname(merged[topic_order]), `Final label` = unname(labels[theme_topic(topic_order)]))
-  names(topics_sheet)[3] <- units_name
+  names(topics_sheet)[4] <- units_name
   sentences_sheet <- tibble::tibble(
     `Final label` = unname(labels[theme_topic(topic)]), `Merged topic` = unname(merged[topic]), Topic = topic,
     Source = if (is.null(sources)) NA_character_ else as.character(sources)[has_topic],
@@ -238,8 +242,8 @@ write_sentence_workbook <- function(texts, topics, vectors, file, merged = chara
   wrap_style <- openxlsx::createStyle(wrapText = TRUE, valign = "top")
   merged_style <- openxlsx::createStyle(bgFill = "#DCEBFA")
   sheets <- stats::setNames(list(topics_sheet, sentences_sheet), c("Topics", units_name))
-  widths <- list(c(10, 50, 12, 34, 15, 45), c(45, 15, 10, 14, 12, 90, 14))
-  rules <- c('AND($E2<>"",$E2<>$A2)', 'AND($B2<>"",$B2<>$C2)')
+  widths <- list(c(10, 40, 50, 12, 34, 15, 45), c(45, 15, 10, 14, 12, 90, 14))
+  rules <- c('AND($F2<>"",$F2<>$A2)', 'AND($B2<>"",$B2<>$C2)')
   for (i in seq_along(sheets)) {
     name <- names(sheets)[i]
     cols <- seq_along(sheets[[i]])
