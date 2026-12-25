@@ -103,7 +103,7 @@ top_topic_words <- function(word_scores, n = 10) {
 #'
 #' @param word_scores Matrix from [score_topic_words()], at least two topics.
 #' @param labels Optional named character vector of topic labels. The default is
-#'   the topic, its size when `sizes` is given, and its first three words.
+#'   the topic and its first three words.
 #' @param sizes Optional named vector with the number of texts in each topic.
 #' @param level What the tree shows, `"topics"` (default) or `"themes"`.
 #' @param unit Name of the texts in the tooltip (default `"sentences"`).
@@ -121,8 +121,7 @@ plot_topic_hierarchy <- function(word_scores, labels = NULL, sizes = NULL, level
   }
   if (nrow(word_scores) < 2) stop("The topic hierarchy needs at least two topics.", call. = FALSE)
   topics <- rownames(word_scores)
-  size_text <- if (is.null(sizes)) "" else sprintf(" (%d)", as.integer(sizes[topics]))
-  labels <- labels %||% stats::setNames(paste0(topics, size_text, ": ", .plain_words(word_scores, n = 3)), topics)
+  labels <- labels %||% stats::setNames(paste0(topics, ": ", .plain_words(word_scores, n = 3)), topics)
   similarity <- .compare_topic_words(word_scores)
   tree <- stats::hclust(stats::as.dist(1 - similarity), method = "ward.D2")
   words <- vapply(strwrap(.plain_words(word_scores), width = 60, simplify = FALSE),

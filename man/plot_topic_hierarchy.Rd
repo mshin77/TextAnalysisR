@@ -17,7 +17,7 @@ plot_topic_hierarchy(
 \item{word_scores}{Matrix from \code{\link[=score_topic_words]{score_topic_words()}}, at least two topics.}
 
 \item{labels}{Optional named character vector of topic labels. The default is
-the topic, its size when \code{sizes} is given, and its first three words.}
+the topic and its first three words.}
 
 \item{sizes}{Optional named vector with the number of texts in each topic.}
 

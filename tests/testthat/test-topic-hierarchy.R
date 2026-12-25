@@ -54,7 +54,7 @@ test_that("plot_topic_hierarchy draws one leaf per topic and escapes labels", {
   expect_length(tree$x$data[[2]]$x, 5)
   expect_match(tree$x$data[[2]]$text[1], "Sentences: 2")
   sized <- plotly::plotly_build(plot_topic_hierarchy(scores, sizes = c(g1 = 2, g2 = 3, g10 = 4)))
-  expect_true(any(startsWith(sized$x$layout$yaxis$ticktext, "g10 (4): ")))
+  expect_true(any(startsWith(sized$x$layout$yaxis$ticktext, "g10: ")))
   expect_error(plot_topic_hierarchy(scores["g1", , drop = FALSE]), "at least two")
 })
 
